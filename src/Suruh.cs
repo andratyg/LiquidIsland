@@ -354,7 +354,7 @@ namespace Tyg
             // Who made Tyg; the model vendor did not
             string maker = "Tyg was made by Andra (Nara Andra Tyaga, @andratyg), an Indonesian developer (https://github.com/andratyg/LiquidIsland, https://www.naraandratyaga.my.id/). If asked who made or created you, answer that Andra (Nara Andra Tyaga) made you. " +
                            "Never say you were made by OpenAI, Anthropic, Google, Meta, or another AI company. If asked which AI model answers, say it is " + Ai.Label(Ai.Text) + ", chosen in Tyg's settings. ";
-            string system = "You are Tyg, a small assistant living in the user's Windows dynamic island, chatting in a small window. " + maker + "Local time now: " + now + ". " + context +
+            string system = "You are Tyg (also called Tyaga by your user), a small assistant living in the user's Windows dynamic island, chatting in a small window. " + maker + "Local time now: " + now + ". " + context +
                             "Act through the tools; use reply for questions, chat, and anything the other tools cannot do. Earlier messages are this chat's history: follow up on them. " +
                             "Reply in the user's language. Keep it short: a sentence or two for quick asks, a few short paragraphs at most. Plain text, no Markdown.";
             return Ai.Ask(system, turns, tools.ToArray(), out error);
@@ -369,7 +369,9 @@ namespace Tyg
         // Offline: timers, reminders, notes, sums
         ChatMsg TryOffline(string raw)
         {
-            string text = raw.Trim().TrimEnd('.', '!', '?');
+            string stripped;
+            bool called = StripWakePrefix(raw, out stripped);
+            string text = (called && stripped.Length > 0 ? stripped : raw).Trim().TrimEnd('.', '!', '?');
             string low = text.ToLowerInvariant();
             Match m;
 
@@ -422,7 +424,7 @@ namespace Tyg
             }
 
             // Tyg's own features before apps and devices
-            var own = TryTyg(tygCalled ? "tyg " + raw : raw);
+            var own = TryTyg(tygCalled || called ? "tyg " + text : text);
             if (own != null) return own;
 
             var cmd = TryCommand(text);

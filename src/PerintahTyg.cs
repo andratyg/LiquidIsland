@@ -12,7 +12,7 @@ namespace Tyg
         const string TOn = @"(?:nyalakan|nyalain|hidupkan|hidupin|aktifkan|aktifin|pakai|pake|ganti ke|pindah ke|turn on|enable|use|switch to)";
         const string TOff = @"(?:matikan|matiin|nonaktifkan|nonaktifin|turn off|disable)";
 
-        static readonly Regex TygWord = new Regex(@"\b(?:di|ke|in|on)?\s*tyg(?:nya)?\b", RegexOptions.IgnoreCase);
+        static readonly Regex TygWord = new Regex(@"\b(?:di|ke|in|on)?\s*(?:tyg|tyaga)(?:nya)?\b", RegexOptions.IgnoreCase);
         static readonly Regex TygPolite = new Regex(@"^(?:(?:hey|hai|halo|oke|okay|ok)\s+)?(?:(?:tolong|please|coba|bisa)\s+)?|\s+(?:dong|ya|deh|please|sekarang|now|dulu|yuk|aja)$");
 
         // Prefs sections by the words people use

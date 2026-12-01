@@ -38,7 +38,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 - **Sistem**: HUD Caps Lock, Num Lock dan Scroll Lock, bahasa input; pengingat cabut charger di 80, 85, atau 90%, flashdisk; kelas yang berlangsung, progres unduhan, mode rapat.
 - **Rak dan berkas**: rak berkas, simpan isi rak, kosongkan rak otomatis; ubah format, riwayat clipboard, preview screenshot.
 - **Agen**: hubungkan atau lepas tiap agent, satu sakelar **Kuota agent** untuk kuota semua agent, suara saat agen minta izin atau selesai dan saat `--run` selesai (suara bawaan Windows, diam saat Senyap atau layar penuh), port server hook (termasuk **Ganti port acak**), dan berapa lama izin ditahan.
-- **Dikte**: nyalakan dikte, tombol yang ditahan (Ctrl kanan atau Alt kanan), bahasa ucapan, mesin dikte (diatur di halaman AI; tombol **Siapkan** muncul kalau belum siap), perintah suara (**Dengarkan terus**, **Perintah bebas setelah Tyg**, **Wajib sebut Tyg**, **Peredam gema**, **Kepekaan panggilan Tyg**; Dengarkan terus baru bisa dinyalakan kalau Windows punya pengenal ucapan Inggris, lewat baris **Pasang pengenal ucapan**), kamus dan snippet, buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik, rekam rapat, ringkasan dan to-do, folder transkrip, serta hitungan kata.
+- **Dikte**: nyalakan dikte, tombol yang ditahan (Ctrl kanan atau Alt kanan), bahasa ucapan, mesin dikte (diatur di halaman AI; tombol **Siapkan** muncul kalau belum siap), perintah suara (**Dengarkan terus**, **Perintah bebas setelah Tyg**, **Wajib sebut Tyg**, **Peredam gema**, **Kepekaan panggilan Tyg / Tyaga**; Dengarkan terus baru bisa dinyalakan kalau Windows punya pengenal ucapan Inggris, lewat baris **Pasang pengenal ucapan**), kamus dan snippet, buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik, rekam rapat, ringkasan dan to-do, folder transkrip, serta hitungan kata.
 - **Pengingat**: sholat (kota dan menit sebelum), cuaca dan hujan, minum (selang dan target), istirahat mata, peregangan, lama istirahat fokus, tahan notifikasi saat fokus.
 
 ### Bantuan
@@ -179,7 +179,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `listen.free` | `0` | Perintah bebas setelah Tyg; potongan suaranya ditranskrip mesin suara |
 | `listen.wake` | `1` | Wajib sebut Tyg untuk musik dan volume; perintah lain selalu butuh kata Tyg |
 | `listen.aec` | `1` | Peredam gema, supaya musik dari speaker tidak menutupi suaramu |
-| `listen.sens` | `normal` | Kepekaan panggilan "Tyg": `strict` (ketat), `normal` (seimbang), atau `sensitive` (peka) |
+| `listen.sens` | `normal` | Kepekaan panggilan "Tyg" / "Tyaga": `strict` (ketat), `normal` (seimbang), atau `sensitive` (peka) |
 | `listen.debug` | `0` | Catat lebih rinci apa yang didengar Dengarkan terus ke `tyg.log`, termasuk teks transkrip perintah bebas |
 | `fav.music` | kosong | Tautan YouTube untuk "putar lagu biasa" |
 | `edge.light` | `1` | Garis cahaya progres dan kilau pesan di tepi island |

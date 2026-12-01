@@ -69,7 +69,7 @@ namespace Tyg
                 var listen = Switch("listen", false, on => { settings.Set("listen", on); settings.Save(); island.ApplyHear(); Rebuild(); });
                 // Stays switchable so it can turn off
                 listen.Enabled = canHear || listen.Checked;
-                add(Row(Lang.T("Dengarkan terus"), canHear ? Lang.T("Ucapkan \"Tyg, pause\", \"Tyg, open Spotify\", atau \"Tyg, turn on wifi\". Dikenali offline di laptop ini, bahasa Inggris.") : Lang.T("Butuh pengenal ucapan Inggris dari Windows"), listen));
+                add(Row(Lang.T("Dengarkan terus"), canHear ? Lang.T("Ucapkan \"Tyg, pause\", \"Tyaga, open Spotify\", atau \"Tyg, turn on wifi\". Dikenali offline di laptop ini, bahasa Inggris.") : Lang.T("Butuh pengenal ucapan Inggris dari Windows"), listen));
                 if (!canHear)
                 {
                     var get = Row(Lang.T("Pasang pengenal ucapan"), Lang.T("Sekali pasang, lalu Dengarkan terus bisa dinyalakan"), Button(Lang.T("Siapkan"), true, delegate { Go("siap"); }));
@@ -93,7 +93,7 @@ namespace Tyg
                     island.ApplyHear();
                 });
                 sensSeg.Enabled = canHear || listen.Checked;
-                add(Row(Lang.T("Kepekaan panggilan Tyg"), Lang.T("Pilih Peka bila kata Tyg sering terlewat, atau Ketat untuk mengurangi salah panggil"), sensSeg));
+                add(Row(Lang.T("Kepekaan panggilan Tyg / Tyaga"), Lang.T("Pilih Peka bila kata Tyg atau Tyaga sering terlewat, atau Ketat untuk mengurangi salah panggil"), sensSeg));
 
                 cap(Lang.T("Hasil"));
                 add(Row(Lang.T("Kamus dan snippet"), Lang.F("{0} istilah, {1} pengganti, {2} snippet", words.Terms.Count, words.Swaps.Count, words.Snippets.Count),

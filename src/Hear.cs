@@ -252,10 +252,10 @@ namespace Tyg
     {
         static readonly string[] Ones = { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen" };
         static readonly string[] Tens = { "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety" };
-        static readonly string[] Wake = { "Tyg", "hey Tyg", "okay Tyg", "ok Tyg", "hi Tyg", "tig", "hey tig", "okay tig", "teeg", "tyge", "taig" };
-        static readonly string[] WakeStrict = { "Tyg", "hey Tyg", "okay Tyg", "ok Tyg" };
-        static readonly string[] WakeSensitive = { "Tyg", "hey Tyg", "okay Tyg", "ok Tyg", "hi Tyg", "tig", "hey tig", "okay tig", "ok tig", "teeg", "hey teeg", "tyge", "taig", "tyke", "tag" };
-        static readonly string[] WakeTokens = { "tyg", "tig", "teeg", "tyge", "taig", "tyke", "tag" };
+        static readonly string[] Wake = { "Tyg", "hey Tyg", "okay Tyg", "ok Tyg", "hi Tyg", "tig", "hey tig", "okay tig", "teeg", "tyge", "taig", "Tyaga", "hey Tyaga", "okay Tyaga", "ok Tyaga", "hi Tyaga", "tiaga", "hey tiaga", "okay tiaga", "tyaaga", "teaga" };
+        static readonly string[] WakeStrict = { "Tyg", "hey Tyg", "okay Tyg", "ok Tyg", "Tyaga", "hey Tyaga", "okay Tyaga", "ok Tyaga" };
+        static readonly string[] WakeSensitive = { "Tyg", "hey Tyg", "okay Tyg", "ok Tyg", "hi Tyg", "tig", "hey tig", "okay tig", "ok tig", "teeg", "hey teeg", "tyge", "taig", "tyke", "tag", "Tyaga", "hey Tyaga", "okay Tyaga", "ok Tyaga", "hi Tyaga", "tiaga", "hey tiaga", "okay tiaga", "ok tiaga", "tyaaga", "teaga", "tiyaga", "yaga" };
+        static readonly string[] WakeTokens = { "tyg", "tig", "teeg", "tyge", "taig", "tyke", "tag", "tyaga", "tiaga", "tyaaga", "teaga", "tiyaga", "yaga" };
         static readonly SpeechAudioFormatInfo Pcm16k = new SpeechAudioFormatInfo(Recorder.Rate, AudioBitsPerSample.Sixteen, AudioChannel.Mono);
 
         // Floor only; the island asks more of unlikely commands
