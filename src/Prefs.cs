@@ -108,6 +108,7 @@ namespace Tyg
             else if (key == "notif.tint") { AppTint.Mode = value; Kick(); }
             else if (key == "tabs.style") tabSnap = true;
             else if (key == "share.mode") ApplyShare();
+            else if (key == "island.eyes.style" && topBar != null) topBar.Changed();
             Kick();
         }
 
@@ -173,9 +174,19 @@ namespace Tyg
 
         static readonly string[][] Accents =
         {
-            new[] { "Monokrom", "" }, new[] { "Biru", "#4C8DFF" }, new[] { "Hijau", "#3DD68C" }, new[] { "Kuning", "#FFD24A" },
+            new[] { "Monokrom", "" }, new[] { "Sian Tyg", "#38BDF8" }, new[] { "Biru", "#4C8DFF" }, new[] { "Hijau", "#3DD68C" }, new[] { "Kuning", "#FFD24A" },
             new[] { "Oranye", "#FF9F43" }, new[] { "Merah muda", "#FF6B9A" }, new[] { "Ungu", "#A78BFA" }, new[] { "Navy", "#7F8DC6" },
             new[] { "Dari sampul album", AccentAlbum },
+        };
+
+        // Built-in theme looks (name, bg, text, accent)
+        static readonly string[][] ColorPresets =
+        {
+            new[] { "Obsidian Sian", "#0A0F18", "#F8FAFC", "#38BDF8" },
+            new[] { "Tengah Malam", "#090E1A", "#E2E8F0", "#60A5FA" },
+            new[] { "Hutan Gelap", "#0B1510", "#ECFDF5", "#3DD68C" },
+            new[] { "Arang Hangat", "#181615", "#F5F2EB", "#FF9F43" },
+            new[] { "Kertas Sian", "#F1F5F9", "#0F172A", "#0284C7" },
         };
 
         partial class PrefsWindow : KitWindow
@@ -874,8 +885,8 @@ namespace Tyg
             // Starting points that read well together
             static string[][] SwatchPresets(string key)
             {
-                if (key == "bg") return new[] { new[] { "Hitam", "#000000" }, new[] { "Arang", "#1C1C1E" }, new[] { "Navy", "#0E1734" }, new[] { "Hijau tua", "#0F2A22" }, new[] { "Putih", "#FFFFFF" }, new[] { "Krem", "#F5EFE6" } };
-                if (key == "text") return new[] { new[] { "Putih", "#FFFFFF" }, new[] { "Putih lembut", "#EEF4FF" }, new[] { "Hitam", "#111111" }, new[] { "Cokelat tua", "#3B2F2F" } };
+                if (key == "bg") return new[] { new[] { "Hitam", "#000000" }, new[] { "Obsidian Sian", "#0A0F18" }, new[] { "Arang Gelap", "#111827" }, new[] { "Arang", "#1C1C1E" }, new[] { "Navy", "#0E1734" }, new[] { "Hijau tua", "#0F2A22" }, new[] { "Putih", "#FFFFFF" }, new[] { "Krem", "#F5EFE6" } };
+                if (key == "text") return new[] { new[] { "Putih", "#FFFFFF" }, new[] { "Putih Sian", "#F8FAFC" }, new[] { "Putih lembut", "#EEF4FF" }, new[] { "Hitam", "#111111" }, new[] { "Cokelat tua", "#3B2F2F" } };
                 var list = new System.Collections.Generic.List<string[]>();
                 foreach (var a in Accents) if (a[1].StartsWith("#")) list.Add(a);
                 return list.ToArray();
@@ -1039,6 +1050,25 @@ namespace Tyg
                         accentPick.Enabled = !custom;
                         add(Row(Lang.T("Aksen"), custom ? Lang.T("Warna sendiri sedang dipakai") : settings.Get("theme.pack", "").Length > 0 ? Lang.T("Paket tema bisa menimpanya") : null, accentPick));
                         cap(Lang.T("Warna sendiri"));
+                        var presetNames = new List<string> { Lang.T("Pilih preset…") };
+                        int presetAt = 0;
+                        if (custom)
+                        {
+                            string bgHex = HexOf(island.CustomColor("bg")), txtHex = HexOf(island.CustomColor("text")), accHex = HexOf(island.CustomColor("accent"));
+                            for (int i = 0; i < ColorPresets.Length; i++)
+                                if (bgHex == ColorPresets[i][1] && txtHex == ColorPresets[i][2] && accHex == ColorPresets[i][3]) presetAt = i + 1;
+                        }
+                        foreach (var pr in ColorPresets) presetNames.Add(Lang.T(pr[0]));
+                        add(Row(Lang.T("Preset warna"), Lang.T("Setelan warna siap pakai untuk latar, teks, dan aksen"),
+                            Popup(presetNames.ToArray(), presetAt, i =>
+                            {
+                                if (i <= 0) return;
+                                var pr = ColorPresets[i - 1];
+                                var bg = ColorTranslator.FromHtml(pr[1]);
+                                island.SetThemeMode(bg.GetBrightness() > 0.5f ? "terang" : "gelap");
+                                island.SetCustomColors(bg, ColorTranslator.FromHtml(pr[2]), ColorTranslator.FromHtml(pr[3]));
+                                BeginInvoke(new Action(Relayout));
+                            })));
                         add(Row(Lang.T("Pakai warna sendiri"), Lang.T("Menimpa warna paket tema, gambarnya tetap"), Switch("look.custom", false, on =>
                         {
                             island.SetCustom(on);
@@ -1168,9 +1198,18 @@ namespace Tyg
                         var follow = Switch("island.follow", true, null);
                         follow.Enabled = settings.GetBool("island.eyes", true);
                         add(Row(Lang.T("Ikuti kursor"), follow.Enabled ? Lang.T("Mata melirik ke arah kursor") : Lang.T("Nyalakan Mata dulu"), follow));
-                        var face = Seg(new[] { Lang.T("Mata"), Lang.T("Jam") }, settings.Get("idle.face", "eyes") == "clock" ? 1 : 0, i => island.SetChoice("idle.face", i == 1 ? "clock" : "eyes"));
+                        var face = Seg(new[] { Lang.T("Mata"), Lang.T("Jam") }, settings.Get("idle.face", "eyes") == "clock" ? 1 : 0, i =>
+                        {
+                            island.SetChoice("idle.face", i == 1 ? "clock" : "eyes");
+                            BeginInvoke(new Action(Relayout));
+                        });
                         face.Enabled = follow.Enabled;
                         add(Row(Lang.T("Saat diam"), face.Enabled ? Lang.T("Isi island ketika tidak ada aktivitas") : Lang.T("Nyalakan Mata dulu"), face));
+                        string eyeStyle = settings.Get("island.eyes.style", "classic");
+                        var eyeSeg = Seg(new[] { Lang.T("Klasik"), Lang.T("Lensa"), Lang.T("Aksen") }, eyeStyle == "lens" ? 1 : eyeStyle == "accent" ? 2 : 0,
+                            i => island.SetChoice("island.eyes.style", i == 1 ? "lens" : i == 2 ? "accent" : "classic"));
+                        eyeSeg.Enabled = follow.Enabled && settings.Get("idle.face", "eyes") != "clock";
+                        add(Row(Lang.T("Gaya mata"), !follow.Enabled ? Lang.T("Nyalakan Mata dulu") : eyeSeg.Enabled ? Lang.T("Tampilan mata saat island diam") : Lang.T("Dipakai saat wajah diam menampilkan Mata"), eyeSeg));
                         cap(Lang.T("Isi samping"));
                         var slotNames = Array.ConvertAll(SlotNames, n => Lang.T(n));
                         foreach (var side in new[] { new[] { "idle.left", "Isi kiri" }, new[] { "idle.right", "Isi kanan" } })

@@ -23,7 +23,11 @@ namespace Tyg
                 Version = "2.6.3.1",
                 Items = new[]
                 {
-                    new[] { "Masuk ke Kulia lewat browser", "Tombol Masuk sekarang membuka kulia.live. Masuk di sana, lalu tekan Hubungkan Tyg. Cara lama dengan kode email gagal sejak kulia.live memakai verifikasi keamanan.", "" },
+                    new[] { "Identitas dan pembaruan Tyg", "Memakai nama dan ikon dark Liquid Glass baru, dengan cek pembaruan diarahkan ke andratyg/LiquidIsland dan formulir saran lama dihapus.", "\uE713" },
+                    new[] { "Preset warna dan gaya mata", "Menambah aksen Sian Tyg, preset warna bawaan di Pengaturan › Tampilan, serta pilihan gaya mata Klasik, Lensa, dan Aksen.", "\uE790" },
+                    new[] { "Peka panggilan suara Tyg", "Mendukung variasi pelafalan kata \"Tyg\" pada pengenal ucapan offline dan transkrip, ditambah pengatur kepekaan di Pengaturan › Dikte.", "\uE720" },
+                    new[] { "Kilau kaca Dock dan bar atas", "Memperhalus tepian kaca Liquid pada Dock dan bar atas, serta menyelaraskan warna indikator aplikasi aktif.", "\uE781" },
+                    new[] { "Masuk ke Kulia lewat browser", "Integrasi Kulia membuka halaman masuk di browser secara langsung agar verifikasi keamanan berjalan normal sebelum menyambungkan Tyg.", "" },
                 },
             },
             new Note
@@ -59,7 +63,7 @@ namespace Tyg
                     new[] { "Pesan yang menunjukkan jalan", "Saat dikte, rapat, atau Dengarkan terus belum bisa jalan, notifikasinya menyebut sebabnya. Klik untuk membuka tempat memperbaikinya, misalnya izin mikrofon Windows.", "" },
                     new[] { "Dock lebih lengkap", "Pengaturan cepat bergaya Windows 11, pencarian Start yang paham singkatan seperti \"wa\" untuk WhatsApp dan bisa mencari berkas, serta jendela yang mengecil masuk ke ikonnya saat diminimalkan.", "" },
                     new[] { "Dari laporan pengguna", "Dock tetap di atas jendela lain, menu tertutup saat diklik di luar, klik ikon aplikasi yang di depan untuk meminimalkannya, dan tile Wi-Fi menyebut nama jaringan.", "" },
-                    new[] { "Coret di Edit gambar", "Coret bebas di atas screenshot dengan pilihan warna dan ketebalan, lalu urungkan per langkah. Kontribusi dari movlution.", "" },
+                    new[] { "Coret di Edit gambar", "Coret bebas di atas screenshot dengan pilihan warna dan ketebalan, lalu urungkan per langkah.", "" },
                     new[] { "Lebih halus", "Toggle dan Pengaturan bergerak lebih halus, lingkaran pengirim memakai warna aplikasinya, dan toast bisa digeser. Pesan, isi rak, dan tugas yang dihapus atau ditandai selesai bisa diurungkan selama 5 detik.", "" },
                 },
             },
