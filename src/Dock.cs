@@ -15,11 +15,11 @@ namespace Tyg
         // Keys apart from "dock", which glues the island to its edge
         bool DockBarOn { get { return settings.GetBool("dockbar.on", false); } }
 
-        static readonly string[] DockWidgetIds = { "clock", "media", "ai", "timer", "weather", "battery", "system", "disk", "net", "pray", "notes" };
-        static readonly string[] DockWidgetNames = { "Jam", "Musik", "Kuota AI dan agen", "Timer", "Cuaca", "Baterai", "Sistem", "Disk", "Kecepatan internet", "Sholat", "Catatan" };
+        static readonly string[] DockWidgetIds = { "clock", "media", "ai", "timer", "weather", "battery", "system", "gpu", "fps", "disk", "net", "pray", "notes" };
+        static readonly string[] DockWidgetNames = { "Jam", "Musik", "Kuota AI dan agen", "Timer", "Cuaca", "Baterai", "Sistem", "GPU", "FPS / Layar", "Disk", "Kecepatan internet", "Sholat", "Catatan" };
 
         // Readers that poll or stay opt-in remain off until asked for
-        static bool DockWidgetDefault(string id) { return id != "system" && id != "disk" && id != "net" && id != "notes"; }
+        static bool DockWidgetDefault(string id) { return id != "system" && id != "gpu" && id != "fps" && id != "disk" && id != "net" && id != "notes"; }
 
         bool DockWidget(string id) { return settings.GetBool("dockbar.w." + id, DockWidgetDefault(id)); }
 

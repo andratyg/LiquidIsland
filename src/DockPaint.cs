@@ -652,7 +652,7 @@ namespace Tyg
                     sb.Append(isle.quotaVersion).Append(isle.BusyCount());
                     if (isle.TimerOn) sb.Append(isle.TimerClock()).Append(isle.timerPaused).Append(isle.TimerLabel()).Append((int)(isle.TimerFraction() * 300));
                     if (isle.weather != null) sb.Append(isle.weather.Temp).Append(isle.weather.Code);
-                    sb.Append(isle.battery).Append(isle.onAc).Append(cpuPct).Append(ramPct).Append(diskSig).Append((long)netDown).Append((long)netUp);
+                    sb.Append(isle.battery).Append(isle.onAc).Append(cpuPct).Append(ramPct).Append((int)Math.Round(ramUsedGb * 10)).Append(gpuPct).Append(rtssFps).Append((int)Math.Round(frameTimeMs * 10)).Append(displayHz).Append(diskSig).Append((long)netDown).Append((long)netUp);
                     if (isle.PrayCity() != null)
                     {
                         DateTime pat;
@@ -756,10 +756,14 @@ namespace Tyg
                         anchor = s.Icon;
                         return s.Id == "start" ? "Start" : s.Id == "search" ? Lang.T("Cari") : s.Id == "shelf" ? Lang.T("Rak") : s.Id == "downloads" || s.Id == "trash" ? StackLabel(s.Id) : Lang.T("Semua jendela");
                     }
-                // Disk: free space only on hover
-                if (id == "w_disk" && disks.Length > 0)
-                    foreach (var kv in hits)
-                        if (kv.Value == id) { anchor = kv.Key; return DiskLabel(); }
+                // System, GPU, FPS, Disk: rich detail only on hover
+                if (id == "w_disk" || id == "w_system" || id == "w_gpu" || id == "w_fps")
+                {
+                    string tip = WidgetLabel(id);
+                    if (tip.Length > 0)
+                        foreach (var kv in hits)
+                            if (kv.Value == id) { anchor = kv.Key; return tip; }
+                }
                 foreach (var kv in hits)
                     if (kv.Value == id && id.StartsWith("tray:", StringComparison.Ordinal))
                     {
@@ -1031,6 +1035,8 @@ namespace Tyg
                     case "weather": open = delegate { ToggleSheet("weather"); }; break;
                     case "battery": open = delegate { isle.OpenFromDock(PageControl); }; break;
                     case "system": open = delegate { Open("taskmgr.exe"); }; break;
+                    case "gpu": open = delegate { Open("taskmgr.exe"); }; break;
+                    case "fps": open = delegate { Open("ms-settings:display"); }; break;
                     case "disk": open = delegate { Open("shell:MyComputerFolder"); }; break;
                     case "net": open = delegate { Open("ms-settings:network-status"); }; break;
                     case "pray": open = delegate { isle.OpenFromDock(PageRemind); }; break;
@@ -1065,8 +1071,10 @@ namespace Tyg
                         break;
                     case "system":
                         Meter(r.X + 10, cy - 8, r.Width - 18, "CPU", cpuPct);
-                        Meter(r.X + 10, cy + 10, r.Width - 18, "RAM", ramPct);
+                        Meter(r.X + 10, cy + 10, r.Width - 18, "RAM", ramPct, SystemStats.FormatRamPair(ramUsedGb, ramTotalGb, true));
                         break;
+                    case "gpu": DrawGpuWidget(r, cy); break;
+                    case "fps": DrawFpsWidget(r, cy); break;
                     case "disk": DrawDisks(r, cy); break;
                     case "net": DrawNet(r, cy); break;
                     case "pray": DrawPrayWidget(r, cy); break;
@@ -1252,11 +1260,69 @@ namespace Tyg
                 p.Text(unit, Ink.Small(10f), p.T.Sub, x + 12 + nw, cy + 0.5f, Math.Max(4, right - x - 12 - nw), StringAlignment.Near);
             }
 
-            void Meter(float x, float cy, float w, string name, int pct)
+            string WidgetLabel(string id)
             {
-                p.Text(name, Ink.SmallSemi(11f), p.T.Sub, x, cy, 30, StringAlignment.Near);
-                p.TextRight(pct < 0 ? "–" : Ink.Percent(pct), Ink.SmallSemi(11f), p.T.Text, x + w, cy);
-                var track = new RectangleF(x + 30, cy - 1.5f, w - 30 - 34, 3);
+                if (id == "w_disk") return disks.Length > 0 ? DiskLabel() : "";
+                if (id == "w_system")
+                {
+                    string c = cpuPct < 0 ? "–" : Ink.Percent(cpuPct);
+                    string r = ramTotalGb > 0
+                        ? Lang.F("{0} ({1}%)", SystemStats.FormatRamPair(ramUsedGb, ramTotalGb, false), Math.Max(0, ramPct))
+                        : (ramPct < 0 ? "–" : Ink.Percent(ramPct));
+                    return "CPU " + c + " · RAM " + r + (gpuPct >= 0 ? " · GPU " + Ink.Percent(gpuPct) : "");
+                }
+                if (id == "w_gpu") return gpuPct >= 0 ? Lang.F("GPU 3D: {0}", Ink.Percent(gpuPct)) : "";
+                if (id == "w_fps")
+                {
+                    string hz = displayW > 0 && displayH > 0
+                        ? displayW + "×" + displayH + " @ " + displayHz + " Hz"
+                        : (displayHz > 0 ? displayHz + " Hz" : "");
+                    if (rtssFps > 0)
+                    {
+                        string fpsTxt = Lang.F("{0} FPS ({1} ms)", rtssFps, frameTimeMs.ToString("0.0", Fmt.Id));
+                        string head = rtssApp.Length > 0 ? rtssApp + " · " + fpsTxt : fpsTxt;
+                        return hz.Length > 0 ? head + " · " + hz : head;
+                    }
+                    return hz.Length > 0 ? hz + " · " + Lang.T("RTSS tidak aktif") : "";
+                }
+                return "";
+            }
+
+            void DrawGpuWidget(RectangleF r, float cy)
+            {
+                float x = r.X + 10, w = r.Width - 20;
+                p.Text("GPU", Ink.SmallSemi(11f), p.T.Sub, x, cy - 7, 36, StringAlignment.Near);
+                p.TextRight(gpuPct < 0 ? "–" : Ink.Percent(gpuPct), Ink.SmallSemi(11f), p.T.Text, x + w, cy - 7);
+                var track = new RectangleF(x, cy + 7, w, 4.5f);
+                p.FillRound(track, 2.25f, p.T.Line);
+                if (gpuPct > 0) p.FillRound(new RectangleF(track.X, track.Y, Math.Max(4.5f, track.Width * gpuPct / 100f), 4.5f), 2.25f, gpuPct >= 90 ? p.T.Negative : p.T.Progress);
+            }
+
+            void DrawFpsWidget(RectangleF r, float cy)
+            {
+                bool live = rtssFps > 0;
+                string num = live ? rtssFps.ToString() : (displayHz > 0 ? displayHz.ToString() : "–");
+                string unit = live ? "FPS" : "Hz";
+                string sub = live ? frameTimeMs.ToString("0.0", Fmt.Id) + " ms" : Lang.T("Layar");
+                var nf = Ink.Semi(13f);
+                var uf = Ink.SmallSemi(10f);
+                float nw = p.Measure(num, nf), uw = p.Measure(unit, uf);
+                float sx = r.X + (r.Width - (nw + 3 + uw)) / 2f;
+                p.Text(num, nf, live ? p.T.Positive : p.T.Text, sx, cy - 8, nw + 2, StringAlignment.Near);
+                p.Text(unit, uf, live ? p.T.Positive : p.T.Sub, sx + nw + 3, cy - 7.5f, uw + 2, StringAlignment.Near);
+                p.Text(sub, Ink.Small(10f), p.T.Sub, r.X + 6, cy + 9, r.Width - 12, StringAlignment.Center);
+            }
+
+            void Meter(float x, float cy, float w, string name, int pct, string rightText = null)
+            {
+                string val = !string.IsNullOrEmpty(rightText) ? rightText : (pct < 0 ? "–" : Ink.Percent(pct));
+                var rf = Ink.SmallSemi(11f);
+                float rw = Math.Max(34, p.Measure(val, rf) + 6);
+                p.Text(name, rf, p.T.Sub, x, cy, 30, StringAlignment.Near);
+                p.TextRight(val, rf, p.T.Text, x + w, cy);
+                float tw = w - 30 - rw;
+                if (tw < 8) return;
+                var track = new RectangleF(x + 30, cy - 1.5f, tw, 3);
                 p.FillRound(track, 1.5f, p.T.Line);
                 if (pct > 0) p.FillRound(new RectangleF(track.X, track.Y, Math.Max(3, track.Width * pct / 100f), 3), 1.5f, pct >= 90 ? p.T.Negative : p.T.Progress);
             }
