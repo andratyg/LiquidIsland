@@ -1308,9 +1308,9 @@ namespace Tyg
                 var uf = Ink.SmallSemi(10f);
                 float nw = p.Measure(num, nf), uw = p.Measure(unit, uf);
                 float sx = r.X + (r.Width - (nw + 3 + uw)) / 2f;
-                p.Text(num, nf, live ? p.T.Positive : p.T.Text, sx, cy - 8, nw + 2, StringAlignment.Near);
-                p.Text(unit, uf, live ? p.T.Positive : p.T.Sub, sx + nw + 3, cy - 7.5f, uw + 2, StringAlignment.Near);
-                p.Text(sub, Ink.Small(10f), p.T.Sub, r.X + 6, cy + 9, r.Width - 12, StringAlignment.Center);
+                p.Text(num, nf, live ? p.T.Positive : p.T.Text, sx, cy - 8, nw + 6, StringAlignment.Near);
+                p.Text(unit, uf, live ? p.T.Positive : p.T.Sub, sx + nw + 3, cy - 7.5f, uw + 6, StringAlignment.Near);
+                p.Text(sub, Ink.Small(10f), p.T.Sub, r.X + r.Width / 2f, cy + 9, r.Width - 12, StringAlignment.Center);
             }
 
             void Meter(float x, float cy, float w, string name, int pct, string rightText = null)

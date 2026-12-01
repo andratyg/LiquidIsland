@@ -704,7 +704,7 @@ namespace Tyg
                 homeDisks = SystemStats.FixedDisks(1);
             }
             var box = new RectangleF(r.X + 16, r.Y + 38, r.Width - 32, r.Height - 44);
-            LiveRect(box, 0.5f, HomeSystemSig, t => DrawHomeSystemBody(box));
+            LiveRect(box, 1f, HomeSystemSig, t => DrawHomeSystemBody(box));
         }
 
         void DrawHomeSystemBody(RectangleF box)
