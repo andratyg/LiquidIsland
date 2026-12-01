@@ -213,10 +213,15 @@ namespace Tyg
             // Glass catches light on its top edge, a little on the bottom
             void RimLight(RectangleF r, GraphicsPath path)
             {
+                bool liquid = Glass && isle.LiquidOn;
+                Color top = Color.FromArgb(Ink.Light ? (liquid ? 185 : 170) : (liquid ? 140 : 120), 255, 255, 255);
+                Color mid = Color.FromArgb(Ink.Light ? 50 : 16, 255, 255, 255);
+                Color lipBase = liquid && !Ink.Light ? Ink.Mix(Color.White, p.T.Accent, 0.14f) : Color.White;
+                Color bot = Color.FromArgb(Ink.Light ? (liquid ? 120 : 110) : (liquid ? 68 : 52), lipBase);
                 using (var lg = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), Color.White, Color.White, 90f))
                 {
                     var cb = new ColorBlend(3);
-                    cb.Colors = new[] { Color.FromArgb(Ink.Light ? 170 : 120, 255, 255, 255), Color.FromArgb(Ink.Light ? 50 : 16, 255, 255, 255), Color.FromArgb(Ink.Light ? 110 : 52, 255, 255, 255) };
+                    cb.Colors = new[] { top, mid, bot };
                     cb.Positions = new[] { 0f, 0.5f, 1f };
                     lg.InterpolationColors = cb;
                     using (var pen = new Pen(lg, 1f)) g.DrawPath(pen, path);
@@ -399,9 +404,13 @@ namespace Tyg
             // Hover and press blend, never snap
             void Plate(RectangleF plate, float hot, float down, float alpha)
             {
-                p.Alpha = Ease.Clamp01(alpha);
+                float a = Ease.Clamp01(alpha);
+                p.Alpha = a;
+                float r = Math.Min(plate.Width, plate.Height) * 0.3f;
                 Color c = Ink.Mix(Ink.Mix(p.T.Fill, p.T.FillHover, hot), p.T.FillPressed, down);
-                p.FillRound(plate, Math.Min(plate.Width, plate.Height) * 0.3f, c);
+                p.FillRound(plate, r, c);
+                if (hot > 0.05f && Glass && isle.LiquidOn)
+                    p.StrokeRound(Inset(plate, 0.5f), Math.Max(1f, r - 0.5f), Ink.A(Color.White, (Ink.Light ? 0.24f : 0.14f) * hot * (1 - down * 0.5f)), 1f);
                 p.Alpha = 1;
             }
 
@@ -690,7 +699,8 @@ namespace Tyg
                 if (v < 0.02f) return;
                 float focus = Ease.Clamp01(v - 1), cx = r.X + r.Width / 2, cy = barBottom - 4.6f;
                 float w = 4 + 12 * focus, h = 3.6f;
-                Color c = a.Attention ? p.T.Accent : Ink.Mix(Ink.A(p.T.Text, 0.62f), p.T.Text, focus);
+                Color active = Ink.Mix(p.T.Text, p.T.Accent, 0.45f);
+                Color c = a.Attention ? p.T.Accent : Ink.Mix(Ink.A(p.T.Text, 0.62f), active, focus);
                 p.FillRound(new RectangleF(cx - w / 2, cy - h / 2, w, h), h / 2, Ink.A(c, Ease.Clamp01(v)));
             }
 

@@ -85,6 +85,15 @@ namespace Tyg
                 add(Row(Lang.T("Wajib sebut Tyg"), Lang.T("Hanya untuk musik dan volume. Perintah lain selalu butuh kata Tyg."), Switch("listen.wake", true, on => { settings.Set("listen.wake", on); settings.Save(); island.ApplyHear(); })));
 
                 add(Row(Lang.T("Peredam gema"), Lang.T("Musik dari speaker tidak menutupi suaramu. Matikan kalau perintah malah tidak terdengar."), Switch("listen.aec", true, on => { settings.Set("listen.aec", on); settings.Save(); island.ApplyHear(); })));
+                string sens = Hear.NormalizeSens(settings.Get("listen.sens", "normal"));
+                var sensSeg = Seg(new[] { Lang.T("Ketat"), Lang.T("Seimbang"), Lang.T("Peka") }, sens == "strict" ? 0 : sens == "sensitive" ? 2 : 1, i =>
+                {
+                    settings.Set("listen.sens", i == 0 ? "strict" : i == 2 ? "sensitive" : "normal");
+                    settings.Save();
+                    island.ApplyHear();
+                });
+                sensSeg.Enabled = canHear || listen.Checked;
+                add(Row(Lang.T("Kepekaan panggilan Tyg"), Lang.T("Pilih Peka bila kata Tyg sering terlewat, atau Ketat untuk mengurangi salah panggil"), sensSeg));
 
                 cap(Lang.T("Hasil"));
                 add(Row(Lang.T("Kamus dan snippet"), Lang.F("{0} istilah, {1} pengganti, {2} snippet", words.Terms.Count, words.Swaps.Count, words.Snippets.Count),

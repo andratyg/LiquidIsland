@@ -46,6 +46,16 @@ namespace Tyg
             RefreshColors();
         }
 
+        public void SetCustomColors(Color bg, Color text, Color accent)
+        {
+            settings.Set("look.custom", true);
+            settings.Set("look.bg", HexOf(bg));
+            settings.Set("look.text", HexOf(text));
+            settings.Set("look.accent", HexOf(accent));
+            settings.Save();
+            RefreshColors();
+        }
+
         // Pack colours, then own colours on top
         Dictionary<string, string> MergedColors()
         {

@@ -453,7 +453,7 @@ namespace Tyg
             string Signature()
             {
                 var sb = new StringBuilder();
-                sb.Append(Fmt.Clock(DateTime.Now)).Append(appName).Append(hotId).Append(pressId).Append(menuId).Append(isle.vol).Append(isle.muted).Append(isle.battery).Append(isle.onAc).Append(Ink.Epoch);
+                sb.Append(Fmt.Clock(DateTime.Now)).Append(appName).Append(hotId).Append(pressId).Append(menuId).Append(isle.vol).Append(isle.muted).Append(isle.battery).Append(isle.onAc).Append(Ink.Epoch).Append(isle.EyeStyle);
                 var net = isle.net.Current;
                 sb.Append(net.Any).Append(net.Wifi).Append(net.Online);
                 if (ShowNet) sb.Append(NetText(dock.NetDown)).Append(NetText(dock.NetUp));
@@ -535,6 +535,8 @@ namespace Tyg
                 p.Shadow = wall != null && !Ink.Light;
                 g.ScaleTransform(scale, scale);
                 float W = cw / scale, H = ch / scale, cy = H / 2;
+                // Subtle bottom edge defines the glass bar cleanly against windows beneath it
+                g.DrawLine(p.P(Ink.A(p.T.Text, Ink.Light ? 0.14f : 0.10f), 1f), 0, H - 0.5f, W, H - 0.5f);
                 // Right first: the left side stops where the island begins
                 float x = W - Pad;
                 x = DrawClock(x, cy, H);
@@ -551,8 +553,9 @@ namespace Tyg
                 var eyes = new RectangleF(Pad - 2, 4, 32, H - 8);
                 Spot(eyes, "menu", ShowMenu);
                 float ex = eyes.X + eyes.Width / 2;
-                p.FillRound(new RectangleF(ex - 6.4f, cy - 4f, 3.8f, 8f), 1.9f, p.T.Text);
-                p.FillRound(new RectangleF(ex + 2.6f, cy - 4f, 3.8f, 8f), 1.9f, p.T.Text);
+                Color eyeColor = isle.EyeInk(p.T);
+                p.FillRound(new RectangleF(ex - 6.4f, cy - 4f, 3.8f, 8f), 1.9f, eyeColor);
+                p.FillRound(new RectangleF(ex + 2.6f, cy - 4f, 3.8f, 8f), 1.9f, eyeColor);
                 float lx = eyes.Right + 4;
                 var bold = Ink.Semi(13f);
                 string app = appName.Length > 0 ? appName : Lang.T("Desktop");

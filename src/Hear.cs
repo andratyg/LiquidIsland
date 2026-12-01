@@ -252,13 +252,24 @@ namespace Tyg
     {
         static readonly string[] Ones = { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen" };
         static readonly string[] Tens = { "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety" };
-        static readonly string[] Wake = { "Tyg", "hey Tyg", "okay Tyg" };
+        static readonly string[] Wake = { "Tyg", "hey Tyg", "okay Tyg", "ok Tyg", "hi Tyg", "tig", "hey tig", "okay tig", "teeg", "tyge", "taig" };
+        static readonly string[] WakeStrict = { "Tyg", "hey Tyg", "okay Tyg", "ok Tyg" };
+        static readonly string[] WakeSensitive = { "Tyg", "hey Tyg", "okay Tyg", "ok Tyg", "hi Tyg", "tig", "hey tig", "okay tig", "ok tig", "teeg", "hey teeg", "tyge", "taig", "tyke", "tag" };
+        static readonly string[] WakeTokens = { "tyg", "tig", "teeg", "tyge", "taig", "tyke", "tag" };
         static readonly SpeechAudioFormatInfo Pcm16k = new SpeechAudioFormatInfo(Recorder.Rate, AudioBitsPerSample.Sixteen, AudioChannel.Mono);
 
         // Floor only; the island asks more of unlikely commands
         public const float MinConfidence = 0.45f;
         // The word "Tyg" itself must be clear
-        const float CallNeed = 0.58f, CallWord = 0.5f;
+        const float CallNeed = 0.55f, CallWord = 0.46f;
+
+        float minConf = MinConfidence, callNeed = CallNeed, callWord = CallWord;
+
+        public static string NormalizeSens(string s) { return s == "strict" || s == "sensitive" ? s : "normal"; }
+        static string[] WakeFor(string sens) { return sens == "strict" ? WakeStrict : sens == "sensitive" ? WakeSensitive : Wake; }
+        static float MinConfFor(string sens) { return sens == "strict" ? 0.52f : sens == "sensitive" ? 0.38f : MinConfidence; }
+        static float CallNeedFor(string sens) { return sens == "strict" ? 0.65f : sens == "sensitive" ? 0.46f : CallNeed; }
+        static float CallWordFor(string sens) { return sens == "strict" ? 0.56f : sens == "sensitive" ? 0.38f : CallWord; }
 
         // Command, confidence, seconds spoken
         public event Action<string, float, float> Heard;
@@ -285,23 +296,23 @@ namespace Tyg
             return n;
         }
 
-        static Grammar Phrases(bool wake, bool system)
+        static Grammar Phrases(bool wake, bool system, string[] wakeWords = null)
         {
             var c = new Choices();
             foreach (var cmd in Perintah.All)
                 if (cmd.Say != null && cmd.Wake == system)
                     foreach (var s in cmd.Say) c.Add(new SemanticResultValue(s, cmd.Key));
             var gb = new GrammarBuilder();
-            if (wake || system) gb.Append(new Choices(Wake));
+            if (wake || system) gb.Append(new Choices(wakeWords ?? Wake));
             gb.Append(new SemanticResultKey("cmd", c));
             return new Grammar(gb) { Name = system ? "sistem" : "perintah" };
         }
 
         // "Tyg, set volume to fifty"
-        static Grammar Number(string name, bool wake, string[] lead, int min, int max, string unit, bool unitNeeded)
+        static Grammar Number(string name, bool wake, string[] lead, int min, int max, string unit, bool unitNeeded, string[] wakeWords = null)
         {
             var gb = new GrammarBuilder();
-            if (wake) gb.Append(new Choices(Wake));
+            if (wake) gb.Append(new Choices(wakeWords ?? Wake));
             gb.Append(new Choices(lead));
             gb.Append(new SemanticResultKey("num", Numbers(min, max)));
             gb.Append(new GrammarBuilder(new Choices(unit.Split('|'))), unitNeeded ? 1 : 0, 1);
@@ -309,39 +320,40 @@ namespace Tyg
         }
 
         // "Tyg, open Spotify"
-        static Grammar Apps(List<KeyValuePair<string, string>> apps)
+        static Grammar Apps(List<KeyValuePair<string, string>> apps, string[] wakeWords = null)
         {
             var c = new Choices();
             foreach (var a in apps) c.Add(new SemanticResultValue(a.Key, a.Value));
-            var gb = new GrammarBuilder(new Choices(Wake));
+            var gb = new GrammarBuilder(new Choices(wakeWords ?? Wake));
             gb.Append(new Choices("open", "launch"));
             gb.Append(new SemanticResultKey("app", c));
             return new Grammar(gb) { Name = "aplikasi" };
         }
 
         // Fast engine grammars, shared with tests
-        internal static void LoadCommands(SpeechRecognitionEngine e, bool wake, List<KeyValuePair<string, string>> apps, Action<string> say)
+        internal static void LoadCommands(SpeechRecognitionEngine e, bool wake, List<KeyValuePair<string, string>> apps, Action<string> say, string[] wakeWords = null)
         {
-            e.LoadGrammar(Phrases(wake, false));
-            e.LoadGrammar(Phrases(true, true));
-            e.LoadGrammar(Number("volume", wake, new[] { "volume", "volume to", "set volume to", "set the volume to", "volume at" }, 0, 100, "percent", false));
-            e.LoadGrammar(Number("kecerahan", true, new[] { "brightness", "brightness to", "set brightness to", "set the brightness to" }, 0, 100, "percent", false));
-            e.LoadGrammar(Number("timer", true, new[] { "timer", "timer for", "set a timer for", "start a timer for" }, 1, 100, "minutes|minute", true));
+            var w = wakeWords ?? Wake;
+            e.LoadGrammar(Phrases(wake, false, w));
+            e.LoadGrammar(Phrases(true, true, w));
+            e.LoadGrammar(Number("volume", wake, new[] { "volume", "volume to", "set volume to", "set the volume to", "volume at" }, 0, 100, "percent", false, w));
+            e.LoadGrammar(Number("kecerahan", true, new[] { "brightness", "brightness to", "set brightness to", "set the brightness to" }, 0, 100, "percent", false, w));
+            e.LoadGrammar(Number("timer", true, new[] { "timer", "timer for", "set a timer for", "start a timer for" }, 1, 100, "minutes|minute", true, w));
             if (apps != null && apps.Count > 0)
             {
-                try { e.LoadGrammar(Apps(apps)); }
+                try { e.LoadGrammar(Apps(apps, w)); }
                 catch (Exception ex) { say("aplikasi: " + ex.Message); }
             }
             // No wake word: ordinary talk lands here, not on a command
             if (!wake) e.LoadGrammar(new DictationGrammar { Name = "bebas" });
         }
 
-        internal static Grammar CallGrammar() { return Call(); }
+        internal static Grammar CallGrammar() { return Call(Wake); }
 
         // Any sentence that opens with "Tyg"
-        static Grammar Call()
+        static Grammar Call(string[] wakeWords = null)
         {
-            var gb = new GrammarBuilder(new Choices(Wake));
+            var gb = new GrammarBuilder(new Choices(wakeWords ?? Wake));
             gb.AppendWildcard();
             return new Grammar(gb) { Name = "panggil" };
         }
@@ -389,15 +401,20 @@ namespace Tyg
         public float Level { get { var r = rec; return r == null ? 0 : r.Level; } }
 
         // Null when listening, else why not
-        public string Start(bool wake, bool comms, bool call, List<KeyValuePair<string, string>> apps)
+        public string Start(bool wake, bool comms, bool call, List<KeyValuePair<string, string>> apps, string sens = "normal")
         {
             try
             {
+                sens = NormalizeSens(sens);
+                minConf = MinConfFor(sens);
+                callNeed = CallNeedFor(sens);
+                callWord = CallWordFor(sens);
+                string[] wakeWords = WakeFor(sens);
                 var info = English();
                 if (info == null) return NoEnglish;
                 var e = new SpeechRecognitionEngine(info);
                 engine = e;
-                LoadCommands(e, wake, apps, Say);
+                LoadCommands(e, wake, apps, Say, wakeWords);
                 e.SpeechRecognized += OnRecognized;
                 e.SpeechRecognitionRejected += OnRejected;
                 e.RecognizeCompleted += (s, a) => Say("selesai " + (a.Error != null ? a.Error.Message : a.Cancelled ? "batal" : "ok"));
@@ -407,7 +424,7 @@ namespace Tyg
                 if (call)
                 {
                     caller = new SpeechRecognitionEngine(info);
-                    caller.LoadGrammar(Call());
+                    caller.LoadGrammar(Call(wakeWords));
                     caller.SpeechRecognized += OnCalled;
                     callPipe = new PcmPipe();
                 }
@@ -439,7 +456,7 @@ namespace Tyg
             var r = e.Result;
             if (r == null || r.Grammar == null) return;
             Say(r.Grammar.Name + " " + r.Confidence.ToString("0.00") + " \"" + r.Text + "\" mic " + Level.ToString("0.00") + Lag(r, pipe));
-            if (r.Confidence < MinConfidence) return;
+            if (r.Confidence < minConf) return;
             string cmd = CommandOf(r);
             var h = Heard;
             if (h != null && !string.IsNullOrEmpty(cmd)) h(cmd, r.Confidence, r.Audio == null ? 0 : (float)r.Audio.Duration.TotalSeconds);
@@ -459,9 +476,18 @@ namespace Tyg
         // Clear enough to start recording the sentence
         internal static bool CallHeard(RecognitionResult r, out float word)
         {
+            return CallHeard(r, CallNeed, CallWord, out word);
+        }
+
+        internal static bool CallHeard(RecognitionResult r, float need, float wordNeed, out float word)
+        {
             word = 0;
-            foreach (var w in r.Words) if (w.Text == "Tyg") word = Math.Max(word, w.Confidence);
-            return r.Confidence >= CallNeed && word >= CallWord;
+            foreach (var w in r.Words)
+            {
+                string t = (w.Text ?? "").ToLowerInvariant();
+                if (Array.IndexOf(WakeTokens, t) >= 0) word = Math.Max(word, w.Confidence);
+            }
+            return r.Confidence >= need && word >= wordNeed;
         }
 
         void OnCalled(object sender, SpeechRecognizedEventArgs e)
@@ -469,7 +495,7 @@ namespace Tyg
             var r = e.Result;
             if (r == null || r.Audio == null) return;
             float word;
-            bool heard = CallHeard(r, out word);
+            bool heard = CallHeard(r, callNeed, callWord, out word);
             Say("panggil " + r.Confidence.ToString("0.00") + " tyg " + word.ToString("0.00") + " mic " + Level.ToString("0.00") + Lag(r, callPipe));
             if (!heard) return;
             var p = callPipe;

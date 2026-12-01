@@ -62,6 +62,7 @@ namespace Tyg
             if (hear != null || hearBusy || DateTime.UtcNow < hearRetryUtc) return;
             hearBusy = true;
             bool wake = settings.GetBool("listen.wake", true), comms = settings.GetBool("listen.aec", true), trace = settings.GetBool("listen.debug", false), free = HearFree;
+            string sens = Hear.NormalizeSens(settings.Get("listen.sens", "normal"));
             ThreadPool.QueueUserWorkItem(delegate
             {
                 var h = new Hear();
@@ -71,7 +72,7 @@ namespace Tyg
                 List<KeyValuePair<string, string>> apps = null;
                 try { apps = SpeakableApps(); }
                 catch (Exception ex) { Log.Write("dengar aplikasi: " + ex.Message); }
-                string error = h.Start(wake, comms, free, apps);
+                string error = h.Start(wake, comms, free, apps, sens);
                 Post(delegate
                 {
                     hearBusy = false;
@@ -115,7 +116,12 @@ namespace Tyg
             else if (key == "volup" || key == "voldown" || key == "vol") need = 0.6f;
             // No wake word: music needs more certainty
             bool alwaysWake = c != null && c.Wake;
-            return alwaysWake || settings.GetBool("listen.wake", true) ? need : need + 0.1f;
+            float bias = 0;
+            string sens = Hear.NormalizeSens(settings.Get("listen.sens", "normal"));
+            if (sens == "sensitive") bias = -0.05f;
+            else if (sens == "strict") bias = 0.06f;
+            float res = (alwaysWake || settings.GetBool("listen.wake", true) ? need : need + 0.1f) + bias;
+            return Math.Max(0.38f, Math.Min(0.85f, res));
         }
 
         string hearLastCmd;
@@ -241,8 +247,8 @@ namespace Tyg
             finally { tygCalled = false; }
         }
 
-        static readonly Regex WakeLead = new Regex(@"^\W*(?:(?:hey|hei|hai|halo|oke|okay|ok)\W+)?(?<w>[\p{L}']+)\W*(?<rest>.*)$", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-        static readonly string[] WakeSpellings = { "tyg", "tig", "teeg", "tiq", "tigg", "tygg", "tyge", "taig", "tiggy", "teig", "tigs", "tygs" };
+        static readonly Regex WakeLead = new Regex(@"^\W*(?:(?:hey|hei|hai|halo|hi|oke|okay|ok|tolong|coba)\W+)?(?<w>[\p{L}']+)\W*(?<rest>.*)$", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        static readonly string[] WakeSpellings = { "tyg", "tig", "teeg", "tiq", "tigg", "tygg", "tyge", "taig", "tiggy", "teig", "tigs", "tygs", "tik", "teg", "thig", "tyk", "tigi", "tegi", "tiig", "tieg", "tegg", "tyga" };
         // What a command starts with, Indonesian or English
         static readonly Regex CommandStart = new Regex(@"^(?:buka|bukain|bukakan|open|launch|jalankan|putar|puter|play|pause|jeda|stop|lanjut|lanjutkan|lanjutin|next|skip|previous|ganti|ingetin|ingatin|ingatkan|ingetkan|remind|set|setel|pasang|timer|catat|tulis|note|nyalakan|nyalain|hidupkan|matikan|matiin|turn|naikkan|naikin|turunkan|turunin|kecilkan|kecilin|besarkan|keraskan|kunci|lock|mute|unmute|volume|kecerahan|brightness|mode|fokus|focus|tambah|tambahkan|add|cari|search)\b", RegexOptions.IgnoreCase);
 
@@ -254,8 +260,9 @@ namespace Tyg
             var m = WakeLead.Match(text);
             if (!m.Success) return false;
             string w = m.Groups["w"].Value.ToLowerInvariant();
+            string baseWord = w.EndsWith("nya") && w.Length > 4 ? w.Substring(0, w.Length - 3) : w;
             string after = m.Groups["rest"].Value.Trim();
-            if (Array.IndexOf(WakeSpellings, w) >= 0) { rest = after; return true; }
+            if (Array.IndexOf(WakeSpellings, w) >= 0 || Array.IndexOf(WakeSpellings, baseWord) >= 0) { rest = after; return true; }
             // Transcript lost "Tyg", kept a command
             rest = text;
             return CommandStart.IsMatch(text);

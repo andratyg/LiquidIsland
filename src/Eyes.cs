@@ -32,6 +32,10 @@ namespace Tyg
 
         bool EyesFollow { get { return !Anim.Reduced && settings.GetBool("island.follow", true); } }
 
+        string EyeStyle { get { string s = settings.Get("island.eyes.style", "classic"); return s == "lens" || s == "accent" ? s : "classic"; } }
+
+        internal Color EyeInk(Tone t) { return EyeStyle == "accent" ? Ink.Mix(t.Text, t.Accent, 0.65f) : t.Text; }
+
         // Centred at k size; redraws alone
         void DrawEyes(float cx, float cy, float k)
         {
@@ -141,7 +145,7 @@ namespace Tyg
             slant = mood == EyeMood.Sad ? k : mood == EyeMood.Worried ? 0.6f * k : 0;
             float wide = mood == EyeMood.Surprised ? k : mood == EyeMood.Worried ? 0.5f * k : 0;
             PaintEyePair(eyeCx + lookX.Value * eyeK, eyeCy + lookY.Value * eyeK, close, mood == EyeMood.Happy ? k : 0, wide,
-                         Ease.Clamp01(eyeLid.Value), Math.Abs(lookX.Value) / EyeReachX, still, p.T.Text);
+                         Ease.Clamp01(eyeLid.Value), Math.Abs(lookX.Value) / EyeReachX, still, EyeInk(p.T));
             if (!still) return EyesPace(now, close);
             // At rest: wake for next event
             double wait = (blinkUtc - now).TotalSeconds;
@@ -326,6 +330,21 @@ namespace Tyg
                 float lidY = cy - h / 2 + lid * h * 0.5f;
                 if (lid > 0.02f && lidY > top) Lidded(new RectangleF(left, lidY, w, top + hv - lidY), lid, c);
                 else p.FillRound(new RectangleF(left, top, w, hv), Math.Min(w, hv) / 2, c);
+                if (EyeStyle == "lens" && hv > 3.2f * eyeK && close < 0.35f && lid < 0.5f)
+                {
+                    float irisAlpha = (1 - close / 0.35f) * (1 - lid * 1.8f);
+                    if (irisAlpha > 0.02f)
+                    {
+                        float iw = w * 0.44f, ih = Math.Min(hv * 0.44f, w * 0.54f);
+                        float gx = Math.Max(-0.6f, Math.Min(0.6f, lookX.Value / EyeReachX)) * w * 0.14f;
+                        float gy = Math.Max(-0.6f, Math.Min(0.6f, lookY.Value / EyeReachY)) * w * 0.12f;
+                        float ix = left + (w - iw) / 2 + gx, iy = top + (hv - ih) / 2 + gy;
+                        p.Alpha = alpha * (1 - happy) * irisAlpha;
+                        p.FillRound(new RectangleF(ix, iy, iw, ih), Math.Min(iw, ih) / 2, Ink.Mix(Ink.Base.Bg, p.T.Accent, 0.28f));
+                        float gw = Math.Max(0.9f, w * 0.19f);
+                        p.FillRound(new RectangleF(left + w * 0.22f + gx * 0.5f, top + Math.Min(hv * 0.20f, w * 0.24f) + gy * 0.5f, gw, gw), gw / 2, c);
+                    }
+                }
             }
             if (happy > 0.01f)
             {
