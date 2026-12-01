@@ -24,12 +24,12 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 - **Letak dan bentuk**: letak lewat sketsa layar (atas tengah, pojok kiri atas, pojok kanan atas, sisi kiri, sisi kanan; di sisi kiri dan kanan island berdiri tegak dan panelnya mekar ke samping), lalu geser, jarak dari pojok, atau tinggi sesuai letaknya; menempel di tepi layar, garis cahaya, lebar panel, layar, dan sisakan ruang di tepi atas. Panel terbuka sebentar selama diatur supaya hasilnya terlihat.
 - **Perilaku**: mode (Normal, Mini, Otomatis), notifikasi saat Mini, buka panel dengan arahkan kursor atau klik beserta jedanya, dan aplikasi yang membuat island menyingkir atau menahan notifikasi saat jendelanya di depan.
 - **Saat diam**: mata, mata mengikuti kursor, wajah saat diam (mata atau jam), gaya mata (Klasik, Lensa, Aksen), serta isi kiri dan kanan (kosong, jam, tanggal, baterai, cuaca).
-- **Ringkasan**: urutan kartu (Otomatis: yang sedang berjalan naik; atau Sesuai daftar) dan kartu yang tampil beserta urutannya: kuota AI, musik, agen, timer, kuliah, pesan, rak, cuaca, baterai, clipboard, dan sholat. Klik kanan kartu di Ringkasan untuk menyembunyikannya.
+- **Ringkasan**: urutan kartu (Otomatis: yang sedang berjalan naik; atau Sesuai daftar) dan kartu yang tampil beserta urutannya: kuota AI, musik, agen, timer, kuliah, pesan, rak, cuaca, baterai, clipboard, sholat, sistem, dan catatan. Klik kanan kartu di Ringkasan untuk menyembunyikannya.
 - **Tab panel**: gaya tab (otomatis, ikon, titik), pindah tab dengan klik atau cukup diarahkan kursor (gulir roda mouse selalu bisa), tab yang terbuka pertama, serta tab yang tampil beserta urutannya (seret pegangan di kiri ikon, atau fokuskan lalu tekan panah atas dan bawah).
 
 ### Dock
 
-- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan disk dan kecepatan internet di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM), dan aplikasi tersemat.
+- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan disk dan kecepatan internet di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM, disk, kecepatan internet, sholat, catatan), dan aplikasi tersemat.
 
 ### Fitur
 
@@ -82,7 +82,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `place` | `top` | Letak island: `top`, `top-left`, `top-right`, `left`, `right` |
 | `place.inset` | `16` | Jarak dari pojok untuk `top-left` dan `top-right`, px |
 | `place.y` | `22` | Tinggi island di sisi kiri atau kanan, persen dari atas layar |
-| `home.cards` | `quota,media,agents,timer,class,messages,shelf` | Kartu Ringkasan dan urutannya; tambahan: `weather`, `battery`, `clips`, `pray` |
+| `home.cards` | `quota,media,agents,timer,class,messages,shelf,system,notes` | Kartu Ringkasan dan urutannya; tambahan: `weather`, `battery`, `clips`, `pray` |
 | `home.sort` | `auto` | `auto`: yang sedang berjalan naik; `list`: sesuai `home.cards` |
 | `desk` | `biasa` | `biasa` atau `bar` (bar atas + Dock bersih); setelan Dock dan letak island sebelumnya disimpan di `desk.prev` dan dikembalikan saat kembali ke `biasa` |
 | `bar.disk`, `bar.net` | `1`, `1` | Disk dan kecepatan internet di bar atas |
@@ -104,7 +104,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `dockbar.search`, `dockbar.taskview` | `1`, `0` | Tombol cari dan semua jendela saat menggantikan taskbar |
 | `dockbar.tray` | `1` | Ikon tray pindah ke dock saat menggantikan taskbar |
 | `dockbar.capture` | `0` | Dock ikut screenshot dan screen share; kacanya diganti latar polos |
-| `dockbar.w.clock`, `dockbar.w.media`, `dockbar.w.ai`, `dockbar.w.timer`, `dockbar.w.weather`, `dockbar.w.battery`, `dockbar.w.system`, `dockbar.w.disk`, `dockbar.w.net` | `1` (`system`, `disk`, `net`: `0`) | Widget dock; `disk` satu bar per drive tetap, paling banyak empat, ruang kosong saat disorot (dibaca tiap menit); `net` kecepatan unduh dan unggah dengan grafik semenit terakhir (tiap 2 detik) |
+| `dockbar.w.clock`, `dockbar.w.media`, `dockbar.w.ai`, `dockbar.w.timer`, `dockbar.w.weather`, `dockbar.w.battery`, `dockbar.w.system`, `dockbar.w.disk`, `dockbar.w.net`, `dockbar.w.pray`, `dockbar.w.notes` | `1` (`system`, `disk`, `net`, `notes`: `0`) | Widget dock; `disk` satu bar per drive tetap, paling banyak empat, ruang kosong saat disorot (dibaca tiap menit); `net` kecepatan unduh dan unggah dengan grafik semenit terakhir (tiap 2 detik); `pray` jadwal sholat berikutnya; `notes` catatan kilat terakhir |
 | `dockbar.pins` | dari taskbar | Aplikasi tersemat dipisah `\|`: shortcut, exe, atau `shell:AppsFolder\<id>`; diisi dari taskbar Windows saat dock pertama kali nyala |
 | `notif.muted` | kosong | Aplikasi yang banner Windows-nya dimatikan oleh Tyg penerima utama |
 | `panel.width` | `560` | Lebar panel, `440` sampai `640`; dari sekitar `570` Ringkasan memakai tiga kolom |

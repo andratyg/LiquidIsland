@@ -12,6 +12,65 @@ using System.Windows.Forms;
 
 namespace Tyg
 {
+    // Shared CPU, RAM, and fixed-drive reader for Dock widgets and Overview cards
+    sealed class SystemStats
+    {
+        public sealed class Disk { public string Name; public long Free, Total; }
+
+        [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+        [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemStatus m);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct MemStatus { public uint Length, Load; public ulong Total, Avail, TotalPage, AvailPage, TotalVirt, AvailVirt, AvailExt; }
+
+        long idle0, kern0, user0;
+        DateTime lastSampleUtc = DateTime.MinValue;
+        public int CpuPct = -1, RamPct = -1;
+
+        public void Reset() { CpuPct = -1; idle0 = kern0 = user0 = 0; lastSampleUtc = DateTime.MinValue; }
+
+        public void Sample()
+        {
+            var now = DateTime.UtcNow;
+            if ((now - lastSampleUtc).TotalMilliseconds < 900) return;
+            lastSampleUtc = now;
+            long idle, kern, user;
+            if (GetSystemTimes(out idle, out kern, out user))
+            {
+                long di = idle - idle0, total = (kern - kern0) + (user - user0);
+                if (idle0 != 0 && total > 0) CpuPct = (int)Math.Round(100.0 * (total - di) / total);
+                idle0 = idle; kern0 = kern; user0 = user;
+                if (CpuPct < 0) CpuPct = 0;
+            }
+            var m = new MemStatus { Length = (uint)Marshal.SizeOf(typeof(MemStatus)) };
+            if (GlobalMemoryStatusEx(ref m)) RamPct = (int)m.Load;
+        }
+
+        public static Disk[] FixedDisks(int max = 4)
+        {
+            var list = new List<Disk>();
+            try
+            {
+                foreach (var d in DriveInfo.GetDrives())
+                {
+                    if (d.DriveType != DriveType.Fixed || !d.IsReady || d.TotalSize <= 0) continue;
+                    list.Add(new Disk { Name = d.Name.Substring(0, 1), Free = d.AvailableFreeSpace, Total = d.TotalSize });
+                    if (list.Count == max) break;
+                }
+            }
+            catch (Exception ex) { Log.Write("disk read: " + ex.Message); }
+            return list.ToArray();
+        }
+
+        // Whole gigabytes once there are ten or more
+        public static string FormatDisk(long bytes)
+        {
+            double gb = bytes / 1073741824.0;
+            if (gb >= 1000) return (gb / 1024).ToString(gb >= 10240 ? "0" : "0.0", Fmt.Id) + " TB";
+            return gb.ToString(gb >= 10 ? "0" : "0.0", Fmt.Id) + " GB";
+        }
+    }
+
     partial class Island
     {
         // Glass dock along the bottom edge; can stand in for the taskbar
@@ -596,7 +655,19 @@ namespace Tyg
                 sb.Append(isle.vol).Append(isle.muted).Append(isle.unread).Append(Ink.Epoch).Append(Lang.English);
                 if (DownloadsTile) sb.Append((int)(DownloadProgress() * 50));
                 if (isle.weather != null) sb.Append(isle.weather.Temp);
+                if (isle.DockWidget("pray") && isle.PrayCity() != null)
+                {
+                    DateTime pat;
+                    int pi = isle.NextPrayer(out pat);
+                    sb.Append(pi).Append(Fmt.Hm(pat));
+                }
+                if (isle.DockWidget("notes")) sb.Append(isle.NotesSig());
                 return sb.ToString();
+            }
+
+            public void RedrawWidgets()
+            {
+                if (IsHandleCreated && !closing && shown && Signature() != drawnSig) Render();
             }
 
             // Frames run only while something moves
@@ -660,60 +731,31 @@ namespace Tyg
                 return bar.IntersectsWith(new Rectangle(mon.Left, area.Bottom - (int)(BarH * scale), mon.Width, (int)(BarH * scale)));
             }
 
-            // CPU from system times; RAM load
-            [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
-            [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemStatus m);
-
-            [StructLayout(LayoutKind.Sequential)]
-            struct MemStatus { public uint Length, Load; public ulong Total, Avail, TotalPage, AvailPage, TotalVirt, AvailVirt, AvailExt; }
-
-            long idle0, kern0, user0;
-            int cpuPct = -1, ramPct = -1;
+            readonly SystemStats sysStats = new SystemStats();
+            int cpuPct { get { return sysStats.CpuPct; } }
+            int ramPct { get { return sysStats.RamPct; } }
 
             void ReadSystem()
             {
-                if (!isle.DockWidget("system")) { cpuPct = -1; return; }
-                long idle, kern, user;
-                if (GetSystemTimes(out idle, out kern, out user))
-                {
-                    long di = idle - idle0, total = (kern - kern0) + (user - user0);
-                    if (idle0 != 0 && total > 0) cpuPct = (int)Math.Round(100.0 * (total - di) / total);
-                    idle0 = idle; kern0 = kern; user0 = user;
-                    if (cpuPct < 0) cpuPct = 0;
-                }
-                var m = new MemStatus { Length = (uint)Marshal.SizeOf(typeof(MemStatus)) };
-                if (GlobalMemoryStatusEx(ref m)) ramPct = (int)m.Load;
+                if (!isle.DockWidget("system")) { sysStats.Reset(); return; }
+                sysStats.Sample();
             }
 
-            // Fixed drives: free space once a minute, at most four shown
-            public sealed class Disk { public string Name; public long Free, Total; }
-
             // What the top bar reads from the dock
-            public Disk[] Disks { get { return disks; } }
+            public SystemStats.Disk[] Disks { get { return disks; } }
             public long DiskSig { get { return diskSig; } }
             public double NetDown { get { return netDown; } }
             public double NetUp { get { return netUp; } }
             public float[] NetHist { get { return netHist; } }
             public int NetHistAt { get { return netHistAt; } }
             public List<TrayIcon> TrayInline() { return InlineTray(); }
-            Disk[] disks = new Disk[0];
+            SystemStats.Disk[] disks = new SystemStats.Disk[0];
             long diskSig;
 
             void ReadDisk()
             {
-                if (!isle.WantsDisk) { disks = new Disk[0]; return; }
-                var list = new List<Disk>();
-                try
-                {
-                    foreach (var d in System.IO.DriveInfo.GetDrives())
-                    {
-                        if (d.DriveType != System.IO.DriveType.Fixed || !d.IsReady || d.TotalSize <= 0) continue;
-                        list.Add(new Disk { Name = d.Name.Substring(0, 1), Free = d.AvailableFreeSpace, Total = d.TotalSize });
-                        if (list.Count == 4) break;
-                    }
-                }
-                catch (Exception ex) { Log.Write("dock disk: " + ex.Message); }
-                disks = list.ToArray();
+                if (!isle.WantsDisk) { disks = new SystemStats.Disk[0]; return; }
+                disks = SystemStats.FixedDisks();
                 diskSig = 0;
                 foreach (var d in disks) diskSig = diskSig * 31 + d.Free / 1048576;
             }

@@ -16,18 +16,23 @@ namespace Tyg
             public int Count;
         }
 
-        enum HomeCard { Quota, Media, Agents, Timer, Class, Messages, Shelf, Weather, Battery, Clips, Pray }
+        enum HomeCard { Quota, Media, Agents, Timer, Class, Messages, Shelf, Weather, Battery, Clips, Pray, System, Notes }
 
         // Enum order: settings ids, names, settings notes
-        static readonly string[] HomeIds = { "quota", "media", "agents", "timer", "class", "messages", "shelf", "weather", "battery", "clips", "pray" };
-        static readonly string[] HomeNames = { "Kuota AI", "Musik", "Agen", "Timer", "Kuliah", "Pesan", "Rak", "Cuaca", "Baterai", "Clipboard", "Sholat" };
+        static readonly string[] HomeIds = { "quota", "media", "agents", "timer", "class", "messages", "shelf", "weather", "battery", "clips", "pray", "system", "notes" };
+        static readonly string[] HomeNames = { "Kuota AI", "Musik", "Agen", "Timer", "Kuliah", "Pesan", "Rak", "Cuaca", "Baterai", "Clipboard", "Sholat", "Sistem", "Catatan" };
         static readonly string[] HomeNotes =
         {
             "Saat pemakaian 70% ke atas", "Saat musik diputar", "Sesi agen dan izin yang menunggu", "Saat timer berjalan", "Kelas dan tenggat terdekat",
-            "Pesan yang belum dibuka", "Berkas di Rak", "Suhu dan peringatan hujan", "Laptop dan perangkat Bluetooth", "Teks terakhir yang disalin", "Waktu sholat berikutnya"
+            "Pesan yang belum dibuka", "Berkas di Rak", "Suhu dan peringatan hujan", "Laptop dan perangkat Bluetooth", "Teks terakhir yang disalin", "Waktu sholat berikutnya",
+            "CPU, RAM, dan ruang disk utama", "Catatan kilat terakhir; klik untuk catat"
         };
-        static readonly char[] HomeGlyphs = { '', '', '', '', '', '', '', '', '', '', '' };
-        const string DefaultHome = "quota,media,agents,timer,class,messages,shelf";
+        static readonly char[] HomeGlyphs = { '', '', '', '', '', '', '', '', '', '', '', '\uE9D9', '\uE70B' };
+        const string DefaultHome = "quota,media,agents,timer,class,messages,shelf,system,notes";
+
+        readonly SystemStats homeStats = new SystemStats();
+        SystemStats.Disk[] homeDisks = new SystemStats.Disk[0];
+        DateTime homeDiskUtc = DateTime.MinValue;
 
         HomeCard[] homeCards = new HomeCard[0];
         readonly Spring homeScroll = new Spring(0, 300, 34, 0.2f);
@@ -445,6 +450,8 @@ namespace Tyg
                 case HomeCard.Battery: DrawBatteryCard(r); break;
                 case HomeCard.Clips: DrawClipsCard(r); break;
                 case HomeCard.Pray: DrawHomePray(r); break;
+                case HomeCard.System: DrawSystemCard(r, now); break;
+                case HomeCard.Notes: DrawNotesCard(r); break;
             }
         }
 
@@ -670,6 +677,67 @@ namespace Tyg
             if (i < 0) return;
             p.Text(Lang.T(PrayTimes.Names[i]) + " " + Fmt.Hm(at), Ink.Display(20f), p.T.Text, r.X + 16, r.Y + 50, r.Width - 30, StringAlignment.Near);
             p.Text(Lang.F("{0} lagi", Fmt.Left(at - DateTime.Now)), Ink.Small(11.5f), p.T.Sub, r.X + 16, r.Y + 72, r.Width - 30, StringAlignment.Near);
+        }
+
+        int HomeSystemSig()
+        {
+            homeStats.Sample();
+            return Math.Max(0, homeStats.CpuPct) * 200 + Math.Max(0, homeStats.RamPct);
+        }
+
+        void DrawSystemCard(RectangleF r, DateTime now)
+        {
+            CardBase(r, "homeSystem", HomeCard.System, OpenTaskMgr);
+            CardCaption(r, '\uE9D9', Lang.T("Sistem"));
+            if ((now - homeDiskUtc).TotalSeconds >= 60 || homeDisks.Length == 0)
+            {
+                homeDiskUtc = now;
+                homeDisks = SystemStats.FixedDisks(1);
+            }
+            var box = new RectangleF(r.X + 16, r.Y + 38, r.Width - 32, r.Height - 44);
+            LiveRect(box, 0.5f, HomeSystemSig, t => DrawHomeSystemBody(box));
+        }
+
+        void DrawHomeSystemBody(RectangleF box)
+        {
+            homeStats.Sample();
+            DrawHomeMeter(box.X, box.Y + 8, box.Width, "CPU", homeStats.CpuPct, 85);
+            DrawHomeMeter(box.X, box.Y + 24, box.Width, "RAM", homeStats.RamPct, 88);
+            if (homeDisks.Length > 0)
+            {
+                var d = homeDisks[0];
+                p.Text(d.Name + ": " + Lang.F("{0} bebas", SystemStats.FormatDisk(d.Free)), Ink.Small(11f), p.T.Hint, box.X, box.Y + 40, box.Width, StringAlignment.Near);
+            }
+        }
+
+        void DrawHomeMeter(float x, float cy, float w, string label, int pct, int warnAt)
+        {
+            p.Text(label, Ink.SmallSemi(11f), p.T.Sub, x, cy, 34, StringAlignment.Near);
+            p.TextRight(pct < 0 ? "–" : Ink.Percent(pct), Ink.SmallSemi(11f), p.T.Text, x + w, cy);
+            var track = new RectangleF(x + 34, cy - 1.75f, Math.Max(12, w - 34 - 38), 3.5f);
+            p.FillRound(track, 1.75f, p.T.Line);
+            if (pct > 0) p.FillRound(new RectangleF(track.X, track.Y, Math.Max(3.5f, track.Width * pct / 100f), 3.5f), 1.75f, pct >= warnAt ? p.T.Negative : p.T.Progress);
+        }
+
+        static void OpenTaskMgr()
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("taskmgr.exe") { UseShellExecute = true }); }
+            catch (Exception ex) { Log.Write("taskmgr: " + ex.Message); }
+        }
+
+        void DrawNotesCard(RectangleF r)
+        {
+            CardBase(r, "homeNotes", HomeCard.Notes, delegate { OpenNote(); });
+            int cnt = NotesCount();
+            string latest = NotesLatest();
+            CardCaption(r, '\uE70B', Lang.T("Catatan"));
+            if (cnt == 0 || latest.Length == 0)
+            {
+                CardSetup(r, Lang.T("Catatan kosong"), Lang.T("Klik untuk catat cepat"));
+                return;
+            }
+            p.TextBox(Preview(latest, 140), Ink.Text(12.5f), p.T.Text, new RectangleF(r.X + 16, r.Y + 36, r.Width - 30, 36), StringAlignment.Near);
+            p.Text(Lang.F("{0} catatan", cnt), Ink.Small(11f), p.T.Hint, r.X + 16, r.Y + 78, r.Width - 30, StringAlignment.Near);
         }
     }
 }

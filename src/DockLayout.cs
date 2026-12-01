@@ -434,6 +434,8 @@ namespace Tyg
                 if (isle.DockWidget("system") && cpuPct >= 0) list.Add("system");
                 if (isle.DockWidget("disk") && disks.Length > 0) list.Add("disk");
                 if (isle.DockWidget("net") && netDown >= 0) list.Add("net");
+                if (isle.DockWidget("pray") && isle.PrayCity() != null) list.Add("pray");
+                if (isle.DockWidget("notes")) list.Add("notes");
                 if (list.Count > widgetCap) list.RemoveRange(widgetCap, list.Count - widgetCap);
                 return list;
             }
@@ -451,6 +453,8 @@ namespace Tyg
                     case "disk": return 92;
                     case "net": return 128;
                     case "battery": return 112;
+                    case "pray": return 114;
+                    case "notes": return 116;
                 }
                 return 80;
             }
