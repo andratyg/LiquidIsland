@@ -15,6 +15,46 @@ namespace Tyg
 
         static string NotesPath { get { return Path.Combine(Settings.Dir, "catatan.md"); } }
 
+        DateTime notesStamp = DateTime.MinValue;
+        int notesCount;
+        string notesLatest = "";
+
+        void SyncNotes()
+        {
+            try
+            {
+                if (!File.Exists(NotesPath))
+                {
+                    notesStamp = DateTime.MinValue;
+                    notesCount = 0;
+                    notesLatest = "";
+                    return;
+                }
+                var w = File.GetLastWriteTimeUtc(NotesPath);
+                if (w == notesStamp) return;
+                notesStamp = w;
+                int n = 0;
+                string last = "";
+                foreach (var raw in File.ReadAllLines(NotesPath))
+                {
+                    string s = raw.Trim();
+                    if (s.Length == 0) continue;
+                    n++;
+                    if (s.StartsWith("- ", StringComparison.Ordinal)) s = s.Substring(2).Trim();
+                    if (s.Length > 18 && s[4] == '-' && s[7] == '-' && s[10] == ' ' && s[13] == '.')
+                        s = s.Substring(16).Trim();
+                    if (s.Length > 0) last = s;
+                }
+                notesCount = n;
+                notesLatest = last;
+            }
+            catch (Exception ex) { Log.Write("notes read: " + ex.Message); }
+        }
+
+        internal int NotesCount() { SyncNotes(); return notesCount; }
+        internal string NotesLatest() { SyncNotes(); return notesLatest; }
+        internal string NotesSig() { SyncNotes(); return notesCount + "|" + notesLatest; }
+
         void OpenNote()
         {
             if (noteBox != null && !noteBox.IsDisposed) { noteBox.Activate(); return; }
@@ -41,6 +81,10 @@ namespace Tyg
                 try
                 {
                     File.AppendAllText(NotesPath, "- " + DateTime.Now.ToString("yyyy-MM-dd HH.mm") + "  " + text + Environment.NewLine);
+                    notesStamp = DateTime.MinValue;
+                    SyncNotes();
+                    if (dockWin != null) dockWin.RedrawWidgets();
+                    Kick();
                     if (settings.GetBool("shelf", true)) AddToShelf(new[] { NotesPath });
                     ShowOk(IcoShelf, Lang.T("Disimpan ke catatan"), Preview(text, 40), true);
                 }

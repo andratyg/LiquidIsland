@@ -653,6 +653,13 @@ namespace Tyg
                     if (isle.TimerOn) sb.Append(isle.TimerClock()).Append(isle.timerPaused).Append(isle.TimerLabel()).Append((int)(isle.TimerFraction() * 300));
                     if (isle.weather != null) sb.Append(isle.weather.Temp).Append(isle.weather.Code);
                     sb.Append(isle.battery).Append(isle.onAc).Append(cpuPct).Append(ramPct).Append(diskSig).Append((long)netDown).Append((long)netUp);
+                    if (isle.PrayCity() != null)
+                    {
+                        DateTime pat;
+                        int pi = isle.NextPrayer(out pat);
+                        sb.Append(pi).Append(Fmt.Hm(pat));
+                    }
+                    sb.Append(isle.NotesSig());
                 }
                 else
                 {
@@ -1026,6 +1033,8 @@ namespace Tyg
                     case "system": open = delegate { Open("taskmgr.exe"); }; break;
                     case "disk": open = delegate { Open("shell:MyComputerFolder"); }; break;
                     case "net": open = delegate { Open("ms-settings:network-status"); }; break;
+                    case "pray": open = delegate { isle.OpenFromDock(PageRemind); }; break;
+                    case "notes": open = delegate { isle.BeginInvoke(new Action(isle.OpenNote)); }; break;
                 }
                 Hit(r, hid, open, null);
                 if (open != null && pressId == hid && hoverKey == hid) p.FillRound(r, 12, p.T.FillPressed);
@@ -1060,7 +1069,38 @@ namespace Tyg
                         break;
                     case "disk": DrawDisks(r, cy); break;
                     case "net": DrawNet(r, cy); break;
+                    case "pray": DrawPrayWidget(r, cy); break;
+                    case "notes": DrawNotesWidget(r, cy); break;
                 }
+            }
+
+            void DrawPrayWidget(RectangleF r, float cy)
+            {
+                DateTime at;
+                int idx = isle.NextPrayer(out at);
+                p.Icon('\uE708', 16f, p.T.Text, r.X + 18, cy);
+                if (idx < 0)
+                {
+                    p.Text(Lang.T("Sholat"), Ink.Semi(13f), p.T.Text, r.X + 34, cy, r.Width - 38, StringAlignment.Near);
+                    return;
+                }
+                p.Text(Lang.T(PrayTimes.Names[idx]) + " " + Fmt.Hm(at), Ink.Semi(12.5f), p.T.Text, r.X + 34, cy - 6, r.Width - 38, StringAlignment.Near);
+                p.Text(Lang.F("{0} lagi", Fmt.Left(at - DateTime.Now)), Ink.Small(11f), p.T.Sub, r.X + 34, cy + 10, r.Width - 38, StringAlignment.Near);
+            }
+
+            void DrawNotesWidget(RectangleF r, float cy)
+            {
+                int cnt = isle.NotesCount();
+                string latest = isle.NotesLatest();
+                p.Icon('\uE70B', 16f, p.T.Text, r.X + 18, cy);
+                if (cnt == 0 || latest.Length == 0)
+                {
+                    p.Text(Lang.T("Catat…"), Ink.Semi(12.5f), p.T.Text, r.X + 34, cy - 6, r.Width - 38, StringAlignment.Near);
+                    p.Text(Lang.T("Klik untuk catat"), Ink.Small(11f), p.T.Sub, r.X + 34, cy + 10, r.Width - 38, StringAlignment.Near);
+                    return;
+                }
+                p.Text(latest, Ink.Semi(12.5f), p.T.Text, r.X + 34, cy - 6, r.Width - 38, StringAlignment.Near);
+                p.Text(Lang.F("{0} catatan", cnt), Ink.Small(11f), p.T.Sub, r.X + 34, cy + 10, r.Width - 38, StringAlignment.Near);
             }
 
             // Font has sun and cloud only
@@ -1166,7 +1206,7 @@ namespace Tyg
                 foreach (var d in disks)
                 {
                     sb.Append(sb.Length == 0 ? Lang.T("Ruang kosong") + ": " : "  ·  ");
-                    sb.Append(d.Name).Append(' ').Append(DiskText(d.Free));
+                    sb.Append(d.Name).Append(' ').Append(SystemStats.FormatDisk(d.Free));
                 }
                 return sb.ToString();
             }
@@ -1210,14 +1250,6 @@ namespace Tyg
                 float nw = p.Measure(num, nf);
                 p.Text(num, nf, p.T.Text, x + 10, cy, nw + 2, StringAlignment.Near);
                 p.Text(unit, Ink.Small(10f), p.T.Sub, x + 12 + nw, cy + 0.5f, Math.Max(4, right - x - 12 - nw), StringAlignment.Near);
-            }
-
-            // Whole gigabytes once there are ten or more
-            static string DiskText(long bytes)
-            {
-                double gb = bytes / 1073741824.0;
-                if (gb >= 1000) return (gb / 1024).ToString(gb >= 10240 ? "0" : "0.0", Fmt.Id) + " TB";
-                return gb.ToString(gb >= 10 ? "0" : "0.0", Fmt.Id) + " GB";
             }
 
             void Meter(float x, float cy, float w, string name, int pct)
