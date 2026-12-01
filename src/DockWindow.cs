@@ -6,44 +6,288 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
+using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 
 namespace Tyg
 {
-    // Shared CPU, RAM, and fixed-drive reader for Dock widgets and Overview cards
-    sealed class SystemStats
+    // Shared CPU, RAM, GPU, FPS, display, and fixed-drive reader for Dock widgets and Overview cards
+    sealed class SystemStats : IDisposable
     {
         public sealed class Disk { public string Name; public long Free, Total; }
 
         [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
         [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MemStatus m);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string deviceName, int modeNum, ref DevMode devMode);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhOpenQuery(IntPtr dataSource, IntPtr userData, out IntPtr query);
+        [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhAddEnglishCounter(IntPtr query, string fullCounterPath, IntPtr userData, out IntPtr counter);
+        [DllImport("pdh.dll")] static extern uint PdhCollectQueryData(IntPtr query);
+        [DllImport("pdh.dll", CharSet = CharSet.Unicode)] static extern uint PdhGetFormattedCounterArray(IntPtr counter, uint format, ref uint bufSize, ref uint itemCount, IntPtr itemBuffer);
+        [DllImport("pdh.dll")] static extern uint PdhCloseQuery(IntPtr query);
 
         [StructLayout(LayoutKind.Sequential)]
         struct MemStatus { public uint Length, Load; public ulong Total, Avail, TotalPage, AvailPage, TotalVirt, AvailVirt, AvailExt; }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct PdhItemDouble { public IntPtr Name; public int CStatus; public double Value; }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct DevMode
+        {
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+            public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+            public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+            public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+            public short dmLogPixels;
+            public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+            public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+        }
+
+        const uint PDH_FMT_DOUBLE = 0x00000200, PDH_MORE_DATA = 0x800007D2;
+        const int ENUM_CURRENT_SETTINGS = -1;
+
         long idle0, kern0, user0;
-        DateTime lastSampleUtc = DateTime.MinValue;
-        public int CpuPct = -1, RamPct = -1;
+        DateTime lastSampleUtc = DateTime.MinValue, lastGpuReqUtc = DateTime.MinValue, lastFpsUtc = DateTime.MinValue, lastDispUtc = DateTime.MinValue;
+        readonly object pdhLock = new object();
+        IntPtr pdhQuery, pdhCounter;
+        int gpuPending;
+        volatile bool gpuDisposed, gpuUnsupported;
 
-        public void Reset() { CpuPct = -1; idle0 = kern0 = user0 = 0; lastSampleUtc = DateTime.MinValue; }
+        public int CpuPct = -1, RamPct = -1, GpuPct = -1, DisplayHz = -1, DisplayW, DisplayH, RtssFps = -1;
+        public double RamUsedGb = -1, RamTotalGb = -1, FrameTimeMs;
+        public string RtssApp = "";
 
-        public void Sample()
+        public void Reset() { ResetCpuRam(); ResetGpu(); ResetFps(); }
+        public void ResetCpuRam() { CpuPct = -1; RamPct = -1; RamUsedGb = -1; RamTotalGb = -1; idle0 = kern0 = user0 = 0; lastSampleUtc = DateTime.MinValue; }
+        public void ResetGpu() { GpuPct = -1; lastGpuReqUtc = DateTime.MinValue; }
+        public void ResetFps() { ClearRtss(); DisplayHz = -1; DisplayW = 0; DisplayH = 0; lastFpsUtc = DateTime.MinValue; lastDispUtc = DateTime.MinValue; }
+        public void InvalidateDisplay() { lastDispUtc = DateTime.MinValue; }
+
+        public void Sample(bool wantCpuRam = true, bool wantGpu = false)
         {
             var now = DateTime.UtcNow;
-            if ((now - lastSampleUtc).TotalMilliseconds < 900) return;
-            lastSampleUtc = now;
-            long idle, kern, user;
-            if (GetSystemTimes(out idle, out kern, out user))
+            if (wantCpuRam && (now - lastSampleUtc).TotalMilliseconds >= 900)
             {
-                long di = idle - idle0, total = (kern - kern0) + (user - user0);
-                if (idle0 != 0 && total > 0) CpuPct = (int)Math.Round(100.0 * (total - di) / total);
-                idle0 = idle; kern0 = kern; user0 = user;
-                if (CpuPct < 0) CpuPct = 0;
+                lastSampleUtc = now;
+                long idle, kern, user;
+                if (GetSystemTimes(out idle, out kern, out user))
+                {
+                    long di = idle - idle0, total = (kern - kern0) + (user - user0);
+                    if (idle0 != 0 && total > 0) CpuPct = (int)Math.Round(100.0 * (total - di) / total);
+                    idle0 = idle; kern0 = kern; user0 = user;
+                    if (CpuPct < 0) CpuPct = 0;
+                }
+                var m = new MemStatus { Length = (uint)Marshal.SizeOf(typeof(MemStatus)) };
+                if (GlobalMemoryStatusEx(ref m))
+                {
+                    RamPct = (int)m.Load;
+                    const double GiB = 1073741824.0;
+                    RamTotalGb = m.Total / GiB;
+                    RamUsedGb = m.Total > m.Avail ? (m.Total - m.Avail) / GiB : 0;
+                }
             }
-            var m = new MemStatus { Length = (uint)Marshal.SizeOf(typeof(MemStatus)) };
-            if (GlobalMemoryStatusEx(ref m)) RamPct = (int)m.Load;
+            if (wantGpu && !gpuDisposed && !gpuUnsupported && (now - lastGpuReqUtc).TotalMilliseconds >= 900)
+            {
+                lastGpuReqUtc = now;
+                if (System.Threading.Interlocked.CompareExchange(ref gpuPending, 1, 0) == 0)
+                    System.Threading.ThreadPool.QueueUserWorkItem(delegate { SampleGpuAsync(); });
+            }
+        }
+
+        void ClosePdh()
+        {
+            if (pdhQuery != IntPtr.Zero) { PdhCloseQuery(pdhQuery); pdhQuery = IntPtr.Zero; pdhCounter = IntPtr.Zero; }
+        }
+
+        void SampleGpuAsync()
+        {
+            try
+            {
+                lock (pdhLock)
+                {
+                    if (gpuDisposed) return;
+                    if (pdhQuery == IntPtr.Zero)
+                    {
+                        if (PdhOpenQuery(IntPtr.Zero, IntPtr.Zero, out pdhQuery) != 0) { ClosePdh(); gpuUnsupported = true; return; }
+                        if (PdhAddEnglishCounter(pdhQuery, @"\GPU Engine(*engtype_3D)\Utilization Percentage", IntPtr.Zero, out pdhCounter) != 0) { ClosePdh(); gpuUnsupported = true; return; }
+                        PdhCollectQueryData(pdhQuery);
+                        System.Threading.Thread.Sleep(150);
+                        if (gpuDisposed) { ClosePdh(); return; }
+                    }
+                    if (PdhCollectQueryData(pdhQuery) != 0) { ClosePdh(); return; }
+                    if (gpuDisposed) { ClosePdh(); return; }
+                    uint size = 0, count = 0;
+                    uint rc = PdhGetFormattedCounterArray(pdhCounter, PDH_FMT_DOUBLE, ref size, ref count, IntPtr.Zero);
+                    if (rc == 0) { GpuPct = 0; return; }
+                    if (rc != PDH_MORE_DATA || size == 0 || count == 0) return;
+                    IntPtr buf = Marshal.AllocHGlobal((int)size);
+                    try
+                    {
+                        rc = PdhGetFormattedCounterArray(pdhCounter, PDH_FMT_DOUBLE, ref size, ref count, buf);
+                        if (rc != 0) return;
+                        int stride = Marshal.SizeOf(typeof(PdhItemDouble));
+                        var perAdapter = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+                        for (int i = 0; i < (int)count; i++)
+                        {
+                            var item = (PdhItemDouble)Marshal.PtrToStructure(new IntPtr(buf.ToInt64() + (long)i * stride), typeof(PdhItemDouble));
+                            if (item.CStatus != 0 || double.IsNaN(item.Value) || item.Value <= 0) continue;
+                            string name = item.Name != IntPtr.Zero ? Marshal.PtrToStringUni(item.Name) : "";
+                            int li = name.IndexOf("luid_", StringComparison.OrdinalIgnoreCase);
+                            int ei = li >= 0 ? name.IndexOf("_eng_", li, StringComparison.OrdinalIgnoreCase) : -1;
+                            string key = ei > li ? name.Substring(li, ei - li) : "0";
+                            double cur;
+                            perAdapter.TryGetValue(key, out cur);
+                            perAdapter[key] = cur + item.Value;
+                        }
+                        double max = 0;
+                        foreach (var v in perAdapter.Values) if (v > max) max = v;
+                        int pct = (int)Math.Round(max);
+                        if (pct < 0) pct = 0;
+                        if (pct > 100) pct = 100;
+                        GpuPct = pct;
+                    }
+                    finally { Marshal.FreeHGlobal(buf); }
+                }
+            }
+            catch (Exception ex) { Log.Write("gpu pdh: " + ex.Message); }
+            finally { System.Threading.Interlocked.Exchange(ref gpuPending, 0); }
+        }
+
+        public void SampleFps(string monitorDevice, string mapName = "RTSSSharedMemoryV2", bool forceDisplay = false)
+        {
+            var now = DateTime.UtcNow;
+            if (forceDisplay || DisplayHz <= 0 || (now - lastDispUtc).TotalSeconds >= 5)
+            {
+                lastDispUtc = now;
+                ReadDisplayMode(monitorDevice);
+            }
+            if (!forceDisplay && (now - lastFpsUtc).TotalMilliseconds < 700) return;
+            lastFpsUtc = now;
+            ReadRtss(mapName);
+        }
+
+        void ReadDisplayMode(string monitorDevice)
+        {
+            try
+            {
+                var dm = new DevMode();
+                dm.dmSize = (short)Marshal.SizeOf(typeof(DevMode));
+                string dev = string.IsNullOrEmpty(monitorDevice) ? null : monitorDevice;
+                if (EnumDisplaySettings(dev, ENUM_CURRENT_SETTINGS, ref dm) && dm.dmDisplayFrequency > 0)
+                {
+                    DisplayHz = dm.dmDisplayFrequency;
+                    DisplayW = dm.dmPelsWidth;
+                    DisplayH = dm.dmPelsHeight;
+                }
+            }
+            catch (Exception ex) { Log.Write("display mode: " + ex.Message); }
+        }
+
+        void ReadRtss(string mapName)
+        {
+            try
+            {
+                using (var mmf = MemoryMappedFile.OpenExisting(mapName, MemoryMappedFileRights.Read))
+                using (var acc = mmf.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read))
+                {
+                    if (acc.Capacity < 20) { ClearRtss(); return; }
+                    uint sig = acc.ReadUInt32(0);
+                    uint ver = acc.ReadUInt32(4);
+                    uint entrySize = acc.ReadUInt32(8);
+                    uint arrOffset = acc.ReadUInt32(12);
+                    uint arrSize = acc.ReadUInt32(16);
+                    if (sig != 0x53535452 || ver < 0x00020000 || entrySize < 284 || arrSize == 0 || arrSize > 1024 || arrOffset < 20)
+                    { ClearRtss(); return; }
+
+                    uint fgPid = 0;
+                    IntPtr fg = Native.GetForegroundWindow();
+                    if (fg != IntPtr.Zero) GetWindowThreadProcessId(fg, out fgPid);
+
+                    uint nowTick = unchecked((uint)Environment.TickCount);
+                    int bestFps = -1, bestAge = int.MaxValue;
+                    double bestMs = 0;
+                    string bestApp = "";
+                    bool matchedFg = false;
+
+                    byte[] nameBuf = new byte[260];
+                    for (uint i = 0; i < arrSize; i++)
+                    {
+                        long off = (long)arrOffset + (long)i * entrySize;
+                        if (off + 284 > acc.Capacity) break;
+                        uint pid = acc.ReadUInt32(off);
+                        if (pid == 0) continue;
+                        uint t0 = acc.ReadUInt32(off + 268);
+                        uint t1 = acc.ReadUInt32(off + 272);
+                        uint frames = acc.ReadUInt32(off + 276);
+                        uint ftUs = acc.ReadUInt32(off + 280);
+                        int age = unchecked((int)(nowTick - t1));
+                        if (age < -500 || age > 2500) continue;
+
+                        int fps = 0;
+                        uint dt = unchecked(t1 - t0);
+                        if (frames > 0 && dt > 0 && dt < 60000)
+                            fps = (int)Math.Round(frames * 1000.0 / dt);
+                        else if (ftUs > 0)
+                            fps = (int)Math.Round(1000000.0 / ftUs);
+                        if (fps <= 0 || fps > 9999) continue;
+
+                        double ms = ftUs > 0 ? ftUs / 1000.0 : 1000.0 / fps;
+                        bool isFg = fgPid != 0 && pid == fgPid;
+                        if (matchedFg && !isFg) continue;
+                        if ((isFg && !matchedFg) || age < bestAge)
+                        {
+                            matchedFg = isFg;
+                            bestAge = age;
+                            bestFps = fps;
+                            bestMs = ms;
+                            acc.ReadArray(off + 4, nameBuf, 0, nameBuf.Length);
+                            int nul = Array.IndexOf(nameBuf, (byte)0);
+                            string raw = Encoding.Default.GetString(nameBuf, 0, nul >= 0 ? nul : nameBuf.Length);
+                            try { bestApp = Path.GetFileNameWithoutExtension(raw); } catch (Exception) { bestApp = ""; }
+                        }
+                    }
+                    if (bestFps > 0)
+                    {
+                        RtssFps = bestFps;
+                        FrameTimeMs = bestMs;
+                        RtssApp = bestApp ?? "";
+                    }
+                    else ClearRtss();
+                }
+            }
+            catch (FileNotFoundException) { ClearRtss(); }
+            catch (UnauthorizedAccessException) { ClearRtss(); }
+            catch (Exception ex) { ClearRtss(); Log.Write("rtss: " + ex.Message); }
+        }
+
+        void ClearRtss() { RtssFps = -1; FrameTimeMs = 0; RtssApp = ""; }
+
+        public void Dispose()
+        {
+            gpuDisposed = true;
+            if (!System.Threading.Monitor.TryEnter(pdhLock, 250)) return;
+            try { ClosePdh(); }
+            finally { System.Threading.Monitor.Exit(pdhLock); }
+        }
+
+        public static string FormatGb(double gb)
+        {
+            if (gb < 0) return "–";
+            bool whole = gb >= 10 && Math.Abs(gb - Math.Round(gb)) < 0.05;
+            return gb.ToString(whole ? "0" : "0.0", Fmt.Id) + " GB";
+        }
+
+        public static string FormatRamPair(double usedGb, double totalGb, bool compact)
+        {
+            if (totalGb <= 0) return "";
+            bool wholeTot = totalGb >= 10 && Math.Abs(totalGb - Math.Round(totalGb)) < 0.05;
+            string u = usedGb.ToString("0.0", Fmt.Id);
+            string t = totalGb.ToString(wholeTot ? "0" : "0.0", Fmt.Id);
+            return compact ? u + "/" + t + "G" : u + " / " + t + " GB";
         }
 
         public static Disk[] FixedDisks(int max = 4)
@@ -229,6 +473,7 @@ namespace Tyg
                 FreeCaches();
                 if (plate != null) plate.Dispose();
                 if (shadowTile != null) shadowTile.Dispose();
+                sysStats.Dispose();
                 base.OnFormClosed(e);
             }
 
@@ -289,6 +534,9 @@ namespace Tyg
                 Tune(hover, 260, 0.9f);
                 Tune(labelShow, 520, 0.9f);
                 Tune(rightGlide, 240, 1f);
+                sysStats.InvalidateDisplay();
+                ReadSystem();
+                ReadFps(true);
                 Refresh(false);
                 Place();
                 drawnSig = "";
@@ -631,7 +879,9 @@ namespace Tyg
                 KeepOnTop();
                 if (HideMode == "auto" && StayOnDesktop && !wantShown && DesktopFront()) Reveal(true);
                 if (Replacing && !Dry && Taskbar.Showing()) Taskbar.Rehide();
-                if (tickN % 3 == 0) ReadSystem();
+                if (tickN % 2 == 0 || (isle.DockWidget("system") && cpuPct < 0) || (isle.DockWidget("gpu") && gpuPct < 0)) ReadSystem();
+                if (isle.DockWidget("fps")) ReadFps(tickN % 5 == 1 || displayHz <= 0);
+                else if (displayHz >= 0 || rtssFps >= 0) sysStats.ResetFps();
                 // Just switched on: read now, then once a minute
                 if (tickN % 60 == 1 || (disks.Length == 0 && isle.WantsDisk)) ReadDisk();
                 if (tickN % 2 == 0) ReadNet();
@@ -651,7 +901,7 @@ namespace Tyg
                 var mi = isle.mediaInfo;
                 if (mi.Present) sb.Append(mi.Title).Append(mi.Playing);
                 if (isle.TimerOn) sb.Append(isle.TimerClock());
-                sb.Append(isle.battery).Append(isle.onAc).Append(cpuPct).Append(ramPct).Append(diskSig).Append(NetShown(netDown)).Append(NetShown(netUp)).Append(isle.BusyCount()).Append(isle.quotaVersion);
+                sb.Append(isle.battery).Append(isle.onAc).Append(cpuPct).Append(ramPct).Append((int)Math.Round(ramUsedGb * 10)).Append(gpuPct).Append(rtssFps).Append((int)Math.Round(frameTimeMs * 10)).Append(displayHz).Append(diskSig).Append(NetShown(netDown)).Append(NetShown(netUp)).Append(isle.BusyCount()).Append(isle.quotaVersion);
                 sb.Append(isle.vol).Append(isle.muted).Append(isle.unread).Append(Ink.Epoch).Append(Lang.English);
                 if (DownloadsTile) sb.Append((int)(DownloadProgress() * 50));
                 if (isle.weather != null) sb.Append(isle.weather.Temp);
@@ -734,11 +984,34 @@ namespace Tyg
             readonly SystemStats sysStats = new SystemStats();
             int cpuPct { get { return sysStats.CpuPct; } }
             int ramPct { get { return sysStats.RamPct; } }
+            double ramUsedGb { get { return sysStats.RamUsedGb; } }
+            double ramTotalGb { get { return sysStats.RamTotalGb; } }
+            int gpuPct { get { return sysStats.GpuPct; } }
+            int displayHz { get { return sysStats.DisplayHz; } }
+            int displayW { get { return sysStats.DisplayW; } }
+            int displayH { get { return sysStats.DisplayH; } }
+            int rtssFps { get { return sysStats.RtssFps; } }
+            double frameTimeMs { get { return sysStats.FrameTimeMs; } }
+            string rtssApp { get { return sysStats.RtssApp; } }
+
+            string ScreenName()
+            {
+                var s = Screen.FromPoint(new Point(mon.Left + Math.Max(1, mon.Width) / 2, mon.Top + Math.Max(1, mon.Height) / 2));
+                return s != null ? s.DeviceName : null;
+            }
 
             void ReadSystem()
             {
-                if (!isle.DockWidget("system")) { sysStats.Reset(); return; }
-                sysStats.Sample();
+                bool wantSys = isle.DockWidget("system"), wantGpu = isle.DockWidget("gpu");
+                if (!wantSys) sysStats.ResetCpuRam();
+                if (!wantGpu) sysStats.ResetGpu();
+                if (wantSys || wantGpu) sysStats.Sample(wantSys, wantGpu);
+            }
+
+            void ReadFps(bool forceDisplay)
+            {
+                if (!isle.DockWidget("fps")) { sysStats.ResetFps(); return; }
+                sysStats.SampleFps(ScreenName(), "RTSSSharedMemoryV2", forceDisplay);
             }
 
             // What the top bar reads from the dock

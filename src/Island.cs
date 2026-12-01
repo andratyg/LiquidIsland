@@ -321,6 +321,7 @@ namespace Tyg
             StopHear();
             if (RapatOn) AbortRapat();
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
+            homeStats.Dispose();
             base.OnFormClosed(e);
         }
 

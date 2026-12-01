@@ -25,7 +25,7 @@ namespace Tyg
         {
             "Saat pemakaian 70% ke atas", "Saat musik diputar", "Sesi agen dan izin yang menunggu", "Saat timer berjalan", "Kelas dan tenggat terdekat",
             "Pesan yang belum dibuka", "Berkas di Rak", "Suhu dan peringatan hujan", "Laptop dan perangkat Bluetooth", "Teks terakhir yang disalin", "Waktu sholat berikutnya",
-            "CPU, RAM, dan ruang disk utama", "Catatan kilat terakhir; klik untuk catat"
+            "CPU, RAM, GPU, FPS, dan disk", "Catatan kilat terakhir; klik untuk catat"
         };
         static readonly char[] HomeGlyphs = { '', '', '', '', '', '', '', '', '', '', '', '\uE9D9', '\uE70B' };
         const string DefaultHome = "quota,media,agents,timer,class,messages,shelf,system,notes";
@@ -681,8 +681,17 @@ namespace Tyg
 
         int HomeSystemSig()
         {
-            homeStats.Sample();
-            return Math.Max(0, homeStats.CpuPct) * 200 + Math.Max(0, homeStats.RamPct);
+            homeStats.Sample(true, true);
+            homeStats.SampleFps(null);
+            unchecked
+            {
+                int h = Math.Max(0, homeStats.CpuPct);
+                h = h * 31 + Math.Max(0, homeStats.RamPct);
+                h = h * 31 + (int)Math.Round(homeStats.RamUsedGb * 10);
+                h = h * 31 + Math.Max(0, homeStats.GpuPct);
+                h = h * 31 + (homeStats.RtssFps > 0 ? homeStats.RtssFps : homeStats.DisplayHz);
+                return h;
+            }
         }
 
         void DrawSystemCard(RectangleF r, DateTime now)
@@ -700,21 +709,42 @@ namespace Tyg
 
         void DrawHomeSystemBody(RectangleF box)
         {
-            homeStats.Sample();
+            homeStats.Sample(true, true);
+            homeStats.SampleFps(null);
             DrawHomeMeter(box.X, box.Y + 8, box.Width, "CPU", homeStats.CpuPct, 85);
-            DrawHomeMeter(box.X, box.Y + 24, box.Width, "RAM", homeStats.RamPct, 88);
+            string ramRight = homeStats.RamTotalGb > 0
+                ? SystemStats.FormatRamPair(homeStats.RamUsedGb, homeStats.RamTotalGb, true) + " (" + Ink.Percent(homeStats.RamPct) + ")"
+                : null;
+            DrawHomeMeter(box.X, box.Y + 24, box.Width, "RAM", homeStats.RamPct, 88, ramRight);
+            var bottom = new System.Text.StringBuilder();
+            if (homeStats.GpuPct >= 0) bottom.Append("GPU ").Append(Ink.Percent(homeStats.GpuPct));
+            string fpsOrHz = homeStats.RtssFps > 0
+                ? Lang.F("{0} FPS", homeStats.RtssFps)
+                : (homeStats.DisplayHz > 0 ? homeStats.DisplayHz + " Hz" : "");
+            if (fpsOrHz.Length > 0)
+            {
+                if (bottom.Length > 0) bottom.Append(" · ");
+                bottom.Append(fpsOrHz);
+            }
             if (homeDisks.Length > 0)
             {
                 var d = homeDisks[0];
-                p.Text(d.Name + ": " + Lang.F("{0} bebas", SystemStats.FormatDisk(d.Free)), Ink.Small(11f), p.T.Hint, box.X, box.Y + 40, box.Width, StringAlignment.Near);
+                if (bottom.Length > 0) bottom.Append(" · ");
+                bottom.Append(d.Name).Append(": ").Append(SystemStats.FormatDisk(d.Free));
             }
+            if (bottom.Length > 0) p.Text(bottom.ToString(), Ink.Small(11f), p.T.Hint, box.X, box.Y + 40, box.Width, StringAlignment.Near);
         }
 
-        void DrawHomeMeter(float x, float cy, float w, string label, int pct, int warnAt)
+        void DrawHomeMeter(float x, float cy, float w, string label, int pct, int warnAt, string rightText = null)
         {
-            p.Text(label, Ink.SmallSemi(11f), p.T.Sub, x, cy, 34, StringAlignment.Near);
-            p.TextRight(pct < 0 ? "–" : Ink.Percent(pct), Ink.SmallSemi(11f), p.T.Text, x + w, cy);
-            var track = new RectangleF(x + 34, cy - 1.75f, Math.Max(12, w - 34 - 38), 3.5f);
+            string val = !string.IsNullOrEmpty(rightText) ? rightText : (pct < 0 ? "–" : Ink.Percent(pct));
+            var rf = Ink.SmallSemi(11f);
+            float rw = Math.Max(34, p.Measure(val, rf) + 6);
+            p.Text(label, rf, p.T.Sub, x, cy, 34, StringAlignment.Near);
+            p.TextRight(val, rf, p.T.Text, x + w, cy);
+            float tw = w - 34 - rw;
+            if (tw < 12) return;
+            var track = new RectangleF(x + 34, cy - 1.75f, tw, 3.5f);
             p.FillRound(track, 1.75f, p.T.Line);
             if (pct > 0) p.FillRound(new RectangleF(track.X, track.Y, Math.Max(3.5f, track.Width * pct / 100f), 3.5f), 1.75f, pct >= warnAt ? p.T.Negative : p.T.Progress);
         }
