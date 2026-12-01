@@ -222,7 +222,7 @@ namespace Tyg
                 double secs = pcm.Length / 2.0 / Recorder.Rate;
                 string error = null, text = "";
                 bool fallback;
-                if (secs >= 0.4) text = SpeechText(pcm, engine, lang, model, vocab, "Tyg, ", Words.Style.Plain, true, false, out error, out fallback);
+                if (secs >= 0.4) text = SpeechText(pcm, engine, lang, model, vocab, "Tyg, Tyaga, ", Words.Style.Plain, true, false, out error, out fallback);
                 long ms = clock.ElapsedMilliseconds;
                 // Transcript text only when debugging
                 Log.Write("dengar: transkrip " + secs.ToString("0.0") + " dtk dalam " + ms + " ms" + (error != null ? ", " + error : trace ? " \"" + text + "\"" : ""));
@@ -248,12 +248,12 @@ namespace Tyg
         }
 
         static readonly Regex WakeLead = new Regex(@"^\W*(?:(?:hey|hei|hai|halo|hi|oke|okay|ok|tolong|coba)\W+)?(?<w>[\p{L}']+)\W*(?<rest>.*)$", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-        static readonly string[] WakeSpellings = { "tyg", "tig", "teeg", "tiq", "tigg", "tygg", "tyge", "taig", "tiggy", "teig", "tigs", "tygs", "tik", "teg", "thig", "tyk", "tigi", "tegi", "tiig", "tieg", "tegg", "tyga" };
+        static readonly string[] WakeSpellings = { "tyg", "tig", "teeg", "tiq", "tigg", "tygg", "tyge", "taig", "tiggy", "teig", "tigs", "tygs", "tik", "teg", "thig", "tyk", "tigi", "tegi", "tiig", "tieg", "tegg", "tyga", "tyaga", "tiaga", "tyaaga", "tiyaga", "teaga", "teaaga", "thiaga" };
         // What a command starts with, Indonesian or English
         static readonly Regex CommandStart = new Regex(@"^(?:buka|bukain|bukakan|open|launch|jalankan|putar|puter|play|pause|jeda|stop|lanjut|lanjutkan|lanjutin|next|skip|previous|ganti|ingetin|ingatin|ingatkan|ingetkan|remind|set|setel|pasang|timer|catat|tulis|note|nyalakan|nyalain|hidupkan|matikan|matiin|turn|naikkan|naikin|turunkan|turunin|kecilkan|kecilin|besarkan|keraskan|kunci|lock|mute|unmute|volume|kecerahan|brightness|mode|fokus|focus|tambah|tambahkan|add|cari|search)\b", RegexOptions.IgnoreCase);
 
-        // Transcript may drop the wake word and keep a command
-        internal static bool ForTyg(string text, out string rest)
+        // True only when text explicitly opens with "Tyg" or "Tyaga" (or close phonetic spellings)
+        internal static bool StripWakePrefix(string text, out string rest)
         {
             rest = "";
             text = (text ?? "").Trim();
@@ -261,11 +261,20 @@ namespace Tyg
             if (!m.Success) return false;
             string w = m.Groups["w"].Value.ToLowerInvariant();
             string baseWord = w.EndsWith("nya") && w.Length > 4 ? w.Substring(0, w.Length - 3) : w;
-            string after = m.Groups["rest"].Value.Trim();
-            if (Array.IndexOf(WakeSpellings, w) >= 0 || Array.IndexOf(WakeSpellings, baseWord) >= 0) { rest = after; return true; }
-            // Transcript lost "Tyg", kept a command
-            rest = text;
-            return CommandStart.IsMatch(text);
+            if (Array.IndexOf(WakeSpellings, w) >= 0 || Array.IndexOf(WakeSpellings, baseWord) >= 0)
+            {
+                rest = m.Groups["rest"].Value.Trim();
+                return true;
+            }
+            return false;
+        }
+
+        // Transcript may drop the wake word and keep a command
+        internal static bool ForTyg(string text, out string rest)
+        {
+            if (StripWakePrefix(text, out rest)) return true;
+            rest = (text ?? "").Trim();
+            return CommandStart.IsMatch(rest);
         }
     }
 }

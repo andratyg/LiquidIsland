@@ -25,7 +25,7 @@ namespace Tyg
                 {
                     new[] { "Identitas dan pembaruan Tyg", "Memakai nama dan ikon dark Liquid Glass baru, dengan cek pembaruan diarahkan ke andratyg/LiquidIsland dan formulir saran lama dihapus.", "\uE713" },
                     new[] { "Preset warna dan gaya mata", "Menambah aksen Sian Tyg, preset warna bawaan di Pengaturan › Tampilan, serta pilihan gaya mata Klasik, Lensa, dan Aksen.", "\uE790" },
-                    new[] { "Peka panggilan suara Tyg", "Mendukung variasi pelafalan kata \"Tyg\" pada pengenal ucapan offline dan transkrip, ditambah pengatur kepekaan di Pengaturan › Dikte.", "\uE720" },
+                    new[] { "Peka panggilan suara Tyg", "Mendukung variasi pelafalan kata \"Tyg\" atau \"Tyaga\" pada pengenal ucapan offline dan transkrip, ditambah pengatur kepekaan di Pengaturan › Dikte.", "\uE720" },
                     new[] { "Kilau kaca Dock dan bar atas", "Memperhalus tepian kaca Liquid pada Dock dan bar atas, serta menyelaraskan warna indikator aplikasi aktif.", "\uE781" },
                     new[] { "Masuk ke Kulia lewat browser", "Integrasi Kulia membuka halaman masuk di browser secara langsung agar verifikasi keamanan berjalan normal sebelum menyambungkan Tyg.", "" },
                 },

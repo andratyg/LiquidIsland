@@ -132,7 +132,7 @@ namespace Tyg
             return null;
         }
 
-        static readonly Regex Polite = new Regex(@"^(?:(?:hey|hai|halo|oke|okay|ok)\s+)?(?:tyg\b[\s,]*)?(?:(?:tolong|please|coba)\s+)?|\s+(?:dong|ya|deh|please|sekarang|now|dulu)$", RegexOptions.IgnoreCase);
+        static readonly Regex Polite = new Regex(@"^(?:(?:hey|hei|hai|halo|hi|oke|okay|ok)\s+)?(?:(?:tyg|tyaga)(?:nya)?\b[\s,]*)?(?:(?:tolong|please|coba)\s+)?|\s+(?:dong|ya|deh|please|sekarang|now|dulu)$", RegexOptions.IgnoreCase);
 
         // No punctuation or politeness; titles keep case
         public static string Plain(string raw, bool keepCase = false)
