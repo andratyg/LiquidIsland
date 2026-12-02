@@ -63,6 +63,7 @@ namespace Tyg
             if (prefs != null && !prefs.IsDisposed) prefs.Relayout();
             if (chatWin != null && !chatWin.IsDisposed) chatWin.Relayout();
             if (dockWin != null) dockWin.Changed();
+            AltTabChanged();
             Kick();
         }
 
@@ -103,8 +104,8 @@ namespace Tyg
         {
             settings.Set(key, value);
             settings.Save();
-            if (key == "material") { ApplyGlass(); ResetFrost(); if (dockWin != null) dockWin.Changed(); }
-            else if (key == "motion.reduce" || key == "motion.feel") { Anim.Read(settings); Retune(); }
+            if (key == "material") { ApplyGlass(); ResetFrost(); if (dockWin != null) dockWin.Changed(); AltTabChanged(); }
+            else if (key == "motion.reduce" || key == "motion.feel") { Anim.Read(settings); Retune(); AltTabChanged(); }
             else if (key == "notif.tint") { AppTint.Mode = value; Kick(); }
             else if (key == "tabs.style") tabSnap = true;
             else if (key == "share.mode") ApplyShare();

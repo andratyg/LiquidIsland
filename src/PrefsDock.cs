@@ -134,6 +134,9 @@ namespace Tyg
                 var binRow = Row(Lang.T("Recycle Bin di Dock"), Lang.T("Jatuhkan berkas untuk membuangnya; klik kanan untuk mengosongkan"), binOn);
                 binRow.Glyph = (char)0xE74D;
                 add(binRow);
+                var altTabRow = Row(Lang.T("Pengganti Alt+Tab gaya macOS"), Lang.T("Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela"), Switch("dockbar.alttab", true, null));
+                altTabRow.Glyph = (char)0xE737;
+                add(altTabRow);
                 if (replacing)
                 {
                     var search = Switch("dockbar.search", true, null);

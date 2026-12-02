@@ -228,8 +228,8 @@ namespace Tyg
             if (!IsWindow(desk)) return false;
             SetForegroundWindow(desk);
             keeper.Rest();
-            // Left Ctrl/Alt alone: nothing to forward
-            if (vk == 0x11 || vk == 0x12) return true;
+            // Left Ctrl alone: nothing to forward; let Alt through for Alt+Tab and system chords
+            if (vk == 0x11) return true;
             uint pid, tid = GetWindowThreadProcessId(desk, out pid);
             var gi = new GuiInfo { Size = Marshal.SizeOf(typeof(GuiInfo)) };
             IntPtr target = GetGUIThreadInfo(tid, ref gi) && gi.Focus != IntPtr.Zero ? gi.Focus : DesktopList(desk);

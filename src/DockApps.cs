@@ -88,6 +88,58 @@ namespace Tyg
             return wins.TryGetValue(h, out w) ? w : null;
         }
 
+        // Open windows ordered by most recent focus, one entry per window
+        public List<DockWin> SwitchOrder(IntPtr foreground)
+        {
+            Rescan();
+            if (foreground != IntPtr.Zero) Activated(foreground);
+            var list = new List<DockWin>(wins.Values);
+            SortSwitchOrder(list, foreground);
+            return list;
+        }
+
+        public static void SortSwitchOrder(IList<DockWin> list, IntPtr foreground)
+        {
+            if (list == null || list.Count <= 1) return;
+            var tmp = new List<DockWin>(list);
+            tmp.Sort((a, b) =>
+            {
+                bool af = foreground != IntPtr.Zero && a.H == foreground;
+                bool bf = foreground != IntPtr.Zero && b.H == foreground;
+                if (af != bf) return af ? -1 : 1;
+                int c = b.Used.CompareTo(a.Used);
+                if (c != 0) return c;
+                c = b.Seen.CompareTo(a.Seen);
+                if (c != 0) return c;
+                return a.H.ToInt64().CompareTo(b.H.ToInt64());
+            });
+            for (int i = 0; i < tmp.Count; i++) list[i] = tmp[i];
+        }
+
+        public static Bitmap LoadWinIcon(string target, string appId, string exe, bool packaged, IntPtr hwnd, int px)
+        {
+            Bitmap bmp = null;
+            string item = !string.IsNullOrEmpty(target) ? target : packaged && !string.IsNullOrEmpty(appId) ? ShellApp.AppsFolderOf(appId) : exe ?? "";
+            if (item.Length > 0) bmp = ShellApp.Icon(item, px);
+            if (bmp == null && !string.IsNullOrEmpty(exe) && !exe.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))
+                bmp = ShellApp.Icon(exe, px);
+            if (bmp == null && hwnd != IntPtr.Zero) bmp = WindowIcon(hwnd);
+            return bmp;
+        }
+
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int msg, IntPtr w, IntPtr l, int flags, int ms, out IntPtr result);
+        [DllImport("user32.dll", EntryPoint = "GetClassLongPtrW")] static extern IntPtr GetClassLongPtr(IntPtr h, int index);
+
+        static Bitmap WindowIcon(IntPtr h)
+        {
+            IntPtr r;
+            SendMessageTimeout(h, 0x7F, (IntPtr)1, IntPtr.Zero, 2, 60, out r);
+            if (r == IntPtr.Zero) r = GetClassLongPtr(h, -14);
+            if (r == IntPtr.Zero) return null;
+            try { using (var ic = System.Drawing.Icon.FromHandle(r)) return ic.ToBitmap(); }
+            catch (Exception) { return null; }
+        }
+
         bool Eligible(IntPtr h)
         {
             if (!IsWindowVisible(h)) return false;
@@ -246,7 +298,7 @@ namespace Tyg
             return t;
         }
 
-        static string KeyOf(DockWin w)
+        public static string KeyOf(DockWin w)
         {
             if (w.AppId.Length > 0) return "id:" + w.AppId.ToLowerInvariant();
             if (w.Exe.Length > 0) return "exe:" + w.Exe.ToLowerInvariant();
@@ -261,7 +313,7 @@ namespace Tyg
             return w.Exe;
         }
 
-        string NameOf(DockWin w)
+        public string NameOf(DockWin w)
         {
             string key = KeyOf(w), name;
             if (names.TryGetValue(key, out name)) return name;

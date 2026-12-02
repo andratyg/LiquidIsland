@@ -195,6 +195,7 @@ namespace Tyg
             {
                 // Cursor and caret moves: only whole windows count
                 if (evt == 0x0B && (idObject != 0 || idChild != 0 || hwnd == IntPtr.Zero)) return;
+                if (evt == 3 && hwnd != IntPtr.Zero) AltTabForeground(hwnd);
                 fsTimer.Stop(); fsTimer.Start(); NudgeFrost(); NudgeDock();
             };
             winHook = Native.SetWinEventHook(3, 3, IntPtr.Zero, winProc, 0, 0, 0);
@@ -236,8 +237,8 @@ namespace Tyg
 
         void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
         {
-            if (e.Reason == SessionSwitchReason.SessionLock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); SetDormant(true, screenOff); });
-            else if (e.Reason == SessionSwitchReason.SessionUnlock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); SetDormant(false, screenOff); });
+            if (e.Reason == SessionSwitchReason.SessionLock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); SetDormant(true, screenOff); });
+            else if (e.Reason == SessionSwitchReason.SessionUnlock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); SetDormant(false, screenOff); });
         }
 
         protected override void OnLoad(EventArgs e)
@@ -314,6 +315,7 @@ namespace Tyg
             // Bar first: its strip of screen goes back before the dock's
             if (topBar != null) { topBar.Shutdown(); topBar = null; }
             if (dockWin != null) { dockWin.Shutdown(); dockWin = null; }
+            if (altTab != null) { altTab.Shutdown(); altTab = null; }
             CleanShots(true);
             CloseMirror();
             CloseConvert();
