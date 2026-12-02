@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.4.1",
+                Items = new[]
+                {
+                    new[] { "Mulai bersama Windows lebih andal", "Menambah pilihan Mulai bersama Windows langsung dari menu tray, sinkronisasi otomatis jalur Tyg.exe saat berpindah folder, serta membaca dan memulihkan status Startup Windows.", "\uE7E8" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.4",
                 Items = new[]
                 {

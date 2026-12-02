@@ -245,6 +245,7 @@ namespace Tyg
             base.OnLoad(e);
             CleanUpdate();
             ShellApp.EnsureStartEntry();
+            if (!Settings.TestMode) try { AutoStart.SyncPath(); } catch (Exception ex) { Log.Write("autostart sync: " + ex.Message); }
             Lang.English = settings.Get("lang", "id") == "en";
             LoadPack();
             LoadLayout();
@@ -1917,8 +1918,17 @@ namespace Tyg
             var pickerItem = new ToolStripMenuItem(Lang.T("Ambil warna"), null, delegate { BeginInvoke(new Action(OpenPicker)); });
             var screenTextItem = new ToolStripMenuItem(Lang.T("Salin teks dari layar"), null, delegate { BeginInvoke(new Action(ReadScreenText)); });
             var exit = new ToolStripMenuItem(Lang.T("Keluar"), null, delegate { Close(); });
+            var startupItem = new ToolStripMenuItem(Lang.T("Mulai bersama Windows"), null, delegate
+            {
+                try
+                {
+                    AutoStart.Enabled = !AutoStart.Enabled;
+                    if (prefs != null && !prefs.IsDisposed) prefs.Relayout();
+                }
+                catch (Exception ex) { Log.Write("autostart: " + ex.Message); }
+            });
             var prefsItem = new ToolStripMenuItem(Lang.T("Pengaturan…"), null, delegate { OpenPrefs(); });
-            menu.Items.AddRange(new ToolStripItem[] { title, new ToolStripSeparator(), updateItem, miniItem, hideItem, keysItem, focusItem, noteItem, suruhItem, rapatItem, mirrorItem, pickerItem, screenTextItem, prompterItem, lyricWinItem, barItem, hookItem, kuliaItem, new ToolStripSeparator(), prefsItem, dataItem, exit });
+            menu.Items.AddRange(new ToolStripItem[] { title, new ToolStripSeparator(), updateItem, miniItem, hideItem, keysItem, focusItem, noteItem, suruhItem, rapatItem, mirrorItem, pickerItem, screenTextItem, prompterItem, lyricWinItem, barItem, hookItem, kuliaItem, new ToolStripSeparator(), startupItem, prefsItem, dataItem, exit });
             menu.Opening += delegate
             {
                 // Style submenus after they're rebuilt
@@ -1940,6 +1950,7 @@ namespace Tyg
                 prompterItem.Checked = PrompterOn;
                 lyricWinItem.Checked = LyricWinWanted;
                 barItem.Checked = TopBarOn;
+                try { startupItem.Checked = AutoStart.Enabled; } catch (Exception) { startupItem.Checked = false; }
                 // Running script: controls live here
                 prompterItem.DropDownItems.Clear();
                 if (PrompterOn)

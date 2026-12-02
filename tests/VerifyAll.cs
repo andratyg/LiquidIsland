@@ -12,6 +12,7 @@ using System.Runtime.Serialization;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 static class VerifyAll
 {
@@ -68,6 +69,7 @@ static class VerifyAll
 
         TestStartKey(asm);
         TestStartFind(asm);
+        TestAutoStart(asm);
         TestTelemetry(asm);
         TestNotes(asm);
         TestTopBarAndSettings(asm);
@@ -183,6 +185,54 @@ static class VerifyAll
             Check(aborted, "StartFind: FallbackFind aborts cleanly when superseded");
         }
         finally { try { Directory.Delete(temp, true); } catch (Exception) { } }
+    }
+
+    static void TestAutoStart(Assembly asm)
+    {
+        Console.WriteLine("--- AutoStart ---");
+        var autoType = asm.GetType("Tyg.AutoStart", true);
+        Check((bool)InvokeStatic(autoType, "ParseApproved", new object[] { null }), "AutoStart: null StartupApproved defaults to enabled");
+        Check((bool)InvokeStatic(autoType, "ParseApproved", new byte[] { 2, 0, 0, 0 }), "AutoStart: 0x02 StartupApproved is enabled");
+        Check(!(bool)InvokeStatic(autoType, "ParseApproved", new byte[] { 3, 0, 0, 0 }), "AutoStart: 0x03 StartupApproved is disabled");
+
+        string subRoot = @"Software\TygAutoStartTest_" + Guid.NewGuid().ToString("N");
+        string runPath = subRoot + @"\Run";
+        string appPath = subRoot + @"\StartupApproved";
+        try
+        {
+            InvokeStatic(autoType, "SetEnabled", true, @"C:\Old\Tyg.exe", runPath, appPath);
+            Check((string)InvokeStatic(autoType, "Command", runPath) == "\"C:\\Old\\Tyg.exe\"" &&
+                  (bool)InvokeStatic(autoType, "GetEnabled", runPath, appPath) &&
+                  !(bool)InvokeStatic(autoType, "BlockedByWindows", runPath, appPath),
+                "AutoStart: SetEnabled writes quoted path and reports enabled");
+
+            bool moved = (bool)InvokeStatic(autoType, "SyncPath", @"D:\Moved\Tyg.exe", runPath, appPath);
+            bool same = (bool)InvokeStatic(autoType, "SyncPath", @"D:\Moved\Tyg.exe", runPath, appPath);
+            Check(moved && !same && (string)InvokeStatic(autoType, "Command", runPath) == "\"D:\\Moved\\Tyg.exe\"",
+                "AutoStart: SyncPath updates moved exe path once");
+
+            using (var appKey = Registry.CurrentUser.CreateSubKey(appPath))
+                appKey.SetValue("Tyg", new byte[] { 3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8 }, RegistryValueKind.Binary);
+            bool skippedWhenBlocked = !(bool)InvokeStatic(autoType, "SyncPath", @"E:\Other\Tyg.exe", runPath, appPath);
+            Check(!(bool)InvokeStatic(autoType, "GetEnabled", runPath, appPath) &&
+                  (bool)InvokeStatic(autoType, "BlockedByWindows", runPath, appPath) &&
+                  skippedWhenBlocked,
+                "AutoStart: detects Windows StartupApproved block and skips SyncPath");
+
+            InvokeStatic(autoType, "SetEnabled", true, @"D:\Moved\Tyg.exe", runPath, appPath);
+            Check((bool)InvokeStatic(autoType, "GetEnabled", runPath, appPath) &&
+                  !(bool)InvokeStatic(autoType, "BlockedByWindows", runPath, appPath),
+                "AutoStart: SetEnabled clears Windows StartupApproved block");
+
+            InvokeStatic(autoType, "SetEnabled", false, null, runPath, appPath);
+            Check((string)InvokeStatic(autoType, "Command", runPath) == null &&
+                  !(bool)InvokeStatic(autoType, "GetEnabled", runPath, appPath),
+                "AutoStart: SetEnabled(false) removes startup entries cleanly");
+        }
+        finally
+        {
+            try { Registry.CurrentUser.DeleteSubKeyTree(subRoot, false); } catch (Exception) { }
+        }
     }
 
     static void TestTelemetry(Assembly asm)

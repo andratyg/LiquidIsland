@@ -197,37 +197,89 @@ namespace Tyg
         }
     }
 
-    // HKCU Run entry named Tyg
+    // HKCU Run entry named Tyg, synced with Windows StartupApproved state
     static class AutoStart
     {
         const string Entry = "Tyg";
+        const string DefaultRunPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        const string DefaultApprovedPath = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+        static readonly byte[] ApprovedEnabledBytes = { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
-        static RegistryKey RunKey(bool write)
+        static RegistryKey SubKey(string path, bool write)
         {
-            const string path = @"Software\Microsoft\Windows\CurrentVersion\Run";
             return write ? Registry.CurrentUser.CreateSubKey(path) : Registry.CurrentUser.OpenSubKey(path);
+        }
+
+        internal static bool ParseApproved(byte[] data)
+        {
+            return data == null || data.Length == 0 || (data[0] & 1) == 0;
+        }
+
+        internal static string QuoteExe(string exePath)
+        {
+            return '"' + (exePath ?? "") + '"';
+        }
+
+        internal static string Command(string runPath = DefaultRunPath)
+        {
+            using (var run = SubKey(runPath, false))
+                return run != null ? run.GetValue(Entry) as string : null;
+        }
+
+        internal static bool ApprovedEnabled(string approvedPath = DefaultApprovedPath)
+        {
+            using (var app = SubKey(approvedPath, false))
+                return app == null || ParseApproved(app.GetValue(Entry) as byte[]);
+        }
+
+        internal static bool GetEnabled(string runPath = DefaultRunPath, string approvedPath = DefaultApprovedPath)
+        {
+            return !string.IsNullOrEmpty(Command(runPath)) && ApprovedEnabled(approvedPath);
+        }
+
+        internal static bool BlockedByWindows(string runPath = DefaultRunPath, string approvedPath = DefaultApprovedPath)
+        {
+            return !string.IsNullOrEmpty(Command(runPath)) && !ApprovedEnabled(approvedPath);
+        }
+
+        internal static void SetEnabled(bool value, string exePath = null, string runPath = DefaultRunPath, string approvedPath = DefaultApprovedPath)
+        {
+            if (runPath == DefaultRunPath && Settings.TestMode)
+            {
+                Log.Write("test mode: autostart untouched");
+                return;
+            }
+            if (!value)
+            {
+                using (var run = SubKey(runPath, true))
+                    if (run != null) run.DeleteValue(Entry, false);
+                using (var app = Registry.CurrentUser.OpenSubKey(approvedPath, true))
+                    if (app != null) app.DeleteValue(Entry, false);
+                return;
+            }
+            using (var run = SubKey(runPath, true))
+                run.SetValue(Entry, QuoteExe(exePath ?? System.Windows.Forms.Application.ExecutablePath));
+            using (var app = Registry.CurrentUser.OpenSubKey(approvedPath, true))
+                if (app != null && app.GetValue(Entry) != null) app.SetValue(Entry, ApprovedEnabledBytes, RegistryValueKind.Binary);
+        }
+
+        // Keep existing enabled entry pointing to the current Tyg.exe after move or rename
+        internal static bool SyncPath(string exePath = null, string runPath = DefaultRunPath, string approvedPath = DefaultApprovedPath)
+        {
+            if (runPath == DefaultRunPath && Settings.TestMode) return false;
+            string cur = Command(runPath);
+            if (string.IsNullOrEmpty(cur) || !ApprovedEnabled(approvedPath)) return false;
+            string want = QuoteExe(exePath ?? System.Windows.Forms.Application.ExecutablePath);
+            if (string.Equals(cur, want, StringComparison.OrdinalIgnoreCase)) return false;
+            using (var run = SubKey(runPath, true)) run.SetValue(Entry, want);
+            Log.Write("autostart: path updated");
+            return true;
         }
 
         public static bool Enabled
         {
-            get
-            {
-                using (var run = RunKey(false))
-                    return run != null && run.GetValue(Entry) != null;
-            }
-            set
-            {
-                if (Settings.TestMode)
-                {
-                    Log.Write("test mode: autostart untouched");
-                    return;
-                }
-                using (var run = RunKey(true))
-                {
-                    if (!value) { run.DeleteValue(Entry, false); return; }
-                    run.SetValue(Entry, '"' + System.Windows.Forms.Application.ExecutablePath + '"');
-                }
-            }
+            get { return GetEnabled(); }
+            set { SetEnabled(value); }
         }
     }
 
