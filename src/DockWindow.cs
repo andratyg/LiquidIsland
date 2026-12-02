@@ -879,8 +879,8 @@ namespace Tyg
                 KeepOnTop();
                 if (HideMode == "auto" && StayOnDesktop && !wantShown && DesktopFront()) Reveal(true);
                 if (Replacing && !Dry && Taskbar.Showing()) Taskbar.Rehide();
-                if (tickN % 2 == 0 || (isle.DockWidget("system") && cpuPct < 0) || (isle.DockWidget("gpu") && gpuPct < 0)) ReadSystem();
-                if (isle.DockWidget("fps")) ReadFps(tickN % 5 == 1 || displayHz <= 0);
+                if (tickN % 2 == 0 || (isle.WantsSystem && cpuPct < 0) || (isle.WantsGpu && gpuPct < 0)) ReadSystem();
+                if (isle.WantsFps) ReadFps(tickN % 5 == 1 || displayHz <= 0);
                 else if (displayHz >= 0 || rtssFps >= 0) sysStats.ResetFps();
                 // Just switched on: read now, then once a minute
                 if (tickN % 60 == 1 || (disks.Length == 0 && isle.WantsDisk)) ReadDisk();
@@ -1002,7 +1002,7 @@ namespace Tyg
 
             void ReadSystem()
             {
-                bool wantSys = isle.DockWidget("system"), wantGpu = isle.DockWidget("gpu");
+                bool wantSys = isle.WantsSystem, wantGpu = isle.WantsGpu;
                 if (!wantSys) sysStats.ResetCpuRam();
                 if (!wantGpu) sysStats.ResetGpu();
                 if (wantSys || wantGpu) sysStats.Sample(wantSys, wantGpu);
@@ -1010,7 +1010,7 @@ namespace Tyg
 
             void ReadFps(bool forceDisplay)
             {
-                if (!isle.DockWidget("fps")) { sysStats.ResetFps(); return; }
+                if (!isle.WantsFps) { sysStats.ResetFps(); return; }
                 sysStats.SampleFps(ScreenName(), "RTSSSharedMemoryV2", forceDisplay);
             }
 
@@ -1021,6 +1021,14 @@ namespace Tyg
             public double NetUp { get { return netUp; } }
             public float[] NetHist { get { return netHist; } }
             public int NetHistAt { get { return netHistAt; } }
+            public int CpuPct { get { return cpuPct; } }
+            public int RamPct { get { return ramPct; } }
+            public double RamUsedGb { get { return ramUsedGb; } }
+            public double RamTotalGb { get { return ramTotalGb; } }
+            public int GpuPct { get { return gpuPct; } }
+            public int DisplayHz { get { return displayHz; } }
+            public int RtssFps { get { return rtssFps; } }
+            public double FrameTimeMs { get { return frameTimeMs; } }
             public List<TrayIcon> TrayInline() { return InlineTray(); }
             SystemStats.Disk[] disks = new SystemStats.Disk[0];
             long diskSig;

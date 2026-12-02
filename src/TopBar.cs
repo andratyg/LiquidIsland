@@ -16,9 +16,14 @@ namespace Tyg
 
         bool TopBarOn { get { return settings.Get("desk", "biasa") == "bar"; } }
 
-        // Readers the bar shows too
-        bool WantsDisk { get { return DockWidget("disk") || (TopBarOn && settings.GetBool("bar.disk", true)); } }
-        bool WantsNet { get { return DockWidget("net") || (TopBarOn && settings.GetBool("bar.net", true)); } }
+        // Readers the bar or Dock show (in Biasa, or Bar atas with dockbar.topwidgets)
+        bool DockWidgetsShown { get { return !TopBarOn || settings.GetBool("dockbar.topwidgets", false); } }
+        bool WantsDockWidget(string id) { return DockWidgetsShown && DockWidget(id); }
+        bool WantsDisk { get { return WantsDockWidget("disk") || (TopBarOn && settings.GetBool("bar.disk", true)); } }
+        bool WantsNet { get { return WantsDockWidget("net") || (TopBarOn && settings.GetBool("bar.net", true)); } }
+        bool WantsSystem { get { return WantsDockWidget("system") || (TopBarOn && settings.GetBool("bar.system", false)); } }
+        bool WantsGpu { get { return WantsDockWidget("gpu") || (TopBarOn && settings.GetBool("bar.gpu", false)); } }
+        bool WantsFps { get { return WantsDockWidget("fps") || (TopBarOn && settings.GetBool("bar.fps", false)); } }
 
         // Keys the bar look takes over; given back exactly when it ends
         static readonly string[] DeskKeys = { "dockbar.on", "dockbar.replace", "place", "dock" };
@@ -458,6 +463,9 @@ namespace Tyg
                 sb.Append(net.Any).Append(net.Wifi).Append(net.Online);
                 if (ShowNet) sb.Append(NetText(dock.NetDown)).Append(NetText(dock.NetUp));
                 if (ShowDisk) sb.Append(dock.DiskSig);
+                if (ShowSystem) sb.Append('|').Append(dock.CpuPct).Append(',').Append(dock.RamPct).Append(',').Append((int)Math.Round(dock.RamUsedGb * 10));
+                if (ShowGpu) sb.Append('|').Append('g').Append(dock.GpuPct);
+                if (ShowFps) sb.Append('|').Append('f').Append(dock.RtssFps).Append(',').Append((int)Math.Round(dock.FrameTimeMs * 10)).Append(',').Append(dock.DisplayHz);
                 foreach (var ic in dock.TrayInline()) sb.Append(ic.Key).Append(ic.BmpStamp);
                 sb.Append(dock.TrayOverflow().Count > 0);
                 return sb.ToString();
@@ -465,6 +473,9 @@ namespace Tyg
 
             bool ShowNet { get { return isle.settings.GetBool("bar.net", true) && dock.NetDown >= 0; } }
             bool ShowDisk { get { return isle.settings.GetBool("bar.disk", true) && dock.Disks.Length > 0; } }
+            bool ShowSystem { get { return isle.settings.GetBool("bar.system", false) && dock.CpuPct >= 0; } }
+            bool ShowGpu { get { return isle.settings.GetBool("bar.gpu", false) && dock.GpuPct >= 0; } }
+            bool ShowFps { get { return isle.settings.GetBool("bar.fps", false) && (dock.RtssFps > 0 || dock.DisplayHz > 0); } }
 
             // Name of the app in front, as its file says
             void Front(IntPtr h)
@@ -538,16 +549,19 @@ namespace Tyg
                 // Subtle bottom edge defines the glass bar cleanly against windows beneath it
                 g.DrawLine(p.P(Ink.A(p.T.Text, Ink.Light ? 0.14f : 0.10f), 1f), 0, H - 0.5f, W, H - 0.5f);
                 // Right first: the left side stops where the island begins
-                float x = W - Pad;
+                float x = W - Pad, minRight = W / 2 + 120;
                 x = DrawClock(x, cy, H);
                 x = Glyph(x, cy, H, "search", (char)0xE721, delegate { dock.OpenSheetFrom("start", spots["search"]); });
                 x = DrawControl(x, cy, H);
                 if (isle.hasBattery) x = DrawBattery(x, cy, H);
                 x = DrawWifi(x, cy, H);
                 x = DrawVolume(x, cy, H);
-                if (ShowNet) x = DrawNet(x, cy, H);
-                if (ShowDisk) x = DrawDisk(x, cy, H);
-                x = DrawTray(x, cy, H);
+                if (ShowNet && x - 60 > minRight) x = DrawNet(x, cy, H);
+                if (ShowDisk && x - 34 > minRight) x = DrawDisk(x, cy, H);
+                if (ShowFps) x = DrawFps(x, cy, H, minRight);
+                if (ShowGpu) x = DrawGpu(x, cy, H, minRight);
+                if (ShowSystem) x = DrawSystem(x, cy, H, minRight);
+                if (x - 30 > minRight) x = DrawTray(x, cy, H);
                 // Left: Tyg's eyes, the app in bold, then its menus
                 float islandLeft = W / 2 - 110;
                 var eyes = new RectangleF(Pad - 2, 4, 32, H - 8);
@@ -705,6 +719,46 @@ namespace Tyg
                     g.FillRectangle(p.B(used >= 0.9f ? p.T.Negative : p.T.Text), x0, y, Math.Max(1.4f, w * used), 1.4f);
                 }
                 return r.X;
+            }
+
+            float DrawBarPair(float right, float cy, float H, float minRight, string id, string top, string bot, Color topC, Color botC, Action act)
+            {
+                var f = Ink.SmallSemi(9.5f);
+                float tw = Math.Max(p.Measure(top, f), p.Measure(bot, f)), w = tw + 16;
+                if (right - w < minRight) return right;
+                var r = new RectangleF(right - w, 4, w, H - 8);
+                Spot(r, id, act);
+                p.TextRight(top, f, topC, r.Right - 8, cy - 5.2f);
+                p.TextRight(bot, f, botC, r.Right - 8, cy + 5.2f);
+                return r.X;
+            }
+
+            float DrawSystem(float right, float cy, float H, float minRight)
+            {
+                string ramPair = SystemStats.FormatRamPair(dock.RamUsedGb, dock.RamTotalGb, true);
+                string top = "CPU " + Ink.Percent(dock.CpuPct);
+                string bot = "RAM " + (ramPair.Length > 0 ? ramPair : Ink.Percent(dock.RamPct));
+                return DrawBarPair(right, cy, H, minRight, "system", top, bot,
+                    dock.CpuPct >= 85 ? p.T.Negative : p.T.Sub,
+                    dock.RamPct >= 88 ? p.T.Negative : p.T.Text,
+                    delegate { Open("taskmgr.exe"); });
+            }
+
+            float DrawGpu(float right, float cy, float H, float minRight)
+            {
+                return DrawBarPair(right, cy, H, minRight, "gpu", "GPU", Ink.Percent(dock.GpuPct),
+                    p.T.Sub, dock.GpuPct >= 90 ? p.T.Negative : p.T.Text,
+                    delegate { Open("taskmgr.exe"); });
+            }
+
+            float DrawFps(float right, float cy, float H, float minRight)
+            {
+                bool live = dock.RtssFps > 0;
+                string top = live ? dock.RtssFps + " FPS" : dock.DisplayHz + " Hz";
+                string bot = live ? dock.FrameTimeMs.ToString("0.0", Fmt.Id) + " ms" : Lang.T("Layar");
+                return DrawBarPair(right, cy, H, minRight, "fps", top, bot,
+                    live ? p.T.Positive : p.T.Text, p.T.Sub,
+                    delegate { Open("ms-settings:display"); });
             }
 
             string DiskTip()
@@ -941,7 +995,10 @@ namespace Tyg
                 Cursor = id != null ? Cursors.Hand : Cursors.Default;
                 tip.Hide(this);
                 var ic = TrayById(id);
-                string text = id == "disk" ? DiskTip() : ic != null ? ic.Tip : null;
+                string text = id == "disk" ? DiskTip()
+                    : id == "net" ? Lang.T("Kecepatan internet")
+                    : (id == "system" || id == "gpu" || id == "fps") ? dock.WidgetTip("w_" + id)
+                    : ic != null ? ic.Tip : null;
                 if (!string.IsNullOrEmpty(text)) tip.Show(text.Split('\n')[0], this, e.X, ch + 6, 4000);
                 Render();
             }

@@ -759,7 +759,7 @@ namespace Tyg
                 // System, GPU, FPS, Disk: rich detail only on hover
                 if (id == "w_disk" || id == "w_system" || id == "w_gpu" || id == "w_fps")
                 {
-                    string tip = WidgetLabel(id);
+                    string tip = WidgetTip(id);
                     if (tip.Length > 0)
                         foreach (var kv in hits)
                             if (kv.Value == id) { anchor = kv.Key; return tip; }
@@ -1260,7 +1260,7 @@ namespace Tyg
                 p.Text(unit, Ink.Small(10f), p.T.Sub, x + 12 + nw, cy + 0.5f, Math.Max(4, right - x - 12 - nw), StringAlignment.Near);
             }
 
-            string WidgetLabel(string id)
+            internal string WidgetTip(string id)
             {
                 if (id == "w_disk") return disks.Length > 0 ? DiskLabel() : "";
                 if (id == "w_system")
