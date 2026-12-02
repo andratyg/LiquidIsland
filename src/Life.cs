@@ -84,12 +84,51 @@ namespace Tyg
         }
 
         // Daily release check; never downloads anything
-        public const string AppVersion = "2.6.6.1";
+        public const string AppVersion = "2.6.6.2";
         string newVersion, newUrl;
         bool newRebuild, checking, checkFailed;
         DateTime checkedUtc;
         // Settings › About listens here
         event Action UpdateChanged;
+
+        internal sealed class ReleaseInfo
+        {
+            public string Tag, Url, Asset, Digest;
+            public bool Rebuild;
+        }
+
+        internal static ReleaseInfo ParseRelease(string body, string currentVersion, string currentDigest, DateTime currentExeUtc)
+        {
+            var o = Json.Parse(body);
+            string tag = Json.Str(o, "tag_name").TrimStart('v');
+            string url = Json.Str(o, "html_url");
+            string asset, digest;
+            DateTime uploaded;
+            ReadAsset(o, out asset, out digest, out uploaded);
+            Version latest, mine;
+            if (!Version.TryParse(tag, out latest) || !Version.TryParse(currentVersion, out mine) || latest < mine || !url.StartsWith("https://github.com/andratyg/LiquidIsland/", StringComparison.Ordinal))
+                return null;
+            bool rebuild = false;
+            if (latest == mine)
+            {
+                rebuild = true;
+                if (digest == null || digest == currentDigest || uploaded <= currentExeUtc) return null;
+            }
+            return new ReleaseInfo { Tag = tag, Url = url, Asset = asset, Digest = digest, Rebuild = rebuild };
+        }
+
+        static bool TryFetchRelease(int timeoutMs, out ReleaseInfo info, out int status)
+        {
+            info = null;
+            status = 0;
+            var r = Web.Send("GET", "https://api.github.com/repos/andratyg/LiquidIsland/releases/latest", null, null, timeoutMs);
+            status = r.Status;
+            if (!r.Ok) return false;
+            DateTime builtUtc = DateTime.MinValue;
+            try { builtUtc = System.IO.File.GetLastWriteTimeUtc(Application.ExecutablePath); } catch (Exception) { }
+            info = ParseRelease(r.Body, AppVersion, OwnDigest(), builtUtc);
+            return true;
+        }
 
         void StartUpdateCheck()
         {
@@ -106,29 +145,13 @@ namespace Tyg
             checking = true;
             ThreadPool.QueueUserWorkItem(delegate
             {
-                string tag = null, url = null, asset = null, digest = null;
-                bool ok = false, rebuild = false;
+                ReleaseInfo info = null;
+                bool ok = false;
                 try
                 {
-                    var r = Web.Send("GET", "https://api.github.com/repos/andratyg/LiquidIsland/releases/latest", null, null, 10000);
-                    if (r.Ok)
-                    {
-                        var o = Json.Parse(r.Body);
-                        ok = true;
-                        tag = Json.Str(o, "tag_name").TrimStart('v');
-                        url = Json.Str(o, "html_url");
-                        DateTime uploaded;
-                        ReadAsset(o, out asset, out digest, out uploaded);
-                        Version latest, mine;
-                        if (!Version.TryParse(tag, out latest) || !Version.TryParse(AppVersion, out mine) || latest < mine || !url.StartsWith("https://github.com/andratyg/LiquidIsland/")) tag = null;
-                        else if (latest == mine)
-                        {
-                            rebuild = true;
-                            // Local build newer than asset: keep
-                            if (digest == null || digest == OwnDigest() || uploaded <= System.IO.File.GetLastWriteTimeUtc(Application.ExecutablePath)) tag = null;
-                        }
-                    }
-                    else if (r.Status != 0) Log.Write("update: http " + r.Status);
+                    int status;
+                    ok = TryFetchRelease(10000, out info, out status);
+                    if (!ok && status != 0) Log.Write("update: http " + status);
                 }
                 catch (Exception ex) { Log.Write("update: " + ex.Message); }
                 Post(() =>
@@ -136,15 +159,15 @@ namespace Tyg
                     checking = false;
                     checkFailed = !ok;
                     if (ok) checkedUtc = DateTime.UtcNow;
-                    if (tag != null)
+                    if (info != null)
                     {
-                        bool first = newVersion != tag || newDigest != digest;
-                        newVersion = tag;
-                        newUrl = url;
-                        newAsset = asset;
-                        newDigest = digest;
-                        newRebuild = rebuild;
-                        if (first && !manual) ShowInfo(Ink.IcoRefresh, rebuild ? Lang.T("Pembaruan Tyg tersedia") : Lang.F("Tyg {0} tersedia", tag), Lang.T("tray › Perbarui"), true);
+                        bool first = newVersion != info.Tag || newDigest != info.Digest;
+                        newVersion = info.Tag;
+                        newUrl = info.Url;
+                        newAsset = info.Asset;
+                        newDigest = info.Digest;
+                        newRebuild = info.Rebuild;
+                        if (first && !manual) ShowInfo(Ink.IcoRefresh, info.Rebuild ? Lang.T("Pembaruan Tyg tersedia") : Lang.F("Tyg {0} tersedia", info.Tag), Lang.T("tray › Perbarui"), true);
                     }
                     else if (ok) newVersion = newUrl = newAsset = newDigest = null;
                     if (UpdateChanged != null) UpdateChanged();

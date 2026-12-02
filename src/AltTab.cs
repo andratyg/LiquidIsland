@@ -243,10 +243,12 @@ namespace Tyg
             if (altTab != null) altTab.OnForeground(hwnd);
         }
 
-        void AltTabChanged()
+        internal void AltTabChanged()
         {
             if (altTab != null) altTab.Changed();
         }
+
+        internal Form AltTabCardForm { get { return altTab != null ? altTab.CardForm : null; } }
 
         // Coordinates keyboard hook, window list, icon cache, and the glass switcher card
         sealed class AltTabHost
@@ -264,6 +266,7 @@ namespace Tyg
         readonly System.Windows.Forms.Timer altGuard = new System.Windows.Forms.Timer { Interval = 35 };
 
         AltTabCard card;
+        public Form CardForm { get { return card; } }
         DateTime openUtc = DateTime.MinValue;
         bool closing;
 

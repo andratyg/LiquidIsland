@@ -2061,6 +2061,8 @@ namespace Tyg
             { "Tombol jendela macOS", "macOS window buttons" },
             { "Pengganti Alt+Tab gaya macOS", "macOS-style Alt+Tab switcher" },
             { "Perbaikan sakelar Bar atas di Pengaturan", "Fixed top bar toggles in Settings" },
+            { "Pembaruan langsung ke rilis terbaru", "Direct updates to the latest release" },
+            { "Memastikan tombol Perbarui langsung mengambil rilis terbaru yang tersedia, tahan terhadap error penutupan jendela, dan membersihkan sisa berkas pembaruan.", "Ensures Update fetches the latest available release, guards window teardown during restart, and cleans up update leftovers." },
             { "Memperbaiki sakelar Menu aplikasi, Tombol jendela macOS, dan status di Pengaturan > Dock agar perubahan langsung aktif dan tersimpan.", "Fixes App menus, macOS window buttons, and status toggles in Settings > Dock so changes apply and persist immediately." },
             { "Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela", "Glass capsule with icon cards and live preview per window" },
             { "Diperkecil", "Minimized" },

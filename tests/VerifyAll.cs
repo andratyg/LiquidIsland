@@ -629,6 +629,16 @@ static class VerifyAll
             bar.Dispose();
             Invoke(bar, "Shutdown");
             Check(!Field<bool>(bar, "registered"), "Update: TopBar.Shutdown after Dispose does not throw and resets registered");
+
+            // 4. Verify ParseRelease and ChooseInstallTarget upgrade stale cached release to newer release
+            string newerJson = "{\"tag_name\":\"v2.6.6.2\",\"html_url\":\"https://github.com/andratyg/LiquidIsland/releases/tag/v2.6.6.2\",\"assets\":[{\"name\":\"Tyg.exe\",\"browser_download_url\":\"https://github.com/andratyg/LiquidIsland/releases/download/v2.6.6.2/Tyg.exe\",\"digest\":\"sha256:" + hex64 + "\",\"updated_at\":\"2026-12-02T15:10:00Z\"}]}";
+            object cachedRel = InvokeStatic(islandType, "ParseRelease", okJson, "2.6.4", hex64, DateTime.MinValue);
+            object freshRel = InvokeStatic(islandType, "ParseRelease", newerJson, "2.6.4", hex64, DateTime.MinValue);
+            object pickedFresh = InvokeStatic(islandType, "ChooseInstallTarget", cachedRel, freshRel);
+            object pickedFallback = InvokeStatic(islandType, "ChooseInstallTarget", cachedRel, null);
+            Check(pickedFresh != null && Field<string>(pickedFresh, "Tag") == "2.6.6.2" &&
+                  pickedFallback != null && Field<string>(pickedFallback, "Tag") == "2.6.5",
+                "Update: ChooseInstallTarget prefers fresh latest release and falls back to cached release");
         }
         finally
         {
