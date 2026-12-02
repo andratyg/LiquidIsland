@@ -974,7 +974,14 @@ namespace Tyg
                         add(Row(Lang.T("Bahasa"), null, Seg(new[] { "Indonesia", "English" }, Lang.English ? 1 : 0, i => { island.SetLanguage(i == 1); Relayout(); })));
                         add(Row(Lang.T("Format jam"), null, Seg(new[] { "14.30", "2.30 pm" }, Fmt.H24 ? 0 : 1, i => island.SetClock24(i == 0))));
                         cap(Lang.T("Sistem"));
-                        add(Row(Lang.T("Mulai bersama Windows"), null, StartupSwitch()));
+                        KitRow startupRow = null;
+                        startupRow = Row(Lang.T("Mulai bersama Windows"), StartupDetail(), StartupSwitch(delegate
+                        {
+                            if (startupRow == null) return;
+                            startupRow.Detail = StartupDetail();
+                            startupRow.Invalidate();
+                        }));
+                        add(startupRow);
                         add(Row(Lang.T("Cek versi baru"), Lang.T("Sekali sehari ke GitHub; unduhan hanya saat diminta"), Switch("update.check", true, on => { settings.Set("update.check", on); settings.Save(); })));
                         cap(Lang.T("Data"));
                         add(Row(Lang.T("Folder data"), Settings.Dir, Button(Lang.T("Buka"), false, delegate { try { Process.Start("explorer.exe", "\"" + Settings.Dir + "\""); } catch (Exception) { } })));
@@ -1828,11 +1835,26 @@ namespace Tyg
                 }
             }
 
-            Control StartupSwitch()
+            static string StartupDetail()
+            {
+                try
+                {
+                    if (AutoStart.BlockedByWindows()) return Lang.T("Ditahan Startup Windows; nyalakan lagi untuk mengaktifkan");
+                }
+                catch (Exception) { }
+                return Lang.T("Buka Tyg otomatis saat masuk ke Windows");
+            }
+
+            Control StartupSwitch(Action onToggle)
             {
                 var s = new KitSwitch { Size = new Size((int)(46 * Ui), (int)(26 * Ui)) };
                 try { s.Checked = AutoStart.Enabled; } catch (Exception) { }
-                s.CheckedChanged += delegate { if (building) return; try { AutoStart.Enabled = s.Checked; } catch (Exception ex) { Log.Write("autostart: " + ex.Message); } };
+                s.CheckedChanged += delegate
+                {
+                    if (building) return;
+                    try { AutoStart.Enabled = s.Checked; } catch (Exception ex) { Log.Write("autostart: " + ex.Message); }
+                    if (onToggle != null) onToggle();
+                };
                 return s;
             }
 

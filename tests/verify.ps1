@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$ExePath = ""
 )
 
@@ -26,8 +26,10 @@ $requiredKeys = @(
     "FPS aktif via RivaTuner (RTSS), atau refresh rate layar", "Layar", "Sistem di bar atas",
     "CPU dan pemakaian RAM (GB), sejajar Kecepatan internet", "GPU di bar atas", "FPS / Layar di bar atas",
     "Tampilkan widget di Dock saat Bar atas", "Menampilkan widget Dock bawah meski memakai Bar atas",
-    "Buka berkas", "Ketik catatan terlebih dahulu", "Enter simpan · Esc tutup",
-    "Tulis di atas lalu tekan Enter untuk menyimpan", "Catatan dihapus"
+    "Buka berkas", "Ketik catatan terlebih dahulu", ("Enter simpan " + [char]0x00B7 + " Esc tutup"),
+    "Tulis di atas lalu tekan Enter untuk menyimpan", "Catatan dihapus",
+    "Mulai bersama Windows", "Buka Tyg otomatis saat masuk ke Windows",
+    "Ditahan Startup Windows; nyalakan lagi untuk mengaktifkan"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }
@@ -68,8 +70,11 @@ $checkFiles = @(
     "docs\fitur.md",
     "docs\pengaturan.md",
     "docs\privasi-keamanan.md",
-    "src\StartFind.cs",
+    "src\Base.cs",
     "src\DockKeys.cs",
+    "src\Island.cs",
+    "src\Prefs.cs",
+    "src\StartFind.cs",
     "src\WhatsNew.cs",
     "tests\VerifyAll.cs",
     "tests\verify.ps1"
