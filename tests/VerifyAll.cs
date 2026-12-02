@@ -662,21 +662,21 @@ static class VerifyAll
         var dockType = asm.GetType("Tyg.Island+DockWindow", true);
 
         // 1. Per-window MRU ordering keeps 2 Chrome windows as 2 distinct cards
-        var w1 = FormatterServices.GetUninitializedObject(winType);
+        var w1 = Activator.CreateInstance(winType);
         SetField(w1, "H", new IntPtr(101));
         SetField(w1, "Exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe");
         SetField(w1, "Title", "GitHub - Google Chrome");
         SetField(w1, "Used", 10L);
         SetField(w1, "Seen", 1L);
 
-        var w2 = FormatterServices.GetUninitializedObject(winType);
+        var w2 = Activator.CreateInstance(winType);
         SetField(w2, "H", new IntPtr(102));
         SetField(w2, "Exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe");
         SetField(w2, "Title", "Docs - Google Chrome");
         SetField(w2, "Used", 30L);
         SetField(w2, "Seen", 2L);
 
-        var w3 = FormatterServices.GetUninitializedObject(winType);
+        var w3 = Activator.CreateInstance(winType);
         SetField(w3, "H", new IntPtr(103));
         SetField(w3, "Exe", @"C:\Windows\notepad.exe");
         SetField(w3, "Title", "notes.txt - Notepad");
@@ -814,6 +814,23 @@ static class VerifyAll
             SetField(island, "dockWin", dock);
             var host = Activator.CreateInstance(hostType, island);
             Invoke(host, "EnsureIcon", w1, "exe:c:\\program files\\google\\chrome\\application\\chrome.exe");
+
+            // Grouping modes: Per window (win) keeps 2 Chrome windows; Per app (app) collapses with WinCount=2
+            var watchInstance = Activator.CreateInstance(watchType);
+            var perWinItems = (System.Collections.IList)Invoke(host, "BuildItems", watchInstance, list, false);
+            var perAppItems = (System.Collections.IList)Invoke(host, "BuildItems", watchInstance, list, true);
+            Check(perWinItems.Count == 3 && perAppItems.Count == 2 &&
+                  Field<int>(perAppItems[0], "WinCount") == 2 &&
+                  Field<IntPtr>(Field<object>(perAppItems[0], "Win"), "H") == new IntPtr(102),
+                "AltTab: BuildItems supports both Per jendela (3 cards) and Per aplikasi (2 cards with WinCount=2)");
+
+            // Portable export list includes desk, bar.*, dockbar.alttab, and dockbar.alttab.group
+            Check((bool)InvokeStatic(islandType, "IsPortable", "desk") &&
+                  (bool)InvokeStatic(islandType, "IsPortable", "dockbar.alttab") &&
+                  (bool)InvokeStatic(islandType, "IsPortable", "dockbar.alttab.group") &&
+                  (bool)InvokeStatic(islandType, "IsPortable", "bar.menus"),
+                "SettingsIO: desk, bar.*, dockbar.alttab, and dockbar.alttab.group are portable");
+
             Invoke(host, "Shutdown");
             bool bmpAlive = false;
             try { bmpAlive = sharedBmp.Width == 16; } catch (Exception) { bmpAlive = false; }

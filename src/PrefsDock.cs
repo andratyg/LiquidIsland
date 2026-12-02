@@ -134,9 +134,16 @@ namespace Tyg
                 var binRow = Row(Lang.T("Recycle Bin di Dock"), Lang.T("Jatuhkan berkas untuk membuangnya; klik kanan untuk mengosongkan"), binOn);
                 binRow.Glyph = (char)0xE74D;
                 add(binRow);
-                var altTabRow = Row(Lang.T("Pengganti Alt+Tab gaya macOS"), Lang.T("Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela"), Switch("dockbar.alttab", true, null));
+                bool altTabOn = settings.GetBool("dockbar.alttab", true);
+                var altTabRow = Row(Lang.T("Pengganti Alt+Tab gaya macOS"), Lang.T("Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela"), Switch("dockbar.alttab", true, v => { island.SetFlag("dockbar.alttab", v); Relayout(); }));
                 altTabRow.Glyph = (char)0xE737;
                 add(altTabRow);
+                string altGroup = settings.Get("dockbar.alttab.group", "win");
+                var altGroupSeg = Seg(new[] { Lang.T("Per jendela"), Lang.T("Per aplikasi") }, altGroup == "app" ? 1 : 0, i => island.SetDockChoice("dockbar.alttab.group", i == 1 ? "app" : "win"));
+                altGroupSeg.Enabled = altTabOn;
+                var altGroupRow = Row(Lang.T("Pengelompokan Alt+Tab"), Lang.T("Tampilkan kartu untuk setiap jendela terbuka, atau satu kartu per aplikasi"), altGroupSeg);
+                altGroupRow.Glyph = (char)0xE8A9;
+                add(altGroupRow);
                 if (replacing)
                 {
                     var search = Switch("dockbar.search", true, null);

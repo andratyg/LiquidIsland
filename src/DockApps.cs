@@ -300,8 +300,8 @@ namespace Tyg
 
         public static string KeyOf(DockWin w)
         {
-            if (w.AppId.Length > 0) return "id:" + w.AppId.ToLowerInvariant();
-            if (w.Exe.Length > 0) return "exe:" + w.Exe.ToLowerInvariant();
+            if (!string.IsNullOrEmpty(w.AppId)) return "id:" + w.AppId.ToLowerInvariant();
+            if (!string.IsNullOrEmpty(w.Exe)) return "exe:" + w.Exe.ToLowerInvariant();
             return "win:" + w.H.ToInt64();
         }
 
@@ -318,9 +318,9 @@ namespace Tyg
             string key = KeyOf(w), name;
             if (names.TryGetValue(key, out name)) return name;
             name = "";
-            if (w.Packaged && w.AppId.Length > 0) name = ShellApp.DisplayName(ShellApp.AppsFolderOf(w.AppId));
-            if (name.Length == 0 && w.Exe.Length > 0 && !w.Exe.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase)) name = ExeName(w.Exe);
-            if (name.Length == 0) return w.Title;
+            if (w.Packaged && !string.IsNullOrEmpty(w.AppId)) name = ShellApp.DisplayName(ShellApp.AppsFolderOf(w.AppId));
+            if (name.Length == 0 && !string.IsNullOrEmpty(w.Exe) && !w.Exe.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase)) name = ExeName(w.Exe);
+            if (name.Length == 0) return w.Title ?? "";
             names[key] = name;
             return name;
         }

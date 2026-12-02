@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.6.4",
+                Items = new[]
+                {
+                    new[] { "Pengaturan pengelompokan Alt+Tab", "Menambah pilihan mode Per jendela atau Per aplikasi di Pengaturan > Dock serta melengkapi ekspor pengaturan untuk mode Bar atas dan Dock.", "\uE737" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.6.3",
                 Items = new[]
                 {
