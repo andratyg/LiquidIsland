@@ -1,0 +1,98 @@
+﻿param(
+    [string]$ExePath = ""
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+if ([string]::IsNullOrEmpty($ExePath)) { $ExePath = Join-Path $root "Tyg.exe" }
+if (-not (Test-Path $ExePath)) { throw "Tyg.exe not found at $ExePath" }
+
+# 1. Static checks: Lang.cs duplicates, required WhatsNew/UI keys, version sync, and em-dash hygiene
+$langText = [System.IO.File]::ReadAllText((Join-Path $root "src\Lang.cs"), [System.Text.Encoding]::UTF8)
+$pairRegex = [regex]'\{\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\}'
+$pairMatches = $pairRegex.Matches($langText)
+$seen = New-Object 'System.Collections.Generic.HashSet[string]'
+$dups = New-Object 'System.Collections.Generic.List[string]'
+foreach ($m in $pairMatches) {
+    $k = $m.Groups[1].Value.Replace('\"', '"')
+    if (-not $seen.Add($k)) { $dups.Add($k) }
+}
+if ($dups.Count -gt 0) { throw ("Duplicate Lang keys: " + ($dups -join ", ")) }
+Write-Host ("Static: Lang pairs=" + $pairMatches.Count + ", Duplicates=0")
+
+$requiredKeys = @(
+    "GPU", "FPS / Layar", "{0} FPS", "{0} ({1}%)", "GPU 3D: {0}", "{0} FPS ({1} ms)", "RTSS tidak aktif",
+    "CPU, RAM, GPU, FPS, dan disk", "CPU dan pemakaian RAM (GB), dibaca tiap 2 detik", "Beban GPU 3D (Windows WDDM)",
+    "FPS aktif via RivaTuner (RTSS), atau refresh rate layar", "Layar", "Sistem di bar atas",
+    "CPU dan pemakaian RAM (GB), sejajar Kecepatan internet", "GPU di bar atas", "FPS / Layar di bar atas",
+    "Tampilkan widget di Dock saat Bar atas", "Menampilkan widget Dock bawah meski memakai Bar atas",
+    "Buka berkas", "Ketik catatan terlebih dahulu", "Enter simpan · Esc tutup",
+    "Tulis di atas lalu tekan Enter untuk menyimpan", "Catatan dihapus"
+)
+$missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
+if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }
+
+$lifeText = [System.IO.File]::ReadAllText((Join-Path $root "src\Life.cs"), [System.Text.Encoding]::UTF8)
+$manifestText = [System.IO.File]::ReadAllText((Join-Path $root "src\app.manifest"), [System.Text.Encoding]::UTF8)
+$whatsNewText = [System.IO.File]::ReadAllText((Join-Path $root "src\WhatsNew.cs"), [System.Text.Encoding]::UTF8)
+
+if ($lifeText -notmatch 'AppVersion\s*=\s*"([^"]+)"') { throw "AppVersion not found in src\Life.cs" }
+$appVer = $Matches[1]
+if ($manifestText -notmatch 'assemblyIdentity\s+version="([^"]+)"') { throw "assemblyIdentity version not found in src\app.manifest" }
+$manVer = $Matches[1]
+if (-not ($manVer -eq $appVer -or $manVer -eq ($appVer + ".0"))) {
+    throw "Version mismatch: Life.cs AppVersion=$appVer vs app.manifest=$manVer"
+}
+if ($whatsNewText -notmatch 'Version\s*=\s*"([^"]+)"' -or $Matches[1] -ne $appVer) {
+    throw "Top WhatsNew version does not match AppVersion=$appVer"
+}
+Write-Host "Static: Version sync OK ($appVer / manifest $manVer)"
+
+# Verify every string inside newest WhatsNew note has a Lang.cs entry
+$firstNoteBlock = [regex]::Match($whatsNewText, 'Version\s*=\s*"' + [regex]::Escape($appVer) + '".*?Items\s*=\s*new\[\]\s*\{(.*?)\r?\n\s{16}\},', [System.Text.RegularExpressions.RegexOptions]::Singleline)
+if (-not $firstNoteBlock.Success) { throw "Could not locate newest WhatsNew block for $appVer" }
+$rowRegex = [regex]'new\[\]\s*\{\s*"((?:[^"\\]|\\.)*)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*,'
+$rowMatches = $rowRegex.Matches($firstNoteBlock.Groups[1].Value)
+if ($rowMatches.Count -eq 0) { throw "No items found inside WhatsNew block for $appVer" }
+$missingNotes = New-Object 'System.Collections.Generic.List[string]'
+foreach ($rm in $rowMatches) {
+    $title = $rm.Groups[1].Value.Replace('\"', '"')
+    $detail = $rm.Groups[2].Value.Replace('\"', '"')
+    if (-not $seen.Contains($title)) { $missingNotes.Add($title) }
+    if (-not $seen.Contains($detail)) { $missingNotes.Add($detail) }
+}
+if ($missingNotes.Count -gt 0) { throw ("Missing WhatsNew Lang translations: " + ($missingNotes -join " | ")) }
+
+$checkFiles = @(
+    "README.md",
+    "docs\fitur.md",
+    "docs\pengaturan.md",
+    "docs\privasi-keamanan.md",
+    "src\StartFind.cs",
+    "src\DockKeys.cs",
+    "src\WhatsNew.cs",
+    "tests\VerifyAll.cs",
+    "tests\verify.ps1"
+)
+foreach ($rel in $checkFiles) {
+    $full = Join-Path $root $rel
+    if (-not (Test-Path $full)) { continue }
+    $txt = [System.IO.File]::ReadAllText($full, [System.Text.Encoding]::UTF8)
+    if ($txt.Contains([char]0x2014)) { throw "Em-dash found in $rel" }
+}
+Write-Host "Static: Em-dash check OK"
+
+# 2. Compile & run C# regression tests into %TEMP% so the repo stays clean
+$csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$testExe = Join-Path $env:TEMP ("tyg_verify_all_" + [Guid]::NewGuid().ToString("N") + ".exe")
+try {
+    & $csc /nologo /platform:x64 /out:$testExe `
+        /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+        (Join-Path $PSScriptRoot "VerifyAll.cs")
+    if ($LASTEXITCODE -ne 0) { throw "VerifyAll.cs failed to compile" }
+    & $testExe $ExePath
+    if ($LASTEXITCODE -ne 0) { throw "VerifyAll.exe failed with exit code $LASTEXITCODE" }
+}
+finally {
+    if (Test-Path $testExe) { Remove-Item $testExe -Force -ErrorAction SilentlyContinue }
+}

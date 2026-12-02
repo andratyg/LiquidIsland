@@ -19,6 +19,9 @@ jobs:
       - name: Build Tyg.exe from source
         shell: cmd
         run: build.cmd
+      - name: Run automated tests
+        shell: pwsh
+        run: ./tests/verify.ps1
       - name: SHA-256
         shell: pwsh
         run: (Get-FileHash Tyg.exe -Algorithm SHA256).Hash
