@@ -208,10 +208,18 @@ namespace Tyg
 
             protected override bool ShowWithoutActivation { get { return true; } }
             protected override void OnPaintBackground(PaintEventArgs e) { }
+            bool allowClose;
+
+            protected override void OnFormClosing(FormClosingEventArgs e)
+            {
+                if (!allowClose && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; return; }
+                base.OnFormClosing(e);
+            }
 
             protected override void OnHandleCreated(EventArgs e)
             {
                 base.OnHandleCreated(e);
+                if (DockWindow.Dry) return;
                 var m = new Margins { L = -1, R = -1, T = -1, B = -1 };
                 DwmExtendFrameIntoClientArea(Handle, ref m);
                 int none = unchecked((int)0xFFFFFFFE), square = 1;
@@ -243,6 +251,7 @@ namespace Tyg
 
             public void Shutdown()
             {
+                allowClose = true;
                 closing = true;
                 tick.Stop();
                 edge.Stop();
@@ -252,7 +261,7 @@ namespace Tyg
                 frontHook = movedHook = IntPtr.Zero;
                 Reserve(false);
                 HoldWork(false);
-                Close();
+                if (!IsDisposed) Close();
             }
 
             protected override void OnFormClosed(FormClosedEventArgs e)
@@ -382,6 +391,8 @@ namespace Tyg
 
             void Reserve(bool on)
             {
+                if (!on && (!registered || IsDisposed || !IsHandleCreated)) { registered = false; return; }
+                if (on && (IsDisposed || !IsHandleCreated)) return;
                 var abd = new Native.APPBARDATA { cbSize = Marshal.SizeOf(typeof(Native.APPBARDATA)), hWnd = Handle, uCallbackMessage = AppBarMsg };
                 if (!on)
                 {

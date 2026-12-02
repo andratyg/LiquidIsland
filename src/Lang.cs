@@ -2064,6 +2064,8 @@ namespace Tyg
             { "Tampilkan Berkas, Edit, Tampilan, Jendela, dan Bantuan", "Show File, Edit, View, Window, and Help menus" },
             { "Bar atas minimalis bergaya macOS", "Minimal macOS-style top bar" },
             { "Menambah tombol jendela 1-klik (tutup, minimalkan, maksimalkan) bergaya macOS di kiri Bar atas dan opsi menyembunyikan menu teks Berkas sampai Bantuan.", "Adds one-click macOS-style close, minimize, and maximize dots on the top bar plus an option to hide the File-to-Help text menus." },
+            { "Pembaruan satu klik lebih stabil", "Smoother one-click updates" },
+            { "Memperbaiki penutupan jendela Bar atas saat memasang pembaruan dari Pengaturan agar restart berjalan mulus tanpa error ObjectDisposedException.", "Fixes TopBar window teardown when installing updates from Settings so restarting completes cleanly without an ObjectDisposedException." },
             { "Kepekaan panggilan Tyg / Tyaga", "Tyg / Tyaga wake sensitivity" },
             { "Pilih Peka bila kata Tyg atau Tyaga sering terlewat, atau Ketat untuk mengurangi salah panggil", "Pick Sensitive if \"Tyg\" or \"Tyaga\" is often missed, or Strict to reduce false triggers" },
             { "Masuk ke Kulia lewat browser", "Sign in to Kulia through the browser" },

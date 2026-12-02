@@ -69,8 +69,7 @@ namespace Tyg
                     if (error == null)
                     {
                         Log.Write("update: installed " + version);
-                        // Open dialogs would keep this copy alive
-                        foreach (var f in new List<Form>(Application.OpenForms.Cast<Form>())) if (f != this) f.Close();
+                        CloseDialogsForRestart();
                         Close();
                         return;
                     }
@@ -89,7 +88,7 @@ namespace Tyg
             req.UserAgent = "Tyg/" + AppVersion;
             req.Timeout = 60000;
             req.ReadWriteTimeout = 30000;
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            Web.Tls();
             using (var res = (HttpWebResponse)req.GetResponse())
             using (var stream = res.GetResponseStream())
             using (var mem = new MemoryStream())
@@ -118,7 +117,7 @@ namespace Tyg
                 try { File.Delete(fresh); } catch (IOException) { }
                 return "tanda tangan tidak cocok";
             }
-            if (File.Exists(old)) File.Delete(old);
+            if (File.Exists(old)) DeleteRetry(old);
             // A running exe can be renamed, not overwritten
             MoveRetry(exe, old);
             try { MoveRetry(fresh, exe); }
@@ -151,6 +150,24 @@ namespace Tyg
                 catch (UnauthorizedAccessException) { if (i >= 9) throw; }
                 Thread.Sleep(300);
             }
+        }
+
+        static void DeleteRetry(string path)
+        {
+            for (int i = 0; ; i++)
+            {
+                try { File.Delete(path); return; }
+                catch (IOException) { if (i >= 4) throw; }
+                catch (UnauthorizedAccessException) { if (i >= 4) throw; }
+                Thread.Sleep(200);
+            }
+        }
+
+        // Shut down only secondary dialogs; shell overlays (TopBar, DockWindow) are closed by OnFormClosed
+        void CloseDialogsForRestart()
+        {
+            foreach (var f in new List<Form>(Application.OpenForms.Cast<Form>()))
+                if (f != this && f != topBar && f != dockWin && !f.IsDisposed) f.Close();
         }
 
         // Leftover from the previous version
