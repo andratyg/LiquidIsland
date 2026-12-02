@@ -65,17 +65,28 @@ static class VerifyAll
     static int Main(string[] args)
     {
         string exe = args.Length > 0 ? args[0] : Path.GetFullPath("Tyg.exe");
-        var asm = Assembly.LoadFrom(exe);
+        string tempTygDir = Path.Combine(Path.GetTempPath(), "tyg_ci_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempTygDir);
+        Environment.SetEnvironmentVariable("TYG_DIR", tempTygDir);
+        try
+        {
+            var asm = Assembly.LoadFrom(exe);
 
-        TestStartKey(asm);
-        TestStartFind(asm);
-        TestAutoStart(asm);
-        TestTelemetry(asm);
-        TestNotes(asm);
-        TestTopBarAndSettings(asm);
+            TestStartKey(asm);
+            TestStartFind(asm);
+            TestAutoStart(asm);
+            TestTelemetry(asm);
+            TestNotes(asm, tempTygDir);
+            TestTopBarAndSettings(asm);
 
-        Console.WriteLine("Summary: " + failures + " failure(s)");
-        return failures == 0 ? 0 : 1;
+            Console.WriteLine("Summary: " + failures + " failure(s)");
+            return failures == 0 ? 0 : 1;
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TYG_DIR", null);
+            try { Directory.Delete(tempTygDir, true); } catch (Exception) { }
+        }
     }
 
     static void TestStartKey(Assembly asm)
@@ -298,64 +309,58 @@ static class VerifyAll
         ((IDisposable)stats).Dispose();
     }
 
-    static void TestNotes(Assembly asm)
+    static void TestNotes(Assembly asm, string expectedTygDir)
     {
         Console.WriteLine("--- Notes ---");
-        string tempDir = Path.Combine(Path.GetTempPath(), "tyg_notes_ci_" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDir);
-        Environment.SetEnvironmentVariable("TYG_DIR", tempDir);
-        try
-        {
-            var inkType = asm.GetType("Tyg.Ink", true);
-            inkType.GetMethod("Init", BindingFlags.Public | BindingFlags.Static).Invoke(null, null);
-            inkType.GetMethod("Apply", BindingFlags.Public | BindingFlags.Static).Invoke(null, new object[] { false });
+        var settingsType = asm.GetType("Tyg.Settings", true);
+        string actualDir = (string)settingsType.GetField("Dir", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        bool testMode = (bool)settingsType.GetProperty("TestMode", BindingFlags.Public | BindingFlags.Static).GetValue(null, null);
+        Check(testMode && string.Equals(Path.GetFullPath(actualDir), Path.GetFullPath(expectedTygDir), StringComparison.OrdinalIgnoreCase),
+            "Notes: Settings.Dir isolated inside temporary TYG_DIR");
 
-            var islandType = asm.GetType("Tyg.Island", true);
-            var settingsType = asm.GetType("Tyg.Settings", true);
-            var noteBoxType = asm.GetType("Tyg.Island+NoteBox", true);
-            var settings = Activator.CreateInstance(settingsType);
-            var island = FormatterServices.GetUninitializedObject(islandType);
-            SetField(island, "settings", settings);
-            SetField(island, "shelf", Activator.CreateInstance(typeof(List<>).MakeGenericType(asm.GetType("Tyg.ShelfItem", true))));
-            SetField(island, "toastTimer", new System.Windows.Forms.Timer());
+        var inkType = asm.GetType("Tyg.Ink", true);
+        inkType.GetMethod("Init", BindingFlags.Public | BindingFlags.Static).Invoke(null, null);
+        inkType.GetMethod("Apply", BindingFlags.Public | BindingFlags.Static).Invoke(null, new object[] { false });
 
-            var box = (Form)Activator.CreateInstance(noteBoxType, island, new List<string> { "rak" }, "rak");
-            box.StartPosition = FormStartPosition.Manual;
-            box.Location = new Point(-2000, -2000);
-            var h = box.Handle;
-            Invoke(box, "Relayout");
-            Check(GetProp<int>(box, "RowCount") == 0, "Notes: starts empty in clean TYG_DIR");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var noteBoxType = asm.GetType("Tyg.Island+NoteBox", true);
+        var settings = Activator.CreateInstance(settingsType);
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        SetField(island, "settings", settings);
+        SetField(island, "shelf", Activator.CreateInstance(typeof(List<>).MakeGenericType(asm.GetType("Tyg.ShelfItem", true))));
+        SetField(island, "toastTimer", new System.Windows.Forms.Timer());
 
-            Invoke(box, "Commit");
-            Check(GetProp<int>(box, "RowCount") == 0 && GetProp<string>(box, "CurrentStatus") == "Ketik catatan terlebih dahulu",
-                "Notes: empty Commit warns without saving");
+        var box = (Form)Activator.CreateInstance(noteBoxType, island, new List<string> { "rak" }, "rak");
+        box.StartPosition = FormStartPosition.Manual;
+        box.Location = new Point(-2000, -2000);
+        var h = box.Handle;
+        Invoke(box, "Relayout");
+        Check(GetProp<int>(box, "RowCount") == 0, "Notes: starts empty in clean TYG_DIR");
 
-            Field<TextBox>(box, "box").Text = "Catatan pertama";
-            Invoke(box, "Commit");
-            Check(GetProp<int>(box, "RowCount") == 1 && GetProp<string>(box, "CurrentStatus") == "Tersimpan",
-                "Notes: Commit saves first note");
+        Invoke(box, "Commit");
+        Check(GetProp<int>(box, "RowCount") == 0 && GetProp<string>(box, "CurrentStatus") == "Ketik catatan terlebih dahulu",
+            "Notes: empty Commit warns without saving");
 
-            Invoke(island, "SaveNote", "Catatan kedua\nBaris dua", "rak", false);
-            Invoke(island, "SaveNote", "Catatan ketiga multi baris untuk pengujian render NoteBox.", "rak", false);
-            Invoke(box, "RefreshNotes", false);
-            Check(GetProp<int>(box, "RowCount") == 3 && (int)Invoke(island, "NotesCount") == 3,
-                "Notes: RefreshNotes shows all 3 entries newest-first");
+        Field<TextBox>(box, "box").Text = "Catatan pertama";
+        Invoke(box, "Commit");
+        Check(GetProp<int>(box, "RowCount") == 1 && GetProp<string>(box, "CurrentStatus") == "Tersimpan",
+            "Notes: Commit saves first note");
 
-            using (var bmp = RenderBox(box)) Check(bmp.Width > 0 && bmp.Height > 0, "Notes: offscreen render succeeds");
+        Invoke(island, "SaveNote", "Catatan kedua\nBaris dua", "rak", false);
+        Invoke(island, "SaveNote", "Catatan ketiga multi baris untuk pengujian render NoteBox.", "rak", false);
+        Invoke(box, "RefreshNotes", false);
+        Check(GetProp<int>(box, "RowCount") == 3 && (int)Invoke(island, "NotesCount") == 3,
+            "Notes: RefreshNotes shows all 3 entries newest-first");
 
-            var entries = Field<object>(box, "entries");
-            var itemProp = entries.GetType().GetProperty("Item");
-            Invoke(box, "DeleteEntry", itemProp.GetValue(entries, new object[] { 1 }));
-            Check(GetProp<int>(box, "RowCount") == 2 && GetProp<string>(box, "CurrentStatus") == "Catatan dihapus",
-                "Notes: DeleteEntry deletes selected note and updates status");
+        using (var bmp = RenderBox(box)) Check(bmp.Width > 0 && bmp.Height > 0, "Notes: offscreen render succeeds");
 
-            box.Dispose();
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("TYG_DIR", null);
-            try { Directory.Delete(tempDir, true); } catch (Exception) { }
-        }
+        var entries = Field<object>(box, "entries");
+        var itemProp = entries.GetType().GetProperty("Item");
+        Invoke(box, "DeleteEntry", itemProp.GetValue(entries, new object[] { 1 }));
+        Check(GetProp<int>(box, "RowCount") == 2 && GetProp<string>(box, "CurrentStatus") == "Catatan dihapus",
+            "Notes: DeleteEntry deletes selected note and updates status");
+
+        box.Dispose();
     }
 
     static Bitmap RenderBox(Form box)

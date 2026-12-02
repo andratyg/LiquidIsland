@@ -90,14 +90,20 @@ Write-Host "Static: Em-dash check OK"
 # 2. Compile & run C# regression tests into %TEMP% so the repo stays clean
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $testExe = Join-Path $env:TEMP ("tyg_verify_all_" + [Guid]::NewGuid().ToString("N") + ".exe")
+$prevTygDir = $env:TYG_DIR
+$tempTygDir = Join-Path $env:TEMP ("tyg_ps_ci_" + [Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $tempTygDir -Force | Out-Null
 try {
     & $csc /nologo /platform:x64 /out:$testExe `
         /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
         (Join-Path $PSScriptRoot "VerifyAll.cs")
     if ($LASTEXITCODE -ne 0) { throw "VerifyAll.cs failed to compile" }
+    $env:TYG_DIR = $tempTygDir
     & $testExe $ExePath
     if ($LASTEXITCODE -ne 0) { throw "VerifyAll.exe failed with exit code $LASTEXITCODE" }
 }
 finally {
+    $env:TYG_DIR = $prevTygDir
+    if (Test-Path $tempTygDir) { Remove-Item $tempTygDir -Recurse -Force -ErrorAction SilentlyContinue }
     if (Test-Path $testExe) { Remove-Item $testExe -Force -ErrorAction SilentlyContinue }
 }
