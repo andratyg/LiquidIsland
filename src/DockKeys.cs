@@ -343,7 +343,7 @@ namespace Tyg
             if (!IsWindow(desk)) return false;
             SetForegroundWindow(desk);
             keeper.Rest();
-            if (vk == VkShift || vk == VkCtrl || vk == VkAlt) return true;
+            if (vk == VkShift || vk == VkCtrl) return true;
             uint pid, tid = GetWindowThreadProcessId(desk, out pid);
             var gi = new GuiInfo { Size = Marshal.SizeOf(typeof(GuiInfo)) };
             IntPtr target = GetGUIThreadInfo(tid, ref gi) && gi.Focus != IntPtr.Zero ? gi.Focus : DesktopList(desk);

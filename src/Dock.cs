@@ -40,6 +40,7 @@ namespace Tyg
             }
             else if (dockWin != null) dockWin.Changed();
             ApplyTopBar();
+            ApplyAltTab();
         }
 
         // Something on screen moved: dock glass and apps look again

@@ -79,6 +79,7 @@ static class VerifyAll
             TestNotes(asm, tempTygDir);
             TestTopBarAndSettings(asm);
             TestUpdate(asm);
+            TestAltTab(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -577,6 +578,164 @@ static class VerifyAll
             bar.Dispose();
             Invoke(bar, "Shutdown");
             Check(!Field<bool>(bar, "registered"), "Update: TopBar.Shutdown after Dispose does not throw and resets registered");
+        }
+        finally
+        {
+            dryField.SetValue(null, prevDry);
+        }
+    }
+
+    static void TestAltTab(Assembly asm)
+    {
+        Console.WriteLine("--- Alt+Tab ---");
+        var watchType = asm.GetType("Tyg.AppWatch", true);
+        var winType = asm.GetType("Tyg.DockWin", true);
+        var hostType = asm.GetType("Tyg.Island+AltTabHost", true);
+        var keyType = asm.GetType("Tyg.AltTabKey", true);
+        var itemType = asm.GetType("Tyg.AltTabItem", true);
+        var cardType = asm.GetType("Tyg.Island+AltTabCard", true);
+        var dictParkType = asm.GetType("Tyg.DesktopPark", true);
+        var startKeyType = asm.GetType("Tyg.StartKey", true);
+        var islandType = asm.GetType("Tyg.Island", true);
+        var settingsType = asm.GetType("Tyg.Settings", true);
+        var dockType = asm.GetType("Tyg.Island+DockWindow", true);
+
+        // 1. Per-window MRU ordering keeps 2 Chrome windows as 2 distinct cards
+        var w1 = FormatterServices.GetUninitializedObject(winType);
+        SetField(w1, "H", new IntPtr(101));
+        SetField(w1, "Exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe");
+        SetField(w1, "Title", "GitHub - Google Chrome");
+        SetField(w1, "Used", 10L);
+        SetField(w1, "Seen", 1L);
+
+        var w2 = FormatterServices.GetUninitializedObject(winType);
+        SetField(w2, "H", new IntPtr(102));
+        SetField(w2, "Exe", @"C:\Program Files\Google\Chrome\Application\chrome.exe");
+        SetField(w2, "Title", "Docs - Google Chrome");
+        SetField(w2, "Used", 30L);
+        SetField(w2, "Seen", 2L);
+
+        var w3 = FormatterServices.GetUninitializedObject(winType);
+        SetField(w3, "H", new IntPtr(103));
+        SetField(w3, "Exe", @"C:\Windows\notepad.exe");
+        SetField(w3, "Title", "notes.txt - Notepad");
+        SetField(w3, "Used", 20L);
+        SetField(w3, "Seen", 3L);
+
+        var list = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(winType));
+        list.Add(w1);
+        list.Add(w2);
+        list.Add(w3);
+        InvokeStatic(watchType, "SortSwitchOrder", list, new IntPtr(102));
+        Check(list.Count == 3 &&
+              Field<IntPtr>(list[0], "H") == new IntPtr(102) &&
+              Field<IntPtr>(list[1], "H") == new IntPtr(103) &&
+              Field<IntPtr>(list[2], "H") == new IntPtr(101),
+            "AltTab: SortSwitchOrder keeps both Chrome windows separate and orders MRU");
+
+        // 2. Initial selection and cyclic index stepping
+        Check((int)InvokeStatic(hostType, "InitialIndex", 3, false) == 1 &&
+              (int)InvokeStatic(hostType, "InitialIndex", 3, true) == 2 &&
+              (int)InvokeStatic(hostType, "InitialIndex", 1, false) == 0 &&
+              (int)InvokeStatic(hostType, "StepIndex", 3, 2, 1) == 0 &&
+              (int)InvokeStatic(hostType, "StepIndex", 3, 0, -1) == 2,
+            "AltTab: InitialIndex and cyclic StepIndex match Alt+Tab behavior");
+
+        // 3. AltTabKey state machine: Alt+Tab, Shift+Tab, Arrows, Esc, Alt release, non-interference
+        const int WM_KEYDOWN = 0x100, WM_KEYUP = 0x101, WM_SYSKEYDOWN = 0x104;
+        const int VkTab = 0x09, VkReturn = 0x0D, VkEscape = 0x1B, VkLeft = 0x25, VkRight = 0x27, VkLAlt = 0xA4;
+        var key = Activator.CreateInstance(keyType);
+        var now = DateTime.UtcNow;
+
+        object dAltDown = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkLAlt, 0x20, false, false, false, true, now);
+        Check(!Field<bool>(dAltDown, "Swallow") && Field<object>(dAltDown, "Cmd").ToString() == "None",
+            "AltTab: pressing Left Alt alone is never swallowed");
+
+        object dAltD = Invoke(key, "OnKey", WM_SYSKEYDOWN, 0x44, 0x20, false, false, false, true, now.AddMilliseconds(5));
+        Check(!Field<bool>(dAltD, "Swallow") && Field<object>(dAltD, "Cmd").ToString() == "None",
+            "AltTab: Alt+D passes through to browser uninterrupted");
+
+        object dCtrlAltTab = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkTab, 0x20, true, false, false, true, now.AddMilliseconds(8));
+        Check(!Field<bool>(dCtrlAltTab, "Swallow") && !GetProp<bool>(key, "MenuOpen"),
+            "AltTab: Ctrl+Alt+Tab does not hijack hotkey");
+
+        object dOpen = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkTab, 0x20, false, false, false, true, now.AddMilliseconds(10));
+        Check(Field<bool>(dOpen, "Swallow") && Field<object>(dOpen, "Cmd").ToString() == "OpenNext" && GetProp<bool>(key, "MenuOpen"),
+            "AltTab: Alt+Tab opens switcher cleanly");
+
+        object dTabUp = Invoke(key, "OnKey", WM_KEYUP, VkTab, 0x20, false, false, false, true, now.AddMilliseconds(25));
+        Check(Field<bool>(dTabUp, "Swallow") && Field<object>(dTabUp, "Cmd").ToString() == "None",
+            "AltTab: Tab release while switching is swallowed cleanly");
+
+        object dPrev = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkTab, 0x20, false, true, false, true, now.AddMilliseconds(40));
+        object dRight = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkRight, 0x20, false, false, false, true, now.AddMilliseconds(50));
+        object dLeft = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkLeft, 0x20, false, false, false, true, now.AddMilliseconds(60));
+        Check(Field<object>(dPrev, "Cmd").ToString() == "Prev" &&
+              Field<object>(dRight, "Cmd").ToString() == "Next" &&
+              Field<object>(dLeft, "Cmd").ToString() == "Prev",
+            "AltTab: Shift+Tab and arrows navigate switcher items");
+
+        object dAltUp = Invoke(key, "OnKey", WM_KEYUP, VkLAlt, 0, false, false, false, false, now.AddMilliseconds(80));
+        Check(!Field<bool>(dAltUp, "Swallow") && Field<object>(dAltUp, "Cmd").ToString() == "Commit" && !GetProp<bool>(key, "MenuOpen"),
+            "AltTab: releasing Alt emits Commit without swallowing Alt KEYUP");
+
+        // Alt+Tab -> Esc cancels without committing
+        Invoke(key, "OnKey", WM_SYSKEYDOWN, VkLAlt, 0x20, false, false, false, true, now.AddMilliseconds(100));
+        Invoke(key, "OnKey", WM_SYSKEYDOWN, VkTab, 0x20, false, false, false, true, now.AddMilliseconds(110));
+        object dEsc = Invoke(key, "OnKey", WM_KEYDOWN, VkEscape, 0, false, false, false, true, now.AddMilliseconds(120));
+        Check(Field<bool>(dEsc, "Swallow") && Field<object>(dEsc, "Cmd").ToString() == "Cancel" && !GetProp<bool>(key, "MenuOpen"),
+            "AltTab: Esc cancels switcher cleanly");
+
+        // Enter while open commits
+        Invoke(key, "OnKey", WM_SYSKEYDOWN, VkTab, 0x20, false, false, false, true, now.AddMilliseconds(130));
+        object dEnter = Invoke(key, "OnKey", WM_KEYDOWN, VkReturn, 0, false, false, false, true, now.AddMilliseconds(140));
+        Check(Field<bool>(dEnter, "Swallow") && Field<object>(dEnter, "Cmd").ToString() == "Commit" && !GetProp<bool>(key, "MenuOpen"),
+            "AltTab: Enter commits selection cleanly");
+
+        // Keeper unpark must NOT swallow Left Alt (0x12)
+        var park = FormatterServices.GetUninitializedObject(dictParkType);
+        SetField(park, "parked", true);
+        bool parkEatAlt = (bool)Invoke(park, "OnKeeperKey", WM_SYSKEYDOWN, new IntPtr(0x12), IntPtr.Zero);
+        Check(!parkEatAlt && !Field<bool>(park, "parked"),
+            "AltTab: DesktopPark lets Left Alt through while unparking desktop focus");
+
+        var startKey = FormatterServices.GetUninitializedObject(startKeyType);
+        SetField(startKey, "parked", true);
+        bool skEatAlt = (bool)Invoke(startKey, "OnKeeperKey", WM_SYSKEYDOWN, new IntPtr(0x12), IntPtr.Zero);
+        Check(!skEatAlt && !Field<bool>(startKey, "parked"),
+            "AltTab: StartKey lets Left Alt through while unparking desktop focus");
+
+        // 4. Dry offscreen AltTabCard layout and rendering (including overflow > 6 cards)
+        var dryField = dockType.GetField("Dry", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        bool prevDry = (bool)dryField.GetValue(null);
+        dryField.SetValue(null, true);
+        try
+        {
+            var settings = Activator.CreateInstance(settingsType);
+            var island = FormatterServices.GetUninitializedObject(islandType);
+            SetField(island, "settings", settings);
+
+            var card = (Form)Activator.CreateInstance(cardType, island, null);
+            var itemsList = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(itemType));
+            for (int i = 0; i < 8; i++)
+            {
+                var it = Activator.CreateInstance(itemType);
+                SetField(it, "Win", i % 2 == 0 ? w1 : w3);
+                SetField(it, "Key", "key:" + (i % 2));
+                SetField(it, "AppName", i % 2 == 0 ? "Google Chrome" : "Notepad");
+                SetField(it, "Title", "Window " + i);
+                itemsList.Add(it);
+            }
+            Invoke(card, "SetupDryLayout", 1920, 1.0f, itemsList, 1);
+            Check(GetProp<int>(card, "VisibleCount") == 6 &&
+                  GetProp<int>(card, "SelectedIndex") == 1 &&
+                  GetProp<float>(card, "CapsuleWidthDip") > 1200f,
+                "AltTab: AltTabCard caps visible cards cleanly at 6 and renders offscreen");
+            Invoke(card, "MoveSel", 6);
+            Check(GetProp<int>(card, "SelectedIndex") == 7,
+                "AltTab: AltTabCard MoveSel updates selection across scrolled overflow cards");
+            Invoke(card, "CloseNow");
+            card.Dispose();
         }
         finally
         {

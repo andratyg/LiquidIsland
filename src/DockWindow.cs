@@ -767,30 +767,19 @@ namespace Tyg
                 }
             }
 
+            public AppWatch Watch { get { return watch; } }
+
+            public Bitmap IconOfKey(string key)
+            {
+                Bitmap b;
+                return !string.IsNullOrEmpty(key) && icons.TryGetValue(key, out b) ? b : null;
+            }
+
             // Icon at the biggest size it will be drawn
             void LoadIcon(DockApp a)
             {
                 if (icons.ContainsKey(a.Key)) return;
-                int px = IconSourcePx();
-                Bitmap bmp = null;
-                string item = a.Pinned ? a.Target : a.Packaged && a.AppId.Length > 0 ? ShellApp.AppsFolderOf(a.AppId) : a.Exe;
-                if (item.Length > 0) bmp = ShellApp.Icon(item, px);
-                if (bmp == null && a.Exe.Length > 0 && !a.Exe.EndsWith("ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase)) bmp = ShellApp.Icon(a.Exe, px);
-                if (bmp == null && a.Wins.Count > 0) bmp = WindowIcon(a.Wins[0].H);
-                icons[a.Key] = bmp;
-            }
-
-            [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int msg, IntPtr w, IntPtr l, int flags, int ms, out IntPtr result);
-            [DllImport("user32.dll", EntryPoint = "GetClassLongPtrW")] static extern IntPtr GetClassLongPtr(IntPtr h, int index);
-
-            static Bitmap WindowIcon(IntPtr h)
-            {
-                IntPtr r;
-                SendMessageTimeout(h, 0x7F, (IntPtr)1, IntPtr.Zero, 2, 60, out r);
-                if (r == IntPtr.Zero) r = GetClassLongPtr(h, -14);
-                if (r == IntPtr.Zero) return null;
-                try { using (var ic = Icon.FromHandle(r)) return ic.ToBitmap(); }
-                catch (Exception) { return null; }
+                icons[a.Key] = AppWatch.LoadWinIcon(a.Pinned ? a.Target : "", a.AppId, a.Exe, a.Packaged, a.Wins.Count > 0 ? a.Wins[0].H : IntPtr.Zero, IconSourcePx());
             }
 
             int IconSourcePx()

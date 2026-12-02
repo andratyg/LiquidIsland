@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.6",
+                Items = new[]
+                {
+                    new[] { "Pengganti Alt+Tab bergaya macOS", "Tekan Alt+Tab untuk menampilkan kapsul kaca mengambang berisi kartu ikon dan pratinjau langsung untuk setiap jendela terbuka, lengkap dengan animasi geser dan tombol tutup cepat, serta perbaikan fokus desktop saat menekan Alt.", "\uE737" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.5.1",
                 Items = new[]
                 {

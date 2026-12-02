@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$ExePath = ""
 )
 
@@ -30,7 +30,9 @@ $requiredKeys = @(
     "Tulis di atas lalu tekan Enter untuk menyimpan", "Catatan dihapus",
     "Mulai bersama Windows", "Buka Tyg otomatis saat masuk ke Windows",
     "Ditahan Startup Windows; nyalakan lagi untuk mengaktifkan",
-    "Tombol jendela macOS", "Menu aplikasi di bar atas"
+    "Tombol jendela macOS", "Menu aplikasi di bar atas",
+    "Pengganti Alt+Tab gaya macOS", "Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela",
+    "Diperkecil", "Tab pilih · Esc batal"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }
@@ -71,7 +73,11 @@ $checkFiles = @(
     "docs\fitur.md",
     "docs\pengaturan.md",
     "docs\privasi-keamanan.md",
+    "src\AltTab.cs",
     "src\Base.cs",
+    "src\DictPark.cs",
+    "src\Dock.cs",
+    "src\DockApps.cs",
     "src\DockKeys.cs",
     "src\Island.cs",
     "src\Prefs.cs",
