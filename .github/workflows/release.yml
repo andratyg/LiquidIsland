@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tag matches AppVersion
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME.TrimStart('v')
+          $life = Get-Content src\Life.cs -Raw
+          if ($life -notmatch 'AppVersion\s*=\s*"([^"]+)"') { throw "AppVersion not found" }
+          if ($Matches[1] -ne $tag) { throw "Tag $env:GITHUB_REF_NAME does not match AppVersion $($Matches[1])" }
+      - name: Build Tyg.exe from source
+        shell: cmd
+        run: build.cmd
+      - name: Run automated tests
+        shell: pwsh
+        run: ./tests/verify.ps1
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $hash = (Get-FileHash Tyg.exe -Algorithm SHA256).Hash
+          $ver = $env:GITHUB_REF_NAME
+          $lines = @(
+            "Rilis **Tyg $ver** untuk repositori ``andratyg/LiquidIsland``.",
+            "",
+            "### Verifikasi Berkas",
+            "- Asset: ``Tyg.exe`` (dibangun otomatis oleh GitHub Actions run ``$env:GITHUB_RUN_ID``)",
+            "- SHA-256: ``$hash``"
+          )
+          $notesFile = Join-Path $env:TEMP "release-notes.md"
+          Set-Content -Path $notesFile -Value ($lines -join "`r`n") -Encoding UTF8
+          gh release create $ver Tyg.exe --verify-tag --title "Tyg $ver" --notes-file $notesFile

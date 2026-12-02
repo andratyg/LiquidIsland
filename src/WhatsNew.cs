@@ -20,6 +20,16 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.4",
+                Items = new[]
+                {
+                    new[] { "Telemetri Bar atas dan Dock", "Menambah CPU, RAM (GB), GPU 3D, dan FPS (RTSS) atau refresh rate layar di Bar atas dan Ringkasan, serta opsi tetap menampilkan widget kapsul Dock di mode Bar atas.", "\uE9D9" },
+                    new[] { "Catatan interaktif dan widget Sholat", "Jendela Catatan kini menampilkan isi catatan.md dengan tombol salin, hapus, dan buka berkas langsung dari Island maupun Dock, serta menambah widget Sholat di Dock.", "\uE70B" },
+                    new[] { "Ketik lebih aman dan pencarian berkas", "Memulihkan status tombol Win yang tersangkut saat mengetik di browser seperti Chrome, serta menambah cadangan pemindaian folder jika indeks Windows Search tidak aktif.", "\uE721" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.3.1",
                 Items = new[]
                 {
