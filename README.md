@@ -23,8 +23,8 @@ Tyg menyatukan kontrol layar, pemantauan agen coding, dikte suara, utilitas berk
 
 | Area | Kemampuan Utama | Panduan |
 | --- | --- | --- |
-| Island & Tampilan | Posisi fleksibel (atas tengah, pojok, atau sisi kiri/kanan tegak), mode kompak (jam, tanggal, baterai, suhu), garis progres cahaya, serta kustomisasi warna dan paket tema. | [Paket Tema](docs/paket-tema.md) |
-| Dock Desktop | Bar kaca di tepi bawah dengan pratinjau jendela langsung Windows, widget (cuaca, clipboard, baterai, jadwal sholat Kemenag), pengaturan cepat, pencarian Start, dan mode pengganti taskbar. | [Pengaturan](docs/pengaturan.md) |
+| Island & Tampilan | Posisi fleksibel (atas tengah, pojok, atau sisi kiri/kanan tegak), mode kompak (jam, tanggal, baterai, suhu), kartu Ringkasan (kuota, media, agen, sistem, catatan), garis progres cahaya, serta kustomisasi warna dan paket tema. | [Paket Tema](docs/paket-tema.md) |
+| Dock & Bar Atas | Bar kaca di tepi bawah serta mode Bar atas dengan pratinjau jendela Windows, telemetri (CPU, RAM GB, GPU 3D, FPS RTSS / layar, disk, kecepatan internet), jadwal sholat, catatan interaktif, Tyg Start, dan mode pengganti taskbar. | [Pengaturan](docs/pengaturan.md) |
 | Media & Perangkat | Kontrol putar/jeda media, pencarian serta cache lirik lokal, pengaturan volume dan perangkat audio, kecerahan layar, Wi-Fi, dan Bluetooth. | [Daftar Fitur](docs/fitur.md) |
 | Suara, Rapat & AI | Dikte tahan tombol ke semua aplikasi (`whisper.cpp` offline atau API), perintah suara terus-menerus, transkrip rapat (`Ctrl+Alt+T`), perbaikan teks, serta asisten **Suruh Tyg**. | [Integrasi](docs/integrasi.md) |
 | Agen Coding | Pemantauan sesi aktif dan kuota untuk Claude Code, Codex, Antigravity, dan Copilot CLI via hook lokal `127.0.0.1` dengan kartu izin perintah yang aman. | [Agen](docs/agen.md) |

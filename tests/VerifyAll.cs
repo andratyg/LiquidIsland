@@ -1,0 +1,427 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.IO;
+using System.IO.MemoryMappedFiles;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Runtime.Serialization;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+static class VerifyAll
+{
+    static int failures;
+
+    static void Check(bool cond, string name)
+    {
+        if (cond) Console.WriteLine("PASS: " + name);
+        else { Console.Error.WriteLine("FAIL: " + name); failures++; }
+    }
+
+    static T Field<T>(object o, string name)
+    {
+        var f = o.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static);
+        if (f == null) throw new MissingFieldException(o.GetType().Name, name);
+        return (T)f.GetValue(o);
+    }
+
+    static void SetField(object o, string name, object val)
+    {
+        var f = o.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (f == null) throw new MissingFieldException(o.GetType().Name, name);
+        f.SetValue(o, val);
+    }
+
+    static T GetProp<T>(object o, string name)
+    {
+        var p = o.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (p == null) throw new MissingMemberException(o.GetType().Name, name);
+        return (T)p.GetValue(o, null);
+    }
+
+    static object Invoke(object o, string name, params object[] args)
+    {
+        foreach (var m in o.GetType().GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            if (m.Name == name && m.GetParameters().Length == args.Length)
+                return m.Invoke(o, args);
+        throw new MissingMethodException(o.GetType().Name, name);
+    }
+
+    static object InvokeStatic(Type t, string name, params object[] args)
+    {
+        foreach (var m in t.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+            if (m.Name == name && m.GetParameters().Length == args.Length)
+                return m.Invoke(null, args);
+        throw new MissingMethodException(t.Name, name);
+    }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        string exe = args.Length > 0 ? args[0] : Path.GetFullPath("Tyg.exe");
+        var asm = Assembly.LoadFrom(exe);
+
+        TestStartKey(asm);
+        TestStartFind(asm);
+        TestTelemetry(asm);
+        TestNotes(asm);
+        TestTopBarAndSettings(asm);
+
+        Console.WriteLine("Summary: " + failures + " failure(s)");
+        return failures == 0 ? 0 : 1;
+    }
+
+    static void TestStartKey(Assembly asm)
+    {
+        Console.WriteLine("--- StartKey ---");
+        var bf = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        var skType = asm.GetType("Tyg.StartKey", true);
+        var keyInfoType = skType.GetNestedType("KeyInfo", BindingFlags.NonPublic | BindingFlags.Public);
+        var onKey = skType.GetMethod("OnKey", bf);
+        var resetState = skType.GetMethod("ResetState", bf);
+        var fWinDown = skType.GetField("winDown", bf);
+        var fUsed = skType.GetField("used", bf);
+        var fPassed = skType.GetField("passed", bf);
+        var fEaten = skType.GetField("eaten", bf);
+        var evPressed = skType.GetEvent("Pressed", bf);
+
+        object sk = FormatterServices.GetUninitializedObject(skType);
+        int pressedCount = 0;
+        Action<string> onPressed = delegate { pressedCount++; };
+        evPressed.AddEventHandler(sk, onPressed);
+
+        SendHookKey(sk, onKey, keyInfoType, 0x100, 0x5B); // LWin DOWN
+        Check((bool)fWinDown.GetValue(sk), "StartKey: LWin DOWN sets winDown=true");
+
+        Thread.Sleep(80);
+        uint[] letters = { 0x53, 0x41, 0x4E, 0x57, 0x58, 0x54 }; // S, A, N, W, X, T
+        foreach (uint vk in letters)
+        {
+            IntPtr ret = SendHookKey(sk, onKey, keyInfoType, 0x100, vk);
+            Check(ret == IntPtr.Zero && !(bool)fWinDown.GetValue(sk) && (int)fEaten.GetValue(sk) == 0,
+                "StartKey: letter 0x" + vk.ToString("X2") + " passes through after missed Win UP");
+        }
+        Check(pressedCount == 0, "StartKey: no Tyg Start shortcut fired during Chrome-like typing");
+
+        fWinDown.SetValue(sk, false);
+        fEaten.SetValue(sk, 0x53);
+        IntPtr retEaten = SendHookKey(sk, onKey, keyInfoType, 0x100, 0x53);
+        Check(retEaten == IntPtr.Zero && (int)fEaten.GetValue(sk) == 0, "StartKey: stale eaten cleared when !winDown");
+
+        fWinDown.SetValue(sk, true); fUsed.SetValue(sk, true); fPassed.SetValue(sk, true); fEaten.SetValue(sk, 0x53);
+        resetState.Invoke(sk, null);
+        Check(!(bool)fWinDown.GetValue(sk) && !(bool)fUsed.GetValue(sk) && !(bool)fPassed.GetValue(sk) && (int)fEaten.GetValue(sk) == 0,
+            "StartKey: ResetState clears all latch fields");
+
+        var dwType = asm.GetType("Tyg.Island+DockWindow", true);
+        var dw = FormatterServices.GetUninitializedObject(dwType);
+        dwType.GetField("startKey", bf).SetValue(dw, sk);
+        fWinDown.SetValue(sk, true); fEaten.SetValue(sk, 0x41);
+        dwType.GetMethod("ResetKeys", bf).Invoke(dw, null);
+        Check(!(bool)fWinDown.GetValue(sk) && (int)fEaten.GetValue(sk) == 0, "StartKey: DockWindow.ResetKeys resets StartKey");
+    }
+
+    static IntPtr SendHookKey(object sk, MethodInfo onKey, Type keyInfoType, int wm, uint vk)
+    {
+        object k = Activator.CreateInstance(keyInfoType);
+        keyInfoType.GetField("Vk").SetValue(k, vk);
+        keyInfoType.GetField("Extra").SetValue(k, IntPtr.Zero);
+        IntPtr ptr = Marshal.AllocHGlobal(Marshal.SizeOf(keyInfoType));
+        try
+        {
+            Marshal.StructureToPtr(k, ptr, false);
+            return (IntPtr)onKey.Invoke(sk, new object[] { 0, (IntPtr)wm, ptr });
+        }
+        finally { Marshal.FreeHGlobal(ptr); }
+    }
+
+    static void TestStartFind(Assembly asm)
+    {
+        Console.WriteLine("--- StartFind ---");
+        var idxType = asm.GetType("Tyg.IndexSearch", true);
+
+        var comLike = new COMException("Windows Search service is disabled", unchecked((int)0x80070422));
+        var wrapped = new TargetInvocationException(comLike);
+        string detail = (string)InvokeStatic(idxType, "ErrorDetail", wrapped);
+        Check(detail.Contains("COMException") && detail.Contains("80070422"), "StartFind: ErrorDetail unwraps TargetInvocationException");
+
+        string clean = (string)InvokeStatic(idxType, "Term", "laporan '2026%*  akhir");
+        Check(clean == "laporan 2026 akhir", "StartFind: Term sanitizes quotes and SQL wildcards");
+
+        string temp = Path.Combine(Path.GetTempPath(), "tyg_find_test_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(temp);
+            Directory.CreateDirectory(Path.Combine(temp, "Kerja"));
+            Directory.CreateDirectory(Path.Combine(temp, ".git"));
+            Directory.CreateDirectory(Path.Combine(temp, "node_modules"));
+            File.WriteAllText(Path.Combine(temp, "catatan-laporan.txt"), "ok");
+            File.WriteAllText(Path.Combine(temp, "Kerja", "Laporan Final 2026.pdf"), "ok");
+            File.WriteAllText(Path.Combine(temp, ".git", "laporan-hidden.txt"), "skip");
+            File.WriteAllText(Path.Combine(temp, "node_modules", "laporan-dep.js"), "skip");
+
+            var found = InvokeStatic(idxType, "FallbackFind", "laporan", new[] { temp }, null);
+            var count = (int)found.GetType().GetProperty("Count").GetValue(found, null);
+            var itemProp = found.GetType().GetProperty("Item");
+            var names = new List<string>();
+            for (int i = 0; i < count; i++)
+            {
+                object f = itemProp.GetValue(found, new object[] { i });
+                names.Add(Field<string>(f, "Name"));
+            }
+            Check(count == 2 && names[0] == "Laporan Final 2026.pdf" && names.Contains("catatan-laporan.txt"),
+                "StartFind: FallbackFind finds matching files, ranks word-start first, and skips .git/node_modules");
+
+            bool aborted = false;
+            try { InvokeStatic(idxType, "FallbackFind", "laporan", new[] { temp }, (Func<bool>)delegate { return true; }); }
+            catch (TargetInvocationException tex) { aborted = tex.InnerException != null && tex.InnerException.GetType().Name == "StaleException"; }
+            Check(aborted, "StartFind: FallbackFind aborts cleanly when superseded");
+        }
+        finally { try { Directory.Delete(temp, true); } catch (Exception) { } }
+    }
+
+    static void TestTelemetry(Assembly asm)
+    {
+        Console.WriteLine("--- Telemetry ---");
+        var statsType = asm.GetType("Tyg.SystemStats", true);
+        var stats = Activator.CreateInstance(statsType);
+
+        Invoke(stats, "Sample", true, true);
+        Thread.Sleep(250);
+        Invoke(stats, "Sample", true, true);
+
+        int cpu = Field<int>(stats, "CpuPct");
+        int ram = Field<int>(stats, "RamPct");
+        double ramUsed = Field<double>(stats, "RamUsedGb");
+        double ramTotal = Field<double>(stats, "RamTotalGb");
+        int gpu = Field<int>(stats, "GpuPct");
+        Check(cpu >= 0 && ram > 0 && ramUsed > 0 && ramTotal > 0, "Telemetry: CPU and RAM GB valid");
+        Check(gpu >= -1 && gpu <= 100, "Telemetry: GPU range safe on both hardware and VM");
+
+        string pairCompact = (string)InvokeStatic(statsType, "FormatRamPair", 14.14, 15.98, true);
+        string pairFull = (string)InvokeStatic(statsType, "FormatRamPair", 14.14, 15.98, false);
+        Check(pairCompact == "14,1/16G" && pairFull == "14,1 / 16 GB", "Telemetry: FormatRamPair compact and full");
+
+        string missingMap = "TygTestRtssMissing_" + Guid.NewGuid().ToString("N");
+        Invoke(stats, "SampleFps", null, missingMap, true);
+        Check(Field<int>(stats, "RtssFps") == -1, "Telemetry: missing RTSS falls back to -1");
+
+        string liveMap = "TygTestRtssLive_" + Guid.NewGuid().ToString("N");
+        using (var mmf = MemoryMappedFile.CreateNew(liveMap, 4096))
+        using (var acc = mmf.CreateViewAccessor(0, 4096, MemoryMappedFileAccess.ReadWrite))
+        {
+            acc.Write(0, (uint)0x53535452);
+            acc.Write(4, (uint)0x0002000E);
+            acc.Write(8, (uint)284);
+            acc.Write(12, (uint)20);
+            acc.Write(16, (uint)1);
+            uint now = unchecked((uint)Environment.TickCount);
+            long s0 = 20;
+            acc.Write(s0 + 0, (uint)Process.GetCurrentProcess().Id);
+            byte[] pathBytes = Encoding.Default.GetBytes("C:\\Games\\EldenRing.exe\0");
+            acc.WriteArray(s0 + 4, pathBytes, 0, Math.Min(pathBytes.Length, 260));
+            acc.Write(s0 + 268, unchecked(now - 1000));
+            acc.Write(s0 + 272, now);
+            acc.Write(s0 + 276, (uint)144);
+            acc.Write(s0 + 280, (uint)6944);
+
+            Invoke(stats, "SampleFps", null, liveMap, true);
+            Check(Field<int>(stats, "RtssFps") == 144 &&
+                  Math.Abs(Field<double>(stats, "FrameTimeMs") - 6.944) < 0.01 &&
+                  Field<string>(stats, "RtssApp") == "EldenRing",
+                "Telemetry: RTSS shared memory live slot parsed");
+
+            acc.Write(s0 + 272, unchecked(now - 5000));
+            Invoke(stats, "SampleFps", null, liveMap, true);
+            Check(Field<int>(stats, "RtssFps") == -1, "Telemetry: expired RTSS slot rejected");
+        }
+
+        var islandType = asm.GetType("Tyg.Island", true);
+        var ids = (string[])islandType.GetField("DockWidgetIds", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        var names = (string[])islandType.GetField("DockWidgetNames", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        Check(ids.Length == 13 && names.Length == 13, "Telemetry: DockWidgetIds/Names count parity");
+        ((IDisposable)stats).Dispose();
+    }
+
+    static void TestNotes(Assembly asm)
+    {
+        Console.WriteLine("--- Notes ---");
+        string tempDir = Path.Combine(Path.GetTempPath(), "tyg_notes_ci_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        Environment.SetEnvironmentVariable("TYG_DIR", tempDir);
+        try
+        {
+            var inkType = asm.GetType("Tyg.Ink", true);
+            inkType.GetMethod("Init", BindingFlags.Public | BindingFlags.Static).Invoke(null, null);
+            inkType.GetMethod("Apply", BindingFlags.Public | BindingFlags.Static).Invoke(null, new object[] { false });
+
+            var islandType = asm.GetType("Tyg.Island", true);
+            var settingsType = asm.GetType("Tyg.Settings", true);
+            var noteBoxType = asm.GetType("Tyg.Island+NoteBox", true);
+            var settings = Activator.CreateInstance(settingsType);
+            var island = FormatterServices.GetUninitializedObject(islandType);
+            SetField(island, "settings", settings);
+            SetField(island, "shelf", Activator.CreateInstance(typeof(List<>).MakeGenericType(asm.GetType("Tyg.ShelfItem", true))));
+            SetField(island, "toastTimer", new System.Windows.Forms.Timer());
+
+            var box = (Form)Activator.CreateInstance(noteBoxType, island, new List<string> { "rak" }, "rak");
+            box.StartPosition = FormStartPosition.Manual;
+            box.Location = new Point(-2000, -2000);
+            var h = box.Handle;
+            Invoke(box, "Relayout");
+            Check(GetProp<int>(box, "RowCount") == 0, "Notes: starts empty in clean TYG_DIR");
+
+            Invoke(box, "Commit");
+            Check(GetProp<int>(box, "RowCount") == 0 && GetProp<string>(box, "CurrentStatus") == "Ketik catatan terlebih dahulu",
+                "Notes: empty Commit warns without saving");
+
+            Field<TextBox>(box, "box").Text = "Catatan pertama";
+            Invoke(box, "Commit");
+            Check(GetProp<int>(box, "RowCount") == 1 && GetProp<string>(box, "CurrentStatus") == "Tersimpan",
+                "Notes: Commit saves first note");
+
+            Invoke(island, "SaveNote", "Catatan kedua\nBaris dua", "rak", false);
+            Invoke(island, "SaveNote", "Catatan ketiga multi baris untuk pengujian render NoteBox.", "rak", false);
+            Invoke(box, "RefreshNotes", false);
+            Check(GetProp<int>(box, "RowCount") == 3 && (int)Invoke(island, "NotesCount") == 3,
+                "Notes: RefreshNotes shows all 3 entries newest-first");
+
+            using (var bmp = RenderBox(box)) Check(bmp.Width > 0 && bmp.Height > 0, "Notes: offscreen render succeeds");
+
+            var entries = Field<object>(box, "entries");
+            var itemProp = entries.GetType().GetProperty("Item");
+            Invoke(box, "DeleteEntry", itemProp.GetValue(entries, new object[] { 1 }));
+            Check(GetProp<int>(box, "RowCount") == 2 && GetProp<string>(box, "CurrentStatus") == "Catatan dihapus",
+                "Notes: DeleteEntry deletes selected note and updates status");
+
+            box.Dispose();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TYG_DIR", null);
+            try { Directory.Delete(tempDir, true); } catch (Exception) { }
+        }
+    }
+
+    static Bitmap RenderBox(Form box)
+    {
+        var bmp = new Bitmap(box.Width, box.Height);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            Invoke(box, "OnPaintBackground", new PaintEventArgs(g, new Rectangle(0, 0, box.Width, box.Height)));
+            var seg = Field<Control>(box, "seg");
+            foreach (Control c in box.Controls)
+            {
+                if (c == seg || c.Width <= 0 || c.Height <= 0 || c is TextBox) continue;
+                using (var sub = new Bitmap(c.Width, c.Height))
+                using (var sg = Graphics.FromImage(sub))
+                {
+                    if (!(c is Button)) Invoke(c, "OnPaintBackground", new PaintEventArgs(sg, new Rectangle(0, 0, c.Width, c.Height)));
+                    Invoke(c, "OnPaint", new PaintEventArgs(sg, new Rectangle(0, 0, c.Width, c.Height)));
+                    g.DrawImage(sub, c.Left, c.Top);
+                }
+            }
+        }
+        return bmp;
+    }
+
+    static void TestTopBarAndSettings(Assembly asm)
+    {
+        Console.WriteLine("--- TopBar & Settings ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var settingsType = asm.GetType("Tyg.Settings", true);
+        var dockType = asm.GetType("Tyg.Island+DockWindow", true);
+        var topBarType = asm.GetType("Tyg.Island+TopBar", true);
+        var statsType = asm.GetType("Tyg.SystemStats", true);
+        var inkType = asm.GetType("Tyg.Ink", true);
+        var painterType = asm.GetType("Tyg.Painter", true);
+
+        var settings = Activator.CreateInstance(settingsType);
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        SetField(island, "settings", settings);
+
+        Invoke(settings, "Set", "desk", (object)"bar");
+        Invoke(settings, "Set", "dockbar.w.system", (object)true);
+        Invoke(settings, "Set", "dockbar.w.gpu", (object)true);
+        Invoke(settings, "Set", "dockbar.w.fps", (object)true);
+        Invoke(settings, "Set", "dockbar.topwidgets", (object)false);
+        Invoke(settings, "Set", "bar.system", (object)false);
+        Invoke(settings, "Set", "bar.gpu", (object)false);
+        Invoke(settings, "Set", "bar.fps", (object)false);
+        Check(!GetProp<bool>(island, "DockWidgetsShown") && !GetProp<bool>(island, "WantsSystem") && !GetProp<bool>(island, "WantsGpu") && !GetProp<bool>(island, "WantsFps"),
+            "TopBar matrix: Bar defaults hide Dock widgets");
+
+        Invoke(settings, "Set", "bar.system", (object)true);
+        Invoke(settings, "Set", "bar.fps", (object)true);
+        Check(GetProp<bool>(island, "WantsSystem") && !GetProp<bool>(island, "WantsGpu") && GetProp<bool>(island, "WantsFps"),
+            "TopBar matrix: bar.* flags control Wants*");
+
+        Invoke(settings, "Set", "bar.system", (object)false);
+        Invoke(settings, "Set", "bar.fps", (object)false);
+        Invoke(settings, "Set", "dockbar.topwidgets", (object)true);
+        Check(GetProp<bool>(island, "DockWidgetsShown") && GetProp<bool>(island, "WantsSystem") && GetProp<bool>(island, "WantsGpu") && GetProp<bool>(island, "WantsFps"),
+            "TopBar matrix: dockbar.topwidgets=1 shows Dock widgets in Bar mode");
+
+        Invoke(settings, "Set", "desk", (object)"biasa");
+        Invoke(settings, "Set", "dockbar.topwidgets", (object)false);
+        Check(GetProp<bool>(island, "DockWidgetsShown"), "TopBar matrix: Biasa shows Dock widgets");
+
+        var theme = inkType.GetField("Base", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        var stats = Activator.CreateInstance(statsType);
+        SetField(stats, "CpuPct", 24);
+        SetField(stats, "RamPct", 88);
+        SetField(stats, "RamUsedGb", 14.1);
+        SetField(stats, "RamTotalGb", 16.0);
+        SetField(stats, "GpuPct", 95);
+        SetField(stats, "DisplayHz", 60);
+        SetField(stats, "DisplayW", 1920);
+        SetField(stats, "DisplayH", 1200);
+        SetField(stats, "RtssFps", -1);
+
+        var dock = FormatterServices.GetUninitializedObject(dockType);
+        SetField(dock, "sysStats", stats);
+        SetField(dock, "netDown", 2457600.0);
+        SetField(dock, "netUp", 327680.0);
+
+        using (var bmp = new Bitmap(680, 40))
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.AntiAlias;
+            var painter = Activator.CreateInstance(painterType);
+            SetField(painter, "G", g);
+            SetField(painter, "T", theme);
+            SetField(dock, "p", painter);
+
+            var topBar = FormatterServices.GetUninitializedObject(topBarType);
+            SetField(topBar, "g", g);
+            SetField(topBar, "p", painter);
+            SetField(topBar, "isle", island);
+            SetField(topBar, "dock", dock);
+            SetField(topBar, "scale", 1f);
+            SetField(topBar, "hits", new List<KeyValuePair<RectangleF, string>>());
+            SetField(topBar, "acts", new Dictionary<string, Action>());
+            SetField(topBar, "spots", new Dictionary<string, Rectangle>());
+
+            float x = 654f, cy = 17f, minRight = 40f;
+            x = (float)Invoke(topBar, "DrawNet", x, cy, 34f);
+            x = (float)Invoke(topBar, "DrawFps", x, cy, 34f, minRight);
+            x = (float)Invoke(topBar, "DrawGpu", x, cy, 34f, minRight);
+            x = (float)Invoke(topBar, "DrawSystem", x, cy, 34f, minRight);
+            float guarded = (float)Invoke(topBar, "DrawSystem", x, cy, 34f, x - 10f);
+            Check(x < 654f && guarded == x, "TopBar: telemetry draws and respects minRight overflow guard");
+
+            string sysTip = (string)Invoke(dock, "WidgetTip", "w_system");
+            string gpuTip = (string)Invoke(dock, "WidgetTip", "w_gpu");
+            string fpsTip = (string)Invoke(dock, "WidgetTip", "w_fps");
+            Check(sysTip.Contains("14,1 / 16 GB") && gpuTip.Contains("95%") && fpsTip.Contains("60 Hz"),
+                "TopBar: WidgetTip formats System, GPU, and FPS/Hz strings");
+        }
+        ((IDisposable)stats).Dispose();
+    }
+}

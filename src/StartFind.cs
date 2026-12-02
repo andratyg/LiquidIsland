@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -161,11 +162,21 @@ namespace Tyg
                         catch (StaleException) { stale = true; }
                         catch (Exception ex)
                         {
-                            Log.Write("start index: " + ex.Message);
-                            // No provider: stop; failed query retries
-                            if (conn == null) broken = true;
-                            else Release(ref conn);
+                            // No provider: switch to folder fallback; failed query retries next time
+                            if (conn == null)
+                            {
+                                broken = true;
+                                Log.Write("start index: " + ErrorDetail(ex) + " (fallback)");
+                            }
+                            else
+                            {
+                                Release(ref conn);
+                                Log.Write("start index: " + ErrorDetail(ex));
+                            }
                         }
+                    if (!stale && found == null)
+                        try { found = FallbackFind(q, null, () => { if (!run) return true; lock (gate) return want != null; }); }
+                        catch (StaleException) { stale = true; }
                     if (stale) continue;
                     lock (gate) if (want != null) continue;
                     if (run) done(gen, found);
@@ -205,12 +216,13 @@ namespace Tyg
             return list;
         }
 
+        static List<string> userRoots;
         static string scopes;
 
-        // User folders; profile root holds caches
-        static string Scopes()
+        // Deduplicated user folders for Windows Search scopes and fallback walk
+        static List<string> UserDirs()
         {
-            if (scopes != null) return scopes;
+            if (userRoots != null) return userRoots;
             var dirs = new List<string>();
             foreach (var f in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.MyPictures, Environment.SpecialFolder.MyMusic, Environment.SpecialFolder.MyVideos })
                 dirs.Add(Environment.GetFolderPath(f));
@@ -226,9 +238,129 @@ namespace Tyg
                     if (!string.IsNullOrEmpty(o) && o != d && root.StartsWith(o.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) inside = true;
                 if (!inside && !keep.Contains(d)) keep.Add(d);
             }
+            if (keep.Count == 0)
+            {
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                if (!string.IsNullOrEmpty(home) && Directory.Exists(home)) keep.Add(home);
+            }
+            return userRoots = keep;
+        }
+
+        // User folders; profile root holds caches
+        static string Scopes()
+        {
+            if (scopes != null) return scopes;
             var sb = new StringBuilder();
-            foreach (var d in keep) sb.Append(sb.Length > 0 ? " OR " : "").Append("SCOPE='file:").Append(d.Replace("'", "''")).Append('\'');
-            return scopes = sb.Length > 0 ? sb.ToString() : "SCOPE='file:" + Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace("'", "''") + "'";
+            foreach (var d in UserDirs()) sb.Append(sb.Length > 0 ? " OR " : "").Append("SCOPE='file:").Append(d.Replace("'", "''")).Append('\'');
+            return scopes = sb.ToString();
+        }
+
+        internal static string ErrorDetail(Exception ex)
+        {
+            if (ex == null) return "unknown error";
+            while (ex is TargetInvocationException && ex.InnerException != null) ex = ex.InnerException;
+            int hr = Marshal.GetHRForException(ex);
+            return ex.GetType().Name + " (0x" + hr.ToString("X8") + "): " + ex.Message;
+        }
+
+        static bool SkipDirName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name[0] == '.') return true;
+            return string.Equals(name, "node_modules", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "bin", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "obj", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "packages", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "__pycache__", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "$RECYCLE.BIN", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool WordStartMatch(string name, string word)
+        {
+            if (name.StartsWith(word, StringComparison.OrdinalIgnoreCase)) return true;
+            for (int i = 1; i < name.Length; i++)
+            {
+                char prev = name[i - 1];
+                if ((prev == ' ' || prev == '-' || prev == '_' || prev == '.') &&
+                    string.Compare(name, i, word, 0, word.Length, StringComparison.OrdinalIgnoreCase) == 0)
+                    return true;
+            }
+            return false;
+        }
+
+        sealed class RankedHit
+        {
+            public FoundFile File;
+            public int Rank;
+        }
+
+        // Fast bounded scan when Windows Search service is unavailable
+        internal static List<FoundFile> FallbackFind(string query, IEnumerable<string> customRoots = null, Func<bool> cancelled = null)
+        {
+            var list = new List<FoundFile>();
+            string term = Term(query ?? "");
+            if (term.Length == 0) return list;
+            string[] words = term.Split(' ');
+            var hits = new List<RankedHit>();
+            var q = new Queue<KeyValuePair<string, int>>();
+            IEnumerable<string> seeds = customRoots ?? UserDirs();
+            foreach (var r in seeds) if (!string.IsNullOrEmpty(r) && Directory.Exists(r)) q.Enqueue(new KeyValuePair<string, int>(r, 0));
+
+            const int MaxDepth = 4, MaxDirs = 400, MaxMs = 350, MaxCollect = 80;
+            var sw = Stopwatch.StartNew();
+            int dirs = 0, checks = 0;
+
+            while (q.Count > 0 && dirs < MaxDirs && hits.Count < MaxCollect && sw.ElapsedMilliseconds < MaxMs)
+            {
+                if (cancelled != null && cancelled()) throw new StaleException();
+                var cur = q.Dequeue();
+                dirs++;
+                IEnumerable<FileSystemInfo> items;
+                try { items = new DirectoryInfo(cur.Key).EnumerateFileSystemInfos(); }
+                catch (UnauthorizedAccessException) { continue; }
+                catch (IOException) { continue; }
+                catch (System.Security.SecurityException) { continue; }
+
+                foreach (var info in items)
+                {
+                    if ((++checks & 31) == 0)
+                    {
+                        if (sw.ElapsedMilliseconds >= MaxMs || hits.Count >= MaxCollect) break;
+                        if (cancelled != null && cancelled()) throw new StaleException();
+                    }
+                    string name = info.Name;
+                    if (string.IsNullOrEmpty(name) || name[0] == '.') continue;
+                    bool isDir = (info.Attributes & FileAttributes.Directory) != 0;
+                    if (isDir)
+                    {
+                        if (SkipDirName(name)) continue;
+                        if ((info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
+                        if (cur.Value > 0 && (info.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                        if (cur.Value < MaxDepth) q.Enqueue(new KeyValuePair<string, int>(info.FullName, cur.Value + 1));
+                    }
+                    else if ((info.Attributes & FileAttributes.System) != 0) continue;
+
+                    bool all = true;
+                    for (int w = 0; w < words.Length; w++)
+                        if (name.IndexOf(words[w], StringComparison.OrdinalIgnoreCase) < 0) { all = false; break; }
+                    if (!all) continue;
+
+                    DateTime mod = DateTime.MinValue;
+                    try { mod = info.LastWriteTimeUtc; } catch (IOException) { }
+                    hits.Add(new RankedHit
+                    {
+                        File = new FoundFile { Path = info.FullName, Name = name, Modified = mod, Folder = isDir },
+                        Rank = WordStartMatch(name, words[0]) ? 1 : 0,
+                    });
+                }
+            }
+
+            hits.Sort((a, b) =>
+            {
+                int cmp = b.Rank.CompareTo(a.Rank);
+                return cmp != 0 ? cmp : b.File.Modified.CompareTo(a.File.Modified);
+            });
+            for (int i = 0; i < hits.Count && i < 25; i++) list.Add(hits[i].File);
+            return list;
         }
 
         // Quotes and wildcards would break the SQL
