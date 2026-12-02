@@ -509,6 +509,57 @@ static class VerifyAll
                       barActs.ContainsKey("win:close") && barActs.ContainsKey("win:min") && barActs.ContainsKey("win:max"),
                     "TopBar: DrawWinBtns binds close/min/max actions for active window and respects maxRight");
             }
+
+            // Verify DockRows UI switches for bar.* actually persist changes into Settings
+            var dryField = dockType.GetField("Dry", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            bool prevDry = (bool)dryField.GetValue(null);
+            dryField.SetValue(null, true);
+            try
+            {
+                var prefsWinType = asm.GetType("Tyg.Island+PrefsWindow", true);
+                var kitRowType = asm.GetType("Tyg.KitRow", true);
+                var settingsObj = Field<object>(island, "settings");
+                Invoke(settingsObj, "Set", "desk", "bar");
+                using (var pw = (Form)Activator.CreateInstance(prefsWinType, island))
+                {
+                    Action<string> cap = delegate { };
+                    var rowListType = typeof(List<>).MakeGenericType(kitRowType);
+                    var typedList = Activator.CreateInstance(rowListType);
+                    var typedAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), typedList, rowListType.GetMethod("Add"));
+
+                    SetField(pw, "building", false);
+                    Invoke(pw, "DockRows", cap, typedAdd);
+
+                    var byTitle = new Dictionary<string, CheckBox>();
+                    foreach (var r in (System.Collections.IEnumerable)typedList)
+                    {
+                        string title = Field<string>(r, "Title");
+                        var ctrl = Field<Control>(r, "Field") as CheckBox;
+                        if (!string.IsNullOrEmpty(title) && ctrl != null) byTitle[title] = ctrl;
+                    }
+
+                    byTitle["Menu aplikasi di bar atas"].Checked = false;
+                    byTitle["Tombol jendela macOS"].Checked = false;
+                    byTitle["Disk di bar atas"].Checked = false;
+                    byTitle["Kecepatan internet di bar atas"].Checked = false;
+                    byTitle["Sistem di bar atas"].Checked = true;
+                    byTitle["GPU di bar atas"].Checked = true;
+                    byTitle["FPS / Layar di bar atas"].Checked = true;
+
+                    Check(!(bool)Invoke(settingsObj, "GetBool", "bar.menus", true) &&
+                          !(bool)Invoke(settingsObj, "GetBool", "bar.winbtns", true) &&
+                          !(bool)Invoke(settingsObj, "GetBool", "bar.disk", true) &&
+                          !(bool)Invoke(settingsObj, "GetBool", "bar.net", true) &&
+                          (bool)Invoke(settingsObj, "GetBool", "bar.system", false) &&
+                          (bool)Invoke(settingsObj, "GetBool", "bar.gpu", false) &&
+                          (bool)Invoke(settingsObj, "GetBool", "bar.fps", false),
+                        "TopBar: all 7 bar.* switches in PrefsDock persist toggled values to Settings");
+                }
+            }
+            finally
+            {
+                dryField.SetValue(null, prevDry);
+            }
         }
         ((IDisposable)stats).Dispose();
     }

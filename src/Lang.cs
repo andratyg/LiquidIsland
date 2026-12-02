@@ -2060,6 +2060,8 @@ namespace Tyg
             { "Menambah pilihan Mulai bersama Windows langsung dari menu tray, sinkronisasi otomatis jalur Tyg.exe saat berpindah folder, serta membaca dan memulihkan status Startup Windows.", "Adds Start with Windows directly to the tray menu, automatically updates the Tyg.exe path when moved, and reads or restores Windows Startup approval state." },
             { "Tombol jendela macOS", "macOS window buttons" },
             { "Pengganti Alt+Tab gaya macOS", "macOS-style Alt+Tab switcher" },
+            { "Perbaikan sakelar Bar atas di Pengaturan", "Fixed top bar toggles in Settings" },
+            { "Memperbaiki sakelar Menu aplikasi, Tombol jendela macOS, dan status di Pengaturan > Dock agar perubahan langsung aktif dan tersimpan.", "Fixes App menus, macOS window buttons, and status toggles in Settings > Dock so changes apply and persist immediately." },
             { "Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela", "Glass capsule with icon cards and live preview per window" },
             { "Diperkecil", "Minimized" },
             { "Tab pilih · Esc batal", "Tab cycle · Esc cancel" },
