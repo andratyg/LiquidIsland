@@ -795,6 +795,31 @@ static class VerifyAll
             Invoke(card, "MoveSel", 6);
             Check(GetProp<int>(card, "SelectedIndex") == 7,
                 "AltTab: AltTabCard MoveSel updates selection across scrolled overflow cards");
+
+            // Stationary cursor during open/rise animation must not overwrite selection
+            Point initCursor = Field<Point>(card, "lastCursorScreen");
+            Invoke(card, "HandleMouseMoveScreen", initCursor, new Point(30, 50));
+            Check(GetProp<int>(card, "SelectedIndex") == 7,
+                "AltTab: synthetic mousemove at stationary cursor does not hijack selection");
+            Invoke(card, "HandleMouseMoveScreen", new Point(initCursor.X + 20, initCursor.Y + 10), new Point(250, 50));
+            Check(GetProp<int>(card, "SelectedIndex") != 7,
+                "AltTab: real cursor movement onto another card updates selection");
+
+            // Shared Dock icon must remain valid (undisposed) after AltTabHost.Shutdown
+            var dock = FormatterServices.GetUninitializedObject(dockType);
+            var sharedBmp = new Bitmap(16, 16);
+            var dockIcons = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
+            dockIcons["exe:c:\\program files\\google\\chrome\\application\\chrome.exe"] = sharedBmp;
+            SetField(dock, "icons", dockIcons);
+            SetField(island, "dockWin", dock);
+            var host = Activator.CreateInstance(hostType, island);
+            Invoke(host, "EnsureIcon", w1, "exe:c:\\program files\\google\\chrome\\application\\chrome.exe");
+            Invoke(host, "Shutdown");
+            bool bmpAlive = false;
+            try { bmpAlive = sharedBmp.Width == 16; } catch (Exception) { bmpAlive = false; }
+            Check(bmpAlive, "AltTab: AltTabHost.Shutdown does not dispose shared DockWindow icons");
+            sharedBmp.Dispose();
+
             Invoke(card, "CloseNow");
             card.Dispose();
         }

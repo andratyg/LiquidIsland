@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.6.3",
+                Items = new[]
+                {
+                    new[] { "Stabilitas ikon & kursor Alt+Tab", "Mencegah ikon Dock terlepas saat pengalih Alt+Tab dimatikan, menjaga pilihan tidak berpindah oleh posisi kursor diam saat animasi muncul, dan menyempurnakan penutupan jendela multi-monitor.", "\uE737" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.6.2",
                 Items = new[]
                 {

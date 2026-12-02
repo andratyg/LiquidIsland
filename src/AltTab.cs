@@ -417,9 +417,8 @@ namespace Tyg
 
         void EnsureIcon(DockWin win, string keyStr)
         {
-            if (icons.ContainsKey(keyStr)) return;
-            Bitmap cached = isle.DockIconOfKey(keyStr);
-            if (cached != null) { icons[keyStr] = cached; return; }
+            // Icons owned by DockWindow stay shared dynamically via IconFor without taking ownership
+            if (isle.DockIconOfKey(keyStr) != null || icons.ContainsKey(keyStr)) return;
             icons[keyStr] = null;
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -471,7 +470,8 @@ namespace Tyg
             altGuard.Stop();
             if (card == null || card.IsDisposed) return;
             var sel = card.SelectedWindow;
-            card.Dismiss();
+            if ((DateTime.UtcNow - openUtc).TotalMilliseconds < 70) card.CloseNow();
+            else card.Dismiss();
             if (sel != null && sel.H != IntPtr.Zero)
             {
                 ActiveWatch().Activated(sel.H);
@@ -549,6 +549,7 @@ namespace Tyg
         int cw, ch, baseY;
         long lastStep;
         bool glassWanted, leaving;
+        Point lastCursorScreen = new Point(int.MinValue, int.MinValue);
 
         DibCanvas surface;
         Bitmap canvas;
@@ -652,6 +653,7 @@ namespace Tyg
             if (items.Count == 0) { CloseNow(); return; }
             sel = Math.Max(0, Math.Min(items.Count - 1, initialSel));
             hotId = null;
+            lastCursorScreen = Cursor.Position;
 
             Rectangle mon = TargetMonitorBounds(fgMonitorSource, out scale);
             ComputeLayout(mon.Width);
@@ -703,6 +705,7 @@ namespace Tyg
             items = testItems ?? new List<AltTabItem>();
             scale = dpiScale;
             sel = items.Count > 0 ? Math.Max(0, Math.Min(items.Count - 1, initialSel)) : 0;
+            lastCursorScreen = Cursor.Position;
             ComputeLayout(monitorWidthPx);
             scroll.Snap(DesiredScrollFor(sel));
             selX.Snap(CardX(sel));
@@ -1191,7 +1194,15 @@ namespace Tyg
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            string id = HitAt(e.Location);
+            HandleMouseMoveScreen(Cursor.Position, e.Location);
+        }
+
+        internal void HandleMouseMoveScreen(Point screenPos, Point clientPos)
+        {
+            // Ignore synthetic WM_MOUSEMOVE fired while the card rises underneath a stationary cursor
+            if (screenPos == lastCursorScreen) return;
+            lastCursorScreen = screenPos;
+            string id = HitAt(clientPos);
             if (id != hotId)
             {
                 hotId = id;
@@ -1260,7 +1271,7 @@ namespace Tyg
             }
             if (sel >= items.Count) sel = items.Count - 1;
             else if (idx < sel) sel--;
-            ComputeLayout(TargetMonitorBounds(IntPtr.Zero, out scale).Width);
+            ComputeLayout(TargetMonitorBounds(IsHandleCreated ? Handle : IntPtr.Zero, out scale).Width);
             int pw = (int)Math.Ceiling(dipW * scale);
             int ph = (int)Math.Ceiling(dipH * scale);
             MakeCanvas(pw, ph);

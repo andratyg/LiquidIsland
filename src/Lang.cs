@@ -2062,6 +2062,8 @@ namespace Tyg
             { "Pengganti Alt+Tab gaya macOS", "macOS-style Alt+Tab switcher" },
             { "Perbaikan sakelar Bar atas di Pengaturan", "Fixed top bar toggles in Settings" },
             { "Pembaruan langsung ke rilis terbaru", "Direct updates to the latest release" },
+            { "Stabilitas ikon & kursor Alt+Tab", "Alt+Tab icon and cursor stability" },
+            { "Mencegah ikon Dock terlepas saat pengalih Alt+Tab dimatikan, menjaga pilihan tidak berpindah oleh posisi kursor diam saat animasi muncul, dan menyempurnakan penutupan jendela multi-monitor.", "Prevents Dock icons from being disposed when toggling the Alt+Tab switcher off, ignores stationary cursor events during open animation, and refines multi-monitor card closing." },
             { "Memastikan tombol Perbarui langsung mengambil rilis terbaru yang tersedia, tahan terhadap error penutupan jendela, dan membersihkan sisa berkas pembaruan.", "Ensures Update fetches the latest available release, guards window teardown during restart, and cleans up update leftovers." },
             { "Memperbaiki sakelar Menu aplikasi, Tombol jendela macOS, dan status di Pengaturan > Dock agar perubahan langsung aktif dan tersimpan.", "Fixes App menus, macOS window buttons, and status toggles in Settings > Dock so changes apply and persist immediately." },
             { "Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela", "Glass capsule with icon cards and live preview per window" },
