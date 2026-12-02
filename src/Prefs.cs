@@ -95,7 +95,7 @@ namespace Tyg
             else if (key == "tidy") ApplyTidy();
             else if (key == "capture.show") ApplyGlass();
             else if (key == "shelf" || key == "convert") InitShelfDrop();
-            else if (key.StartsWith("dockbar.", StringComparison.Ordinal)) ApplyDock();
+            else if (key.StartsWith("dockbar.", StringComparison.Ordinal) || key.StartsWith("bar.", StringComparison.Ordinal)) ApplyDock();
             Kick();
         }
 

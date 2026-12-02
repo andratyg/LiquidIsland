@@ -34,6 +34,15 @@ namespace Tyg
                     var netRow = Row(Lang.T("Kecepatan internet di bar atas"), null, Switch("bar.net", true, null));
                     netRow.Glyph = (char)0xE701;
                     add(netRow);
+                    var sysBar = Row(Lang.T("Sistem di bar atas"), Lang.T("CPU dan pemakaian RAM (GB), sejajar Kecepatan internet"), Switch("bar.system", false, null));
+                    sysBar.Glyph = '\uE9D9';
+                    add(sysBar);
+                    var gpuBar = Row(Lang.T("GPU di bar atas"), Lang.T("Beban GPU 3D (Windows WDDM)"), Switch("bar.gpu", false, null));
+                    gpuBar.Glyph = '\uE950';
+                    add(gpuBar);
+                    var fpsBar = Row(Lang.T("FPS / Layar di bar atas"), Lang.T("FPS aktif via RivaTuner (RTSS), atau refresh rate layar"), Switch("bar.fps", false, null));
+                    fpsBar.Glyph = '\uE7F4';
+                    add(fpsBar);
                 }
                 var dock = Row(Lang.T("Dock"), Lang.T("Aplikasi, widget, dan jam di tepi bawah layar"), Switch("dockbar.on", false, v => { island.SetFlag("dockbar.on", v); Relayout(); }));
                 dock.Glyph = (char)0xE8A9;
@@ -135,6 +144,15 @@ namespace Tyg
                 }
 
                 cap(Lang.T("Widget"));
+                bool dockWidgets = on && (!island.TopBarOn || settings.GetBool("dockbar.topwidgets", false));
+                if (island.TopBarOn)
+                {
+                    var topW = Switch("dockbar.topwidgets", false, v => { island.SetFlag("dockbar.topwidgets", v); Relayout(); });
+                    topW.Enabled = on;
+                    var topWRow = Row(Lang.T("Tampilkan widget di Dock saat Bar atas"), Lang.T("Menampilkan widget Dock bawah meski memakai Bar atas"), topW);
+                    topWRow.Glyph = (char)0xE8A9;
+                    add(topWRow);
+                }
                 string[] notes = { "Jam dan tanggal; klik membuka Ringkasan", "Sampul, judul, dan tombol putar", "Pemakaian tertinggi dan agen yang bekerja", "Saat timer berjalan", "Butuh kota di Pengaturan › Sistem", "Hanya di laptop", "CPU dan pemakaian RAM (GB), dibaca tiap 2 detik", "Beban GPU 3D (Windows WDDM)", "FPS aktif via RivaTuner (RTSS), atau refresh rate layar", "Satu bar per drive; ruang kosong saat disorot", "Unduh dan unggah, grafik semenit terakhir", "Waktu sholat berikutnya; butuh kota di Pengingat", "Catatan kilat terakhir; klik untuk catat" };
                 char[] glyphs = { (char)0xE823, (char)0xE8D6, (char)0xEC4A, (char)0xE916, (char)0xE753, (char)0xE83F, (char)0xE9D9, '\uE950', '\uE7F4', (char)0xEDA2, (char)0xE701, '\uE708', '\uE70B' };
                 for (int i = 0; i < DockWidgetIds.Length; i++)
@@ -142,7 +160,7 @@ namespace Tyg
                     // Clock and battery sit in the tray corner while replacing
                     if (replacing && (DockWidgetIds[i] == "clock" || DockWidgetIds[i] == "battery")) continue;
                     var ws = Switch("dockbar.w." + DockWidgetIds[i], DockWidgetDefault(DockWidgetIds[i]), null);
-                    ws.Enabled = on;
+                    ws.Enabled = dockWidgets;
                     var wr = Row(Lang.T(DockWidgetNames[i]), Lang.T(notes[i]), ws);
                     wr.Glyph = glyphs[i];
                     add(wr);

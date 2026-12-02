@@ -423,8 +423,8 @@ namespace Tyg
             List<string> LeftWidgets()
             {
                 var list = new List<string>();
-                // Bar atas: a clean dock, apps only
-                if (isle.TopBarOn) return list;
+                // Bar atas keeps the dock clean unless dock widgets are explicitly shown there
+                if (!isle.DockWidgetsShown) return list;
                 if (!Replacing && isle.DockWidget("clock")) list.Add("clock");
                 if (isle.DockWidget("media") && isle.HomeHasMedia) list.Add("media");
                 if (isle.DockWidget("ai") && (isle.QuotaCount(false) > 0 || isle.BusyCount() > 0)) list.Add("ai");
