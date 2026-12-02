@@ -29,7 +29,8 @@ $requiredKeys = @(
     "Buka berkas", "Ketik catatan terlebih dahulu", ("Enter simpan " + [char]0x00B7 + " Esc tutup"),
     "Tulis di atas lalu tekan Enter untuk menyimpan", "Catatan dihapus",
     "Mulai bersama Windows", "Buka Tyg otomatis saat masuk ke Windows",
-    "Ditahan Startup Windows; nyalakan lagi untuk mengaktifkan"
+    "Ditahan Startup Windows; nyalakan lagi untuk mengaktifkan",
+    "Tombol jendela macOS", "Menu aplikasi di bar atas"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }
@@ -74,7 +75,9 @@ $checkFiles = @(
     "src\DockKeys.cs",
     "src\Island.cs",
     "src\Prefs.cs",
+    "src\PrefsDock.cs",
     "src\StartFind.cs",
+    "src\TopBar.cs",
     "src\WhatsNew.cs",
     "tests\VerifyAll.cs",
     "tests\verify.ps1"

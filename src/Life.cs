@@ -84,7 +84,7 @@ namespace Tyg
         }
 
         // Daily release check; never downloads anything
-        public const string AppVersion = "2.6.4.1";
+        public const string AppVersion = "2.6.5";
         string newVersion, newUrl;
         bool newRebuild, checking, checkFailed;
         DateTime checkedUtc;

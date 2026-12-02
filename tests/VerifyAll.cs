@@ -476,6 +476,37 @@ static class VerifyAll
             string fpsTip = (string)Invoke(dock, "WidgetTip", "w_fps");
             Check(sysTip.Contains("14,1 / 16 GB") && gpuTip.Contains("95%") && fpsTip.Contains("60 Hz"),
                 "TopBar: WidgetTip formats System, GPU, and FPS/Hz strings");
+
+            // Traffic light dots & ShowMenus / ShowWinBtns flags
+            Check(GetProp<bool>(topBar, "ShowWinBtns") && GetProp<bool>(topBar, "ShowMenus"),
+                "TopBar: bar.winbtns and bar.menus default to true");
+            Invoke(settings, "Set", "bar.menus", (object)false);
+            Check(!GetProp<bool>(topBar, "ShowMenus"), "TopBar: bar.menus=false hides text menus");
+            Invoke(settings, "Set", "bar.winbtns", (object)false);
+            Check(!GetProp<bool>(topBar, "ShowWinBtns"), "TopBar: bar.winbtns=false hides window dots");
+
+            var barActs = Field<Dictionary<string, Action>>(topBar, "acts");
+            var barHits = Field<List<KeyValuePair<RectangleF, string>>>(topBar, "hits");
+            barActs.Clear();
+            barHits.Clear();
+            SetField(topBar, "frontH", IntPtr.Zero);
+            float endNone = (float)Invoke(topBar, "DrawWinBtns", 44f, cy, 34f, 300f);
+            Check(endNone > 44f && barHits.Count == 3 && !barActs.ContainsKey("win:close"),
+                "TopBar: DrawWinBtns renders inactive dots with no click actions on Desktop");
+
+            using (var dummy = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), Size = new Size(120, 80) })
+            {
+                IntPtr dh = dummy.Handle;
+                barActs.Clear();
+                barHits.Clear();
+                SetField(topBar, "frontH", dh);
+                SetField(topBar, "hotId", "win:close");
+                float endLive = (float)Invoke(topBar, "DrawWinBtns", 44f, cy, 34f, 300f);
+                float endClipped = (float)Invoke(topBar, "DrawWinBtns", 280f, cy, 34f, 300f);
+                Check(endLive > 44f && endClipped == 280f &&
+                      barActs.ContainsKey("win:close") && barActs.ContainsKey("win:min") && barActs.ContainsKey("win:max"),
+                    "TopBar: DrawWinBtns binds close/min/max actions for active window and respects maxRight");
+            }
         }
         ((IDisposable)stats).Dispose();
     }
