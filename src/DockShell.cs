@@ -463,5 +463,17 @@ namespace Tyg
         {
             if (!PostMessage(h, 0x112, new IntPtr(0xF020), IntPtr.Zero)) ShowWindowAsync(h, 6);
         }
+
+        public static void Verb(string verb)
+        {
+            try
+            {
+                var t = Type.GetTypeFromProgID("Shell.Application");
+                object sh = Activator.CreateInstance(t);
+                t.InvokeMember(verb, System.Reflection.BindingFlags.InvokeMethod, null, sh, null);
+                Marshal.ReleaseComObject(sh);
+            }
+            catch (Exception ex) { Log.Write("shell verb " + verb + ": " + ex.Message); }
+        }
     }
 }

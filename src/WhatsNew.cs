@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.7",
+                Items = new[]
+                {
+                    new[] { "Gestur 3 jari touchpad", "Mengembalikan gestur geser 3 jari touchpad Precision saat taskbar diganti (kiri/kanan untuk pengalih jendela macOS, atas untuk semua jendela, bawah untuk desktop) beserta setelannya di Pengaturan > Dock.", "\uEFA5" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.6.4",
                 Items = new[]
                 {

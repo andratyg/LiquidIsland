@@ -29,7 +29,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 ### Dock
 
-- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan tombol jendela macOS, opsi menu aplikasi, disk, kecepatan internet, sistem, GPU, dan FPS / Layar di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, **Pengganti Alt+Tab gaya macOS** & **Pengelompokan Alt+Tab** (Per jendela atau Per aplikasi), angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (termasuk sakelar tampilkan saat Bar atas: jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM, GPU, FPS / Layar, disk, kecepatan internet, sholat, catatan), dan aplikasi tersemat.
+- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan tombol jendela macOS, opsi menu aplikasi, disk, kecepatan internet, sistem, GPU, dan FPS / Layar di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, **Pengganti Alt+Tab gaya macOS** & **Pengelompokan Alt+Tab** (Per jendela atau Per aplikasi), **Gestur 3 jari touchpad** (Mati, Otomatis saat mengganti taskbar, atau Selalu), angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (termasuk sakelar tampilkan saat Bar atas: jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM, GPU, FPS / Layar, disk, kecepatan internet, sholat, catatan), dan aplikasi tersemat.
 
 ### Fitur
 
@@ -101,6 +101,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `dockbar.previews` | `1` | Pratinjau jendela saat kursor di atas aplikasi yang terbuka |
 | `dockbar.alttab` | `1` | Pengganti `Alt+Tab` bergaya macOS dengan kapsul kaca dan kartu pratinjau langsung per jendela |
 | `dockbar.alttab.group` | `win` | Pengelompokan kartu `Alt+Tab`: `win` (satu kartu per jendela terbuka) atau `app` (satu kartu per aplikasi beserta jumlah jendelanya) |
+| `dockbar.touchpad` | `auto` | Gestur geser 3 jari touchpad Precision: `auto` (aktif saat mengganti taskbar), `always` (selalu aktif), atau `off` (mati); kiri/kanan membuka pengalih jendela, atas ke semua jendela, bawah ke desktop |
 | `dockbar.clickmin` | `1` | Klik ikon aplikasi yang sedang di depan untuk meminimalkan jendelanya; `0`: pindah ke jendela berikutnya |
 | `dockbar.fly` | `1` | Jendela mengecil masuk ke ikonnya saat diminimalkan lewat Dock, dan tumbuh lagi saat dibuka |
 | `dockbar.badges` | `1` | Angka notifikasi Windows di ikon aplikasi |

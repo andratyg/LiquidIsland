@@ -267,8 +267,9 @@ namespace Tyg
 
         AltTabCard card;
         public Form CardForm { get { return card; } }
+        public bool TouchActive { get { return touchMode && card != null && !card.IsDisposed && !card.Leaving; } }
         DateTime openUtc = DateTime.MinValue;
-        bool closing;
+        bool closing, touchMode;
 
         public AltTabHost(Island isle)
         {
@@ -307,6 +308,7 @@ namespace Tyg
         public void Shutdown()
         {
             closing = true;
+            touchMode = false;
             altGuard.Stop();
             altGuard.Dispose();
             key.Stop();
@@ -341,7 +343,7 @@ namespace Tyg
 
         void GuardTick()
         {
-            if (card == null || card.IsDisposed || card.Leaving) { altGuard.Stop(); return; }
+            if (card == null || card.IsDisposed || card.Leaving || touchMode) { altGuard.Stop(); return; }
             if ((DateTime.UtcNow - openUtc).TotalMilliseconds < 90) return;
             if (!AltHeld())
             {
@@ -470,10 +472,40 @@ namespace Tyg
             card.SelectAt(index);
         }
 
+        public void TouchStep(int dir)
+        {
+            if (closing) return;
+            if (card == null || card.IsDisposed || card.Leaving)
+            {
+                touchMode = true;
+                Open(dir < 0);
+                if (card == null) touchMode = false;
+                return;
+            }
+            touchMode = true;
+            StepCard(dir);
+        }
+
+        public void TouchCommit()
+        {
+            if (!touchMode) return;
+            touchMode = false;
+            CommitCard();
+        }
+
+        public void TouchCancel()
+        {
+            if (!touchMode) return;
+            touchMode = false;
+            CancelCard();
+        }
+
         internal void CommitWindow(DockWin win)
         {
             altGuard.Stop();
+            touchMode = false;
             key.CloseMenuState();
+            isle.ClearTouchpadHorizontal();
             if (card != null && !card.IsDisposed) card.Dismiss();
             if (win == null || win.H == IntPtr.Zero) return;
             ActiveWatch().Activated(win.H);
@@ -483,6 +515,7 @@ namespace Tyg
         void CommitCard()
         {
             altGuard.Stop();
+            touchMode = false;
             if (card == null || card.IsDisposed) return;
             var sel = card.SelectedWindow;
             if ((DateTime.UtcNow - openUtc).TotalMilliseconds < 70) card.CloseNow();
@@ -497,13 +530,16 @@ namespace Tyg
         internal void CancelFromCard()
         {
             altGuard.Stop();
+            touchMode = false;
             key.CloseMenuState();
+            isle.ClearTouchpadHorizontal();
             CancelCard();
         }
 
         void CancelCard()
         {
             altGuard.Stop();
+            touchMode = false;
             if (card != null && !card.IsDisposed) card.Dismiss();
         }
 
@@ -517,7 +553,9 @@ namespace Tyg
         {
             if (card == c) card = null;
             altGuard.Stop();
+            touchMode = false;
             key.CloseMenuState();
+            isle.ClearTouchpadHorizontal();
         }
         }
 

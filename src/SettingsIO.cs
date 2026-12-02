@@ -17,7 +17,7 @@ namespace Tyg
             "agent.wait", "agent.quota", "update.check", "accent", "monitor", "focus.break", "dock", "position", "panel.width", "panel.tabs",
             "place", "place.inset", "place.y", "home.cards", "home.sort", "tabs.trigger",
             "desk", "bar.hide", "bar.winbtns", "bar.menus", "bar.disk", "bar.net", "bar.system", "bar.gpu", "bar.fps",
-            "dockbar.on", "dockbar.replace", "dockbar.reserve", "dockbar.magnify", "dockbar.pins", "dockbar.topwidgets", "dockbar.desktop", "dockbar.shelf", "dockbar.downloads", "dockbar.trash", "dockbar.winkey", "dockbar.alttab", "dockbar.alttab.group",
+            "dockbar.on", "dockbar.replace", "dockbar.reserve", "dockbar.magnify", "dockbar.pins", "dockbar.topwidgets", "dockbar.desktop", "dockbar.shelf", "dockbar.downloads", "dockbar.trash", "dockbar.winkey", "dockbar.alttab", "dockbar.alttab.group", "dockbar.touchpad",
             "dockbar.w.clock", "dockbar.w.media", "dockbar.w.ai", "dockbar.w.timer", "dockbar.w.weather", "dockbar.w.battery", "dockbar.w.system", "dockbar.w.gpu", "dockbar.w.fps", "dockbar.w.disk", "dockbar.w.net", "dockbar.w.pray", "dockbar.w.notes", "dockbar.style", "dockbar.size", "dockbar.mag", "dockbar.hide", "dockbar.previews", "dockbar.clickmin", "dockbar.fly", "dockbar.badges", "dockbar.search", "dockbar.taskview", "dockbar.capture",
             "panel.first", "panel.open", "panel.delay", "tabs.style", "mini", "mini.notif", "island.eyes", "island.eyes.style", "island.follow", "idle.face", "island.except",
             "prompter.wpm", "prompter.size", "prompter.mirror", "prompter.width", "prompter.height", "prompter.bg", "lang", "capture.show",

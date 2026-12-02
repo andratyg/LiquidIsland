@@ -520,6 +520,19 @@ namespace Tyg
             SendInput(2, keys, Marshal.SizeOf(typeof(INPUT)));
         }
 
+        // Win+<key> chord tagged Mine so StartKey passes it cleanly to Windows
+        internal static void SendWinKey(ushort vk)
+        {
+            var keys = new[]
+            {
+                new INPUT { type = 1, ki = new KEYBDINPUT { wVk = VkLWin, dwExtraInfo = Mine } },
+                new INPUT { type = 1, ki = new KEYBDINPUT { wVk = vk, dwExtraInfo = Mine } },
+                new INPUT { type = 1, ki = new KEYBDINPUT { wVk = vk, dwFlags = 2, dwExtraInfo = Mine } },
+                new INPUT { type = 1, ki = new KEYBDINPUT { wVk = VkLWin, dwFlags = 2, dwExtraInfo = Mine } },
+            };
+            SendInput(4, keys, Marshal.SizeOf(typeof(INPUT)));
+        }
+
         void Raise(string what)
         {
             var h = Pressed;
