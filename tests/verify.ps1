@@ -34,7 +34,7 @@ $requiredKeys = @(
     "Pengganti Alt+Tab gaya macOS", "Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela",
     "Diperkecil", ("Tab pilih " + [char]0x00B7 + " Esc batal"),
     "Perbaikan sakelar Bar atas di Pengaturan", "Pembaruan langsung ke rilis terbaru",
-    "Stabilitas ikon & kursor Alt+Tab"
+    "Stabilitas ikon & kursor Alt+Tab", "Pengelompokan Alt+Tab", "Per jendela", "Per aplikasi"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }

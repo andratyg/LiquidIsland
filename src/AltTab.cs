@@ -388,7 +388,8 @@ namespace Tyg
             var list = w.SwitchOrder(fg);
             if (list.Count == 0) { key.CloseMenuState(); return; }
 
-            var items = BuildItems(w, list);
+            bool byApp = isle.settings.Get("dockbar.alttab.group", "win") == "app";
+            var items = BuildItems(w, list, byApp);
             int sel = InitialIndex(items.Count, prev);
             openUtc = DateTime.UtcNow;
 
@@ -397,19 +398,33 @@ namespace Tyg
             altGuard.Start();
         }
 
-        internal List<AltTabItem> BuildItems(AppWatch w, IList<DockWin> list)
+        internal List<AltTabItem> BuildItems(AppWatch w, IList<DockWin> list, bool groupByApp)
         {
             var items = new List<AltTabItem>(list.Count);
+            Dictionary<string, AltTabItem> byApp = groupByApp ? new Dictionary<string, AltTabItem>(StringComparer.OrdinalIgnoreCase) : null;
             foreach (var win in list)
             {
                 string k = AppWatch.KeyOf(win);
-                items.Add(new AltTabItem
+                if (byApp != null)
+                {
+                    AltTabItem existing;
+                    if (byApp.TryGetValue(k, out existing))
+                    {
+                        existing.WinCount++;
+                        continue;
+                    }
+                }
+                string name = w.NameOf(win);
+                var item = new AltTabItem
                 {
                     Win = win,
                     Key = k,
-                    AppName = w.NameOf(win),
-                    Title = string.IsNullOrEmpty(win.Title) ? w.NameOf(win) : win.Title
-                });
+                    AppName = name,
+                    Title = string.IsNullOrEmpty(win.Title) ? name : win.Title,
+                    WinCount = 1
+                };
+                if (byApp != null) byApp[k] = item;
+                items.Add(item);
                 EnsureIcon(win, k);
             }
             return items;
@@ -1041,7 +1056,8 @@ namespace Tyg
             float appTextX = iconX + iconSize + 7f;
             float appTextW = Math.Max(20f, CardW - CardPadX * 2f - iconSize - 7f - rightReserve);
             Color headInk = isSel ? p.T.Text : p.T.Sub;
-            p.Text(item.AppName, Ink.SmallSemi(11.5f), headInk, appTextX, y + HeaderH / 2f + 1f, appTextW, StringAlignment.Near);
+            string headLabel = item.WinCount > 1 ? item.AppName + " (" + item.WinCount + ")" : item.AppName;
+            p.Text(headLabel, Ink.SmallSemi(11.5f), headInk, appTextX, y + HeaderH / 2f + 1f, appTextW, StringAlignment.Near);
 
             if (showClose)
             {
@@ -1179,7 +1195,8 @@ namespace Tyg
                 }
             }
 
-            string label = cur.AppName == cur.Title ? cur.Title : cur.AppName + "  ·  " + cur.Title;
+            string appLabel = cur.WinCount > 1 ? cur.AppName + " (" + cur.WinCount + ")" : cur.AppName;
+            string label = cur.AppName == cur.Title ? appLabel : appLabel + "  ·  " + cur.Title;
             p.Text(label, Ink.SmallSemi(12f), p.T.Text, left + 2f, cy, Math.Max(40f, right - left - rightW - 6f), StringAlignment.Near);
         }
 
@@ -1308,6 +1325,7 @@ namespace Tyg
     {
         public DockWin Win;
         public string Key = "", AppName = "", Title = "";
+        public int WinCount = 1;
         public IntPtr ThumbId;
         public Native.SIZE SrcSize;
     }
