@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.5",
+                Items = new[]
+                {
+                    new[] { "Bar atas minimalis bergaya macOS", "Menambah tombol jendela 1-klik (tutup, minimalkan, maksimalkan) bergaya macOS di kiri Bar atas dan opsi menyembunyikan menu teks Berkas sampai Bantuan.", "\uE921" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.4.1",
                 Items = new[]
                 {

@@ -29,7 +29,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 ### Dock
 
-- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan disk, kecepatan internet, sistem, GPU, dan FPS / Layar di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (termasuk sakelar tampilkan saat Bar atas: jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM, GPU, FPS / Layar, disk, kecepatan internet, sholat, catatan), dan aplikasi tersemat.
+- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan tombol jendela macOS, opsi menu aplikasi, disk, kecepatan internet, sistem, GPU, dan FPS / Layar di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (termasuk sakelar tampilkan saat Bar atas: jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM, GPU, FPS / Layar, disk, kecepatan internet, sholat, catatan), dan aplikasi tersemat.
 
 ### Fitur
 
@@ -88,6 +88,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `bar.disk`, `bar.net` | `1`, `1` | Disk dan kecepatan internet di bar atas |
 | `bar.system`, `bar.gpu`, `bar.fps` | `0`, `0`, `0` | Sistem (CPU dan RAM GB), GPU 3D, dan FPS (RTSS) / refresh rate layar di bar atas |
 | `bar.hide` | `0` | Bar atas tersembunyi dan muncul dari tepi atas; tanpa memesan ruang layar |
+| `bar.winbtns`, `bar.menus` | `1`, `1` | Titik tutup/minimalkan/maksimalkan bergaya macOS dan menu teks Berkas sampai Bantuan di bar atas |
 | `dockbar.topwidgets` | `0` | Izinkan kapsul widget Dock bawah tetap tampil saat mode `Bar atas` aktif |
 | `dockbar.on` | `0` | Dock di tepi bawah |
 | `dockbar.replace` | `0` | Dock menggantikan taskbar Windows; taskbar kembali saat dimatikan atau Tyg keluar |

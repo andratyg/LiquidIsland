@@ -74,6 +74,17 @@ namespace Tyg
             settings.Set("bar.hide", on);
             settings.Save();
             if (topBar != null) topBar.Changed();
+            if (prefs != null && !prefs.IsDisposed) prefs.Relayout();
+        }
+
+        void RefreshTopBar() { if (topBar != null) topBar.Redraw(); }
+
+        void SetBarFlag(string key, bool on)
+        {
+            settings.Set(key, on);
+            settings.Save();
+            RefreshTopBar();
+            if (prefs != null && !prefs.IsDisposed) prefs.Relayout();
         }
 
         void ApplyTopBar()
@@ -221,6 +232,13 @@ namespace Tyg
             {
                 if (IsDisposed || closing) return;
                 Place();
+            }
+
+            public void Redraw()
+            {
+                if (IsDisposed || closing) return;
+                drawnSig = "";
+                Render();
             }
 
             public void Shutdown()
@@ -458,7 +476,10 @@ namespace Tyg
             string Signature()
             {
                 var sb = new StringBuilder();
-                sb.Append(Fmt.Clock(DateTime.Now)).Append(appName).Append(hotId).Append(pressId).Append(menuId).Append(isle.vol).Append(isle.muted).Append(isle.battery).Append(isle.onAc).Append(Ink.Epoch).Append(isle.EyeStyle);
+                bool frontValid = frontH != IntPtr.Zero && IsWindow(frontH);
+                sb.Append(Fmt.Clock(DateTime.Now)).Append(appName).Append(hotId).Append(pressId).Append(menuId)
+                  .Append(ShowWinBtns).Append(ShowMenus).Append(frontValid).Append(frontValid && IsZoomed(frontH))
+                  .Append(isle.vol).Append(isle.muted).Append(isle.battery).Append(isle.onAc).Append(Ink.Epoch).Append(isle.EyeStyle);
                 var net = isle.net.Current;
                 sb.Append(net.Any).Append(net.Wifi).Append(net.Online);
                 if (ShowNet) sb.Append(NetText(dock.NetDown)).Append(NetText(dock.NetUp));
@@ -471,6 +492,8 @@ namespace Tyg
                 return sb.ToString();
             }
 
+            bool ShowWinBtns { get { return isle.settings.GetBool("bar.winbtns", true); } }
+            bool ShowMenus { get { return isle.settings.GetBool("bar.menus", true); } }
             bool ShowNet { get { return isle.settings.GetBool("bar.net", true) && dock.NetDown >= 0; } }
             bool ShowDisk { get { return isle.settings.GetBool("bar.disk", true) && dock.Disks.Length > 0; } }
             bool ShowSystem { get { return isle.settings.GetBool("bar.system", false) && dock.CpuPct >= 0; } }
@@ -562,7 +585,7 @@ namespace Tyg
                 if (ShowGpu) x = DrawGpu(x, cy, H, minRight);
                 if (ShowSystem) x = DrawSystem(x, cy, H, minRight);
                 if (x - 30 > minRight) x = DrawTray(x, cy, H);
-                // Left: Tyg's eyes, the app in bold, then its menus
+                // Left: Tyg's eyes, optional macOS window dots, the app in bold, then optional menus
                 float islandLeft = W / 2 - 110;
                 var eyes = new RectangleF(Pad - 2, 4, 32, H - 8);
                 Spot(eyes, "menu", ShowMenu);
@@ -570,7 +593,8 @@ namespace Tyg
                 Color eyeColor = isle.EyeInk(p.T);
                 p.FillRound(new RectangleF(ex - 6.4f, cy - 4f, 3.8f, 8f), 1.9f, eyeColor);
                 p.FillRound(new RectangleF(ex + 2.6f, cy - 4f, 3.8f, 8f), 1.9f, eyeColor);
-                float lx = eyes.Right + 4;
+                float lx = eyes.Right + 6;
+                if (ShowWinBtns) lx = DrawWinBtns(lx, cy, H, islandLeft);
                 var bold = Ink.Semi(13f);
                 string app = appName.Length > 0 ? appName : Lang.T("Desktop");
                 float aw = Math.Min(220, p.Measure(app, bold)) + 18;
@@ -581,17 +605,20 @@ namespace Tyg
                     p.Text(app, bold, p.T.Text, ar.X + 9, cy, aw - 18, StringAlignment.Near);
                     lx = ar.Right;
                 }
-                var reg = Ink.Text(13f);
-                foreach (var m in MenuIds)
+                if (ShowMenus)
                 {
-                    string label = MenuName(m);
-                    float mw = p.Measure(label, reg) + 18;
-                    if (lx + mw > islandLeft) break;
-                    var mr = new RectangleF(lx, 4, mw, H - 8);
-                    string id = m;
-                    Spot(mr, id, delegate { OpenMenu(id); });
-                    p.Text(label, reg, p.T.Text, mr.X + 9, cy, mw - 10, StringAlignment.Near);
-                    lx = mr.Right;
+                    var reg = Ink.Text(13f);
+                    foreach (var m in MenuIds)
+                    {
+                        string label = MenuName(m);
+                        float mw = p.Measure(label, reg) + 18;
+                        if (lx + mw > islandLeft) break;
+                        var mr = new RectangleF(lx, 4, mw, H - 8);
+                        string id = m;
+                        Spot(mr, id, delegate { OpenMenu(id); });
+                        p.Text(label, reg, p.T.Text, mr.X + 9, cy, mw - 10, StringAlignment.Near);
+                        lx = mr.Right;
+                    }
                 }
                 p.Shadow = false;
                 g.Flush(FlushIntention.Sync);
@@ -609,14 +636,91 @@ namespace Tyg
                 e.Graphics.ReleaseHdc(hdc);
             }
 
-            // Hover plate, hit and screen spot for cards that open beneath
-            void Spot(RectangleF r, string id, Action act)
+            void HitArea(RectangleF r, string id, Action act)
             {
                 hits.Add(new KeyValuePair<RectangleF, string>(r, id));
                 if (act != null) acts[id] = act;
                 spots[id] = new Rectangle(Left + (int)(r.X * scale), Top + (int)(r.Y * scale), (int)(r.Width * scale), (int)(r.Height * scale));
+            }
+
+            // Hover plate, hit and screen spot for cards that open beneath
+            void Spot(RectangleF r, string id, Action act)
+            {
+                HitArea(r, id, act);
                 if (menuId == id || (pressId == id && hotId == id)) p.FillRound(r, 6, Ink.A(p.T.Text, 0.22f));
                 else if (hotId == id) p.FillRound(r, 6, Ink.A(p.T.Text, 0.12f));
+            }
+
+            float DrawWinBtns(float lx, float cy, float H, float maxRight)
+            {
+                const float slot = 18f, gap = 4f, d = 11.5f;
+                if (lx + slot * 3 + gap > maxRight) return lx;
+                bool hasFront = frontH != IntPtr.Zero && IsWindow(frontH);
+                bool isMax = hasFront && IsZoomed(frontH);
+                bool groupHot = hasFront && (hotId == "win:close" || hotId == "win:min" || hotId == "win:max");
+
+                for (int i = 0; i < 3; i++)
+                {
+                    string id = i == 0 ? "win:close" : i == 1 ? "win:min" : "win:max";
+                    var hitRect = new RectangleF(lx + i * slot, 4, slot, H - 8);
+                    Action act = null;
+                    if (hasFront)
+                    {
+                        IntPtr target = frontH;
+                        if (i == 0) act = delegate { ShellApp.Close(target); };
+                        else if (i == 1) act = delegate { ShellApp.Minimize(target); };
+                        else act = delegate { ToggleMaximize(target); };
+                    }
+                    HitArea(hitRect, id, act);
+
+                    Color dot = !hasFront
+                        ? Ink.A(p.T.Text, 0.16f)
+                        : i == 0 ? Color.FromArgb(255, 255, 95, 87)
+                        : i == 1 ? Color.FromArgb(255, 254, 188, 46)
+                        : Color.FromArgb(255, 40, 200, 64);
+                    if (hasFront && pressId == id && hotId == id) dot = Ink.Mix(dot, Color.Black, 0.22f);
+
+                    float cx = hitRect.X + slot / 2f;
+                    var circle = new RectangleF(cx - d / 2f, cy - d / 2f, d, d);
+                    g.FillEllipse(p.B(dot), circle);
+                    using (var border = new Pen(Ink.A(Color.Black, hasFront ? 0.16f : 0.08f), 0.9f))
+                        g.DrawEllipse(border, circle);
+
+                    if (groupHot)
+                    {
+                        Color gly = i == 0 ? Color.FromArgb(210, 72, 12, 10)
+                            : i == 1 ? Color.FromArgb(210, 100, 62, 5)
+                            : Color.FromArgb(210, 10, 72, 22);
+                        using (var pen = new Pen(gly, 1.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        {
+                            if (i == 0)
+                            {
+                                g.DrawLine(pen, cx - 2.2f, cy - 2.2f, cx + 2.2f, cy + 2.2f);
+                                g.DrawLine(pen, cx + 2.2f, cy - 2.2f, cx - 2.2f, cy + 2.2f);
+                            }
+                            else if (i == 1)
+                            {
+                                g.DrawLine(pen, cx - 2.5f, cy, cx + 2.5f, cy);
+                            }
+                            else if (isMax)
+                            {
+                                g.DrawRectangle(pen, cx - 2.1f, cy - 2.1f, 4.2f, 4.2f);
+                            }
+                            else
+                            {
+                                g.DrawLine(pen, cx - 2.5f, cy, cx + 2.5f, cy);
+                                g.DrawLine(pen, cx, cy - 2.5f, cx, cy + 2.5f);
+                            }
+                        }
+                    }
+                }
+                return lx + slot * 3 + gap;
+            }
+
+            static void ToggleMaximize(IntPtr target)
+            {
+                if (target == IntPtr.Zero || !IsWindow(target)) return;
+                ShowWindowAsync(target, IsZoomed(target) ? 9 : 3);
             }
 
             float DrawClock(float right, float cy, float H)
@@ -965,6 +1069,12 @@ namespace Tyg
                 var hide = new ToolStripMenuItem(Lang.T("Sembunyikan bar atas otomatis")) { Checked = AutoHide };
                 hide.Click += delegate { isle.SetBarHide(!AutoHide); };
                 m.Items.Add(hide);
+                var winBtns = new ToolStripMenuItem(Lang.T("Tombol jendela macOS")) { Checked = ShowWinBtns };
+                winBtns.Click += delegate { isle.SetBarFlag("bar.winbtns", !ShowWinBtns); };
+                m.Items.Add(winBtns);
+                var menus = new ToolStripMenuItem(Lang.T("Menu aplikasi di bar atas")) { Checked = ShowMenus };
+                menus.Click += delegate { isle.SetBarFlag("bar.menus", !ShowMenus); };
+                m.Items.Add(menus);
                 m.Items.Add(Lang.T("Kembali ke tampilan biasa"), null, delegate { isle.SetDesk(false); });
                 isle.StyleMenu(m);
                 menuId = "menu";
@@ -997,6 +1107,9 @@ namespace Tyg
                 var ic = TrayById(id);
                 string text = id == "disk" ? DiskTip()
                     : id == "net" ? Lang.T("Kecepatan internet")
+                    : id == "win:close" ? Lang.T("Tutup jendela")
+                    : id == "win:min" ? Lang.T("Minimalkan")
+                    : id == "win:max" ? ((frontH != IntPtr.Zero && IsZoomed(frontH)) ? Lang.T("Pulihkan ukuran") : Lang.T("Maksimalkan"))
                     : (id == "system" || id == "gpu" || id == "fps") ? dock.WidgetTip("w_" + id)
                     : ic != null ? ic.Tip : null;
                 if (!string.IsNullOrEmpty(text)) tip.Show(text.Split('\n')[0], this, e.X, ch + 6, 4000);
