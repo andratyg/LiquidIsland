@@ -22,7 +22,7 @@ namespace Tyg
         volatile bool winDown;
         bool used, passed;
         int eaten;
-        long winUpTicks, keyTicks;
+        long winUpTicks, keyTicks, winDownTicks, cameUpTicks;
 
         // Helper thread: focus keeper, Start watcher, log
         Keeper keeper;
@@ -70,7 +70,9 @@ namespace Tyg
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
         [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int value, int size);
         [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
         [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int index, int value);
         const int NoActivate = 0x08000000;
@@ -201,8 +203,22 @@ namespace Tyg
             return t;
         }
 
+        public void ResetState()
+        {
+            ResetWinState();
+            if (helpId != 0) PostThreadMessage(helpId, WinUpMsg, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        void ResetWinState()
+        {
+            winDown = false;
+            used = passed = false;
+            eaten = 0;
+        }
+
         void Hook()
         {
+            ResetWinState();
             if (hook != IntPtr.Zero) UnhookWindowsHookEx(hook);
             hook = SetWindowsHookEx(13, proc, GetModuleHandle(null), 0);
             if (hook == IntPtr.Zero) Log.Write("start key: hook " + Marshal.GetLastWin32Error());
@@ -217,13 +233,27 @@ namespace Tyg
             bool win = k.Vk == VkLWin || k.Vk == VkRWin;
             if (k.Extra == Mine) return CallNextHookEx(hook, code, msg, info);
             Interlocked.Exchange(ref keyTicks, DateTime.UtcNow.Ticks);
-            // Held key repeating: already handled
-            if (down && eaten != 0 && k.Vk == eaten) return (IntPtr)1;
+
+            // Recover immediately if Win key-up was missed (lock screen, UAC, admin window)
+            if (winDown && !win && !Held(VkLWin) && !Held(VkRWin) && Since(ref winDownTicks) > 0.04)
+            {
+                ResetWinState();
+                if (helpId != 0) PostThreadMessage(helpId, WinUpMsg, IntPtr.Zero, IntPtr.Zero);
+            }
+
+            // Held key repeating: already handled, unless key-up was missed
+            int curEaten = eaten;
+            if (down && curEaten != 0 && k.Vk == curEaten)
+            {
+                if (winDown || Held(curEaten)) return (IntPtr)1;
+                eaten = 0;
+            }
             if (win && down)
             {
                 if (!winDown)
                 {
                     winDown = true;
+                    Interlocked.Exchange(ref winDownTicks, DateTime.UtcNow.Ticks);
                     used = passed = false;
                     PostThreadMessage(helpId, KeepMsg, IntPtr.Zero, IntPtr.Zero);
                 }
@@ -404,10 +434,17 @@ namespace Tyg
                 if (IsDesktop(desk)) parked = true;
                 return;
             }
+            if (winDown && !Held(VkLWin) && !Held(VkRWin) && Since(ref winDownTicks) > 0.04)
+            {
+                ResetWinState();
+                PostThreadMessage(helpId, WinUpMsg, IntPtr.Zero, IntPtr.Zero);
+            }
             string exe = ProcessName(hwnd);
             if (string.Equals(exe, "StartMenuExperienceHost", StringComparison.OrdinalIgnoreCase) || string.Equals(exe, "SearchHost", StringComparison.OrdinalIgnoreCase))
             {
-                StartCameUp();
+                int cloaked = 0;
+                if (IsWindowVisible(hwnd) && !(DwmGetWindowAttribute(hwnd, 14, out cloaked, 4) == 0 && cloaked != 0))
+                    StartCameUp();
                 return;
             }
             lastFront = hwnd;
@@ -426,6 +463,9 @@ namespace Tyg
         // Windows Start came up: steal focus so it closes, then open Tyg's
         void StartCameUp()
         {
+            if (Since(ref cameUpTicks) < 0.4) return;
+            Interlocked.Exchange(ref cameUpTicks, DateTime.UtcNow.Ticks);
+            ResetWinState();
             if (keeper != null)
             {
                 if (!kept) desk = lastFront;

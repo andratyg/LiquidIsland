@@ -236,8 +236,8 @@ namespace Tyg
 
         void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
         {
-            if (e.Reason == SessionSwitchReason.SessionLock) Post(delegate { SetDormant(true, screenOff); });
-            else if (e.Reason == SessionSwitchReason.SessionUnlock) Post(delegate { SetDormant(false, screenOff); });
+            if (e.Reason == SessionSwitchReason.SessionLock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); SetDormant(true, screenOff); });
+            else if (e.Reason == SessionSwitchReason.SessionUnlock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); SetDormant(false, screenOff); });
         }
 
         protected override void OnLoad(EventArgs e)

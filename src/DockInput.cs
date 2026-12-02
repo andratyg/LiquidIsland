@@ -507,6 +507,7 @@ namespace Tyg
             // The dock's Win key hook already parks the focus on an empty desktop
             public bool WinKeyOn { get { return startKey != null; } }
             public IntPtr WinKeeper { get { var k = startKey; return k != null ? k.KeeperHandle : IntPtr.Zero; } }
+            public void ResetKeys() { if (startKey != null) startKey.ResetState(); }
 
             void StartKeys()
             {
