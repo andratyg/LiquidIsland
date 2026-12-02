@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$ExePath = ""
 )
 
@@ -32,7 +32,8 @@ $requiredKeys = @(
     "Ditahan Startup Windows; nyalakan lagi untuk mengaktifkan",
     "Tombol jendela macOS", "Menu aplikasi di bar atas",
     "Pengganti Alt+Tab gaya macOS", "Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela",
-    "Diperkecil", "Tab pilih · Esc batal"
+    "Diperkecil", ("Tab pilih " + [char]0x00B7 + " Esc batal"),
+    "Perbaikan sakelar Bar atas di Pengaturan"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }

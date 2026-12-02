@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.6.1",
+                Items = new[]
+                {
+                    new[] { "Perbaikan sakelar Bar atas di Pengaturan", "Memperbaiki sakelar Menu aplikasi, Tombol jendela macOS, dan status di Pengaturan > Dock agar perubahan langsung aktif dan tersimpan.", "\uE700" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.6",
                 Items = new[]
                 {
