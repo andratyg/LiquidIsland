@@ -756,8 +756,8 @@ namespace Tyg
                         anchor = s.Icon;
                         return s.Id == "start" ? "Start" : s.Id == "search" ? Lang.T("Cari") : s.Id == "shelf" ? Lang.T("Rak") : s.Id == "downloads" || s.Id == "trash" ? StackLabel(s.Id) : Lang.T("Semua jendela");
                     }
-                // System, GPU, FPS, Disk: rich detail only on hover
-                if (id == "w_disk" || id == "w_system" || id == "w_gpu" || id == "w_fps")
+                // System, GPU, FPS, Disk, Notes: rich detail only on hover
+                if (id == "w_disk" || id == "w_system" || id == "w_gpu" || id == "w_fps" || id == "w_notes")
                 {
                     string tip = WidgetTip(id);
                     if (tip.Length > 0)
@@ -1284,6 +1284,12 @@ namespace Tyg
                         return hz.Length > 0 ? head + " · " + hz : head;
                     }
                     return hz.Length > 0 ? hz + " · " + Lang.T("RTSS tidak aktif") : "";
+                }
+                if (id == "w_notes")
+                {
+                    int cnt = isle.NotesCount();
+                    string latest = isle.NotesLatest();
+                    return cnt > 0 && latest.Length > 0 ? latest + " · " + Lang.F("{0} catatan", cnt) : Lang.T("Klik untuk catat");
                 }
                 return "";
             }

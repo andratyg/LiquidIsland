@@ -27,7 +27,7 @@ namespace Tyg
                     new[] { "Preset warna dan gaya mata", "Menambah aksen Sian Tyg, preset warna bawaan di Pengaturan › Tampilan, serta pilihan gaya mata Klasik, Lensa, dan Aksen.", "\uE790" },
                     new[] { "Peka panggilan suara Tyg", "Mendukung variasi pelafalan kata \"Tyg\" atau \"Tyaga\" pada pengenal ucapan offline dan transkrip, ditambah pengatur kepekaan di Pengaturan › Dikte.", "\uE720" },
                     new[] { "Kilau kaca Dock dan bar atas", "Memperhalus tepian kaca Liquid pada Dock dan bar atas, serta menyelaraskan warna indikator aplikasi aktif.", "\uE781" },
-                    new[] { "Kartu Ringkasan dan widget Dock baru", "Menambah kartu Sistem (CPU, RAM, GPU, FPS, disk) dan Catatan di Ringkasan, serta widget GPU, FPS / Layar, Sholat, dan Catatan di Dock dan Bar atas.", "\uE80F" },
+                    new[] { "Kartu Ringkasan dan widget Dock baru", "Menambah kartu Sistem (CPU, RAM, GPU, FPS, disk) dan Catatan interaktif (tulis, salin, hapus) di Ringkasan, serta widget GPU, FPS / Layar, Sholat, dan Catatan di Dock dan Bar atas.", "\uE80F" },
                     new[] { "Masuk ke Kulia lewat browser", "Integrasi Kulia membuka halaman masuk di browser secara langsung agar verifikasi keamanan berjalan normal sebelum menyambungkan Tyg.", "" },
                 },
             },

@@ -143,7 +143,7 @@ namespace Tyg
             void SetHover(string id)
             {
                 hoverKey = id;
-                bool label = id != null && (id.StartsWith("app:", StringComparison.Ordinal) || id.StartsWith("sys:", StringComparison.Ordinal) || id.StartsWith("tray:", StringComparison.Ordinal) || id == "w_disk" || id == "w_system" || id == "w_gpu" || id == "w_fps");
+                bool label = id != null && (id.StartsWith("app:", StringComparison.Ordinal) || id.StartsWith("sys:", StringComparison.Ordinal) || id.StartsWith("tray:", StringComparison.Ordinal) || id == "w_disk" || id == "w_system" || id == "w_gpu" || id == "w_fps" || id == "w_notes");
                 var app = AppById(id);
                 bool previewing = card != null && card.Kind == DockCard.WindowsKind && app != null && card.App == app;
                 labelShow.Target = label && !previewing ? 1 : 0;
