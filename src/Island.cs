@@ -299,32 +299,38 @@ namespace Tyg
         partial void PilotStart();
         partial void PilotFrame();
 
+        static void SafeShut(Action act, string label)
+        {
+            try { act(); }
+            catch (Exception ex) { Log.Write("close " + label + ": " + ex.Message); }
+        }
+
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             // Quitting is not undoing
-            CommitPending();
+            SafeShut(CommitPending, "pending");
             Application.Idle -= OnIdle;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettings;
             SystemEvents.SessionSwitch -= OnSessionSwitch;
-            AppBar(false);
+            SafeShut(() => AppBar(false), "appbar");
             foreach (var hook in new[] { winHook, moveHook, minHook })
                 if (hook != IntPtr.Zero) Native.UnhookWinEvent(hook);
             foreach (var reg in new[] { powerSrc, powerPct, powerDisplay })
                 if (reg != IntPtr.Zero) Native.UnregisterPowerSettingNotification(reg);
-            ReleaseApprovals();
+            SafeShut(ReleaseApprovals, "approvals");
             // Bar first: its strip of screen goes back before the dock's
-            if (topBar != null) { topBar.Shutdown(); topBar = null; }
-            if (dockWin != null) { dockWin.Shutdown(); dockWin = null; }
-            if (altTab != null) { altTab.Shutdown(); altTab = null; }
-            CleanShots(true);
-            CloseMirror();
-            CloseConvert();
-            StopDictate();
+            if (topBar != null) { SafeShut(() => topBar.Shutdown(), "topbar"); topBar = null; }
+            if (dockWin != null) { SafeShut(() => dockWin.Shutdown(), "dock"); dockWin = null; }
+            if (altTab != null) { SafeShut(() => altTab.Shutdown(), "alttab"); altTab = null; }
+            SafeShut(() => CleanShots(true), "shots");
+            SafeShut(CloseMirror, "mirror");
+            SafeShut(CloseConvert, "convert");
+            SafeShut(StopDictate, "dictate");
             hearTick.Stop();
-            StopHear();
-            if (RapatOn) AbortRapat();
-            if (tray != null) { tray.Visible = false; tray.Dispose(); }
-            homeStats.Dispose();
+            SafeShut(StopHear, "hear");
+            if (RapatOn) SafeShut(AbortRapat, "rapat");
+            if (tray != null) SafeShut(delegate { tray.Visible = false; tray.Dispose(); }, "tray");
+            SafeShut(() => homeStats.Dispose(), "stats");
             base.OnFormClosed(e);
         }
 

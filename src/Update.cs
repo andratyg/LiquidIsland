@@ -49,6 +49,13 @@ namespace Tyg
             return ownDigest;
         }
 
+        internal static ReleaseInfo ChooseInstallTarget(ReleaseInfo cached, ReleaseInfo fresh)
+        {
+            if (fresh != null && !string.IsNullOrEmpty(fresh.Asset) && !string.IsNullOrEmpty(fresh.Digest))
+                return fresh;
+            return cached;
+        }
+
         void InstallUpdate()
         {
             if (updating) return;
@@ -56,29 +63,48 @@ namespace Tyg
             updating = true;
             if (UpdateChanged != null) UpdateChanged();
             ShowInfo(Ink.IcoRefresh, Lang.F("Mengunduh Tyg {0}", newVersion), "", true);
-            string url = newAsset, digest = newDigest, version = newVersion;
+            var target = new ReleaseInfo { Tag = newVersion, Url = newUrl, Asset = newAsset, Digest = newDigest, Rebuild = newRebuild };
             ThreadPool.QueueUserWorkItem(delegate
             {
+                try
+                {
+                    ReleaseInfo live;
+                    int status;
+                    if (TryFetchRelease(5000, out live, out status))
+                        target = ChooseInstallTarget(target, live);
+                }
+                catch (Exception) { }
                 string error = null;
-                try { error = Swap(url, digest); }
+                try { error = Swap(target.Asset, target.Digest); }
                 catch (Exception ex) { error = ex.Message; }
                 Post(() =>
                 {
                     updating = false;
+                    newVersion = target.Tag;
+                    newUrl = target.Url;
+                    newAsset = target.Asset;
+                    newDigest = target.Digest;
                     if (UpdateChanged != null) UpdateChanged();
                     if (error == null)
                     {
-                        Log.Write("update: installed " + version);
-                        CloseDialogsForRestart();
-                        Close();
+                        Log.Write("update: installed " + target.Tag);
+                        ExitForRestart();
                         return;
                     }
-                    if (error == Restart) { ShowOk(Ink.IcoRefresh, Lang.F("Tyg {0} terpasang", version), Lang.T("buka ulang Tyg"), true); return; }
+                    if (error == Restart) { ShowOk(Ink.IcoRefresh, Lang.F("Tyg {0} terpasang", target.Tag), Lang.T("buka ulang Tyg"), true); return; }
                     Log.Write("update failed: " + error);
                     ShowFail(Ink.IcoRefresh, Lang.T("Pembaruan gagal"), Lang.T("halaman rilis dibuka"), true);
-                    if (newUrl != null) OpenUrl(newUrl);
+                    if (target.Url != null) OpenUrl(target.Url);
                 });
             });
+        }
+
+        void ExitForRestart()
+        {
+            CloseDialogsForRestart();
+            try { Close(); }
+            catch (Exception ex) { Log.Write("update close: " + ex.Message); }
+            if (!IsDisposed) Application.Exit();
         }
 
         static string Swap(string url, string digest)
@@ -163,11 +189,16 @@ namespace Tyg
             }
         }
 
-        // Shut down only secondary dialogs; shell overlays (TopBar, DockWindow) are closed by OnFormClosed
+        // Shut down only secondary dialogs; shell overlays (TopBar, DockWindow, AltTabCard) are closed by OnFormClosed
         void CloseDialogsForRestart()
         {
+            Form altForm = AltTabCardForm;
             foreach (var f in new List<Form>(Application.OpenForms.Cast<Form>()))
-                if (f != this && f != topBar && f != dockWin && !f.IsDisposed) f.Close();
+            {
+                if (f == this || f == topBar || f == dockWin || f == altForm || f.IsDisposed) continue;
+                try { f.Close(); }
+                catch (Exception ex) { Log.Write("close dialog: " + ex.Message); }
+            }
         }
 
         // Leftover from the previous version
@@ -178,7 +209,7 @@ namespace Tyg
                 try
                 {
                     string leftover = Path.Combine(dir, name);
-                    if (File.Exists(leftover)) File.Delete(leftover);
+                    if (File.Exists(leftover)) DeleteRetry(leftover);
                 }
                 catch (Exception ex) { Log.Write("update cleanup: " + ex.Message); }
         }

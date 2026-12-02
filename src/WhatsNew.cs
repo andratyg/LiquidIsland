@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.6.2",
+                Items = new[]
+                {
+                    new[] { "Pembaruan langsung ke rilis terbaru", "Memastikan tombol Perbarui langsung mengambil rilis terbaru yang tersedia, tahan terhadap error penutupan jendela, dan membersihkan sisa berkas pembaruan.", "\uE895" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.6.1",
                 Items = new[]
                 {
