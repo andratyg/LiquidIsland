@@ -84,7 +84,7 @@ namespace Tyg
         }
 
         // Daily release check; never downloads anything
-        public const string AppVersion = "2.6.5";
+        public const string AppVersion = "2.6.5.1";
         string newVersion, newUrl;
         bool newRebuild, checking, checkFailed;
         DateTime checkedUtc;
@@ -128,6 +128,7 @@ namespace Tyg
                             if (digest == null || digest == OwnDigest() || uploaded <= System.IO.File.GetLastWriteTimeUtc(Application.ExecutablePath)) tag = null;
                         }
                     }
+                    else if (r.Status != 0) Log.Write("update: http " + r.Status);
                 }
                 catch (Exception ex) { Log.Write("update: " + ex.Message); }
                 Post(() =>

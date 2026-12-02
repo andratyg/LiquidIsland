@@ -78,6 +78,7 @@ static class VerifyAll
             TestTelemetry(asm);
             TestNotes(asm, tempTygDir);
             TestTopBarAndSettings(asm);
+            TestUpdate(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -509,5 +510,77 @@ static class VerifyAll
             }
         }
         ((IDisposable)stats).Dispose();
+    }
+
+    static void TestUpdate(Assembly asm)
+    {
+        Console.WriteLine("--- Update ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var jsonType = asm.GetType("Tyg.Json", true);
+        var settingsType = asm.GetType("Tyg.Settings", true);
+        var topBarType = asm.GetType("Tyg.Island+TopBar", true);
+        var dockType = asm.GetType("Tyg.Island+DockWindow", true);
+
+        // 1. Verify ReadAsset parses valid GitHub Release JSON and rejects tampered URL/digest
+        string hex64 = "f9b153fc26ec7eaee436f73993b69938e8eb18956c2d860364ebaf6aea927e0f";
+        string okJson = "{\"tag_name\":\"v2.6.5\",\"html_url\":\"https://github.com/andratyg/LiquidIsland/releases/tag/v2.6.5\",\"assets\":[{\"name\":\"Tyg.exe\",\"browser_download_url\":\"https://github.com/andratyg/LiquidIsland/releases/download/v2.6.5/Tyg.exe\",\"digest\":\"sha256:" + hex64 + "\",\"updated_at\":\"2026-12-02T08:52:19Z\"}]}";
+        object parsedOk = InvokeStatic(jsonType, "Parse", okJson);
+        var readAsset = islandType.GetMethod("ReadAsset", BindingFlags.NonPublic | BindingFlags.Static);
+        var argsOk = new object[] { parsedOk, null, null, DateTime.MinValue };
+        readAsset.Invoke(null, argsOk);
+        Check((string)argsOk[1] == "https://github.com/andratyg/LiquidIsland/releases/download/v2.6.5/Tyg.exe" &&
+              (string)argsOk[2] == hex64 && (DateTime)argsOk[3] != DateTime.MinValue,
+            "Update: ReadAsset parses valid GitHub release URL, SHA-256 digest, and timestamp");
+
+        string badUrlJson = "{\"assets\":[{\"name\":\"Tyg.exe\",\"browser_download_url\":\"https://evil.example/Tyg.exe\",\"digest\":\"sha256:" + hex64 + "\"}]}";
+        var argsBadUrl = new object[] { InvokeStatic(jsonType, "Parse", badUrlJson), null, null, DateTime.MinValue };
+        readAsset.Invoke(null, argsBadUrl);
+        Check(argsBadUrl[1] == null && argsBadUrl[2] == null, "Update: ReadAsset rejects non-repo download URL");
+
+        string badDigestJson = "{\"assets\":[{\"name\":\"Tyg.exe\",\"browser_download_url\":\"https://github.com/andratyg/LiquidIsland/releases/download/v2.6.5/Tyg.exe\",\"digest\":\"sha256:short\"}]}";
+        var argsBadDigest = new object[] { InvokeStatic(jsonType, "Parse", badDigestJson), null, null, DateTime.MinValue };
+        readAsset.Invoke(null, argsBadDigest);
+        Check(argsBadDigest[1] == null && argsBadDigest[2] == null, "Update: ReadAsset rejects invalid SHA-256 digest");
+
+        // 2. Verify UpdateText states on uninitialized Island
+        var settings = Activator.CreateInstance(settingsType);
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        SetField(island, "settings", settings);
+        Check((string)Invoke(island, "UpdateText") == "Dicocokkan lewat SHA-256 dengan rilis di GitHub",
+            "Update: initial UpdateText string matches");
+        SetField(island, "newVersion", "2.6.5.1");
+        Check((string)Invoke(island, "UpdateText") == "Tyg 2.6.5.1 tersedia",
+            "Update: UpdateText announces new version");
+
+        // 3. Verify TopBar does not pre-dispose on Close() or throw ObjectDisposedException on Shutdown()
+        var dryField = dockType.GetField("Dry", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        bool prevDry = (bool)dryField.GetValue(null);
+        dryField.SetValue(null, true);
+        try
+        {
+            var netType = asm.GetType("Tyg.NetWatcher", true);
+            var diskType = asm.GetType("Tyg.SystemStats+Disk", true);
+            SetField(island, "monitorPx", new Rectangle(0, 0, 800, 600));
+            SetField(island, "net", Activator.CreateInstance(netType));
+            SetField(island, "vol", 0.5f);
+
+            var dock = FormatterServices.GetUninitializedObject(dockType);
+            SetField(dock, "disks", Array.CreateInstance(diskType, 0));
+            SetField(dock, "netDown", -1.0);
+
+            var bar = (Form)Activator.CreateInstance(topBarType, island, dock);
+            SetField(bar, "registered", true);
+            var h = bar.Handle;
+            bar.Close();
+            Check(!bar.IsDisposed, "Update: Close() ignores non-Shutdown close on TopBar");
+
+            bar.Dispose();
+            Invoke(bar, "Shutdown");
+            Check(!Field<bool>(bar, "registered"), "Update: TopBar.Shutdown after Dispose does not throw and resets registered");
+        }
+        finally
+        {
+            dryField.SetValue(null, prevDry);
+        }
     }
 }

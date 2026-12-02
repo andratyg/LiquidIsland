@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.5.1",
+                Items = new[]
+                {
+                    new[] { "Pembaruan satu klik lebih stabil", "Memperbaiki penutupan jendela Bar atas saat memasang pembaruan dari Pengaturan agar restart berjalan mulus tanpa error ObjectDisposedException.", "\uE72C" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.5",
                 Items = new[]
                 {

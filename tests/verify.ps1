@@ -78,6 +78,8 @@ $checkFiles = @(
     "src\PrefsDock.cs",
     "src\StartFind.cs",
     "src\TopBar.cs",
+    "src\Update.cs",
+    "src\Life.cs",
     "src\WhatsNew.cs",
     "tests\VerifyAll.cs",
     "tests\verify.ps1"

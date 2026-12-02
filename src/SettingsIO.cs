@@ -84,6 +84,7 @@ namespace Tyg
         {
             try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--after " + Process.GetCurrentProcess().Id) { UseShellExecute = false }); }
             catch (Exception ex) { Log.Write("restart: " + ex.Message); return; }
+            CloseDialogsForRestart();
             Close();
         }
     }
