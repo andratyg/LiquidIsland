@@ -80,6 +80,7 @@ static class VerifyAll
             TestTopBarAndSettings(asm);
             TestUpdate(asm);
             TestAltTab(asm);
+            TestTouchpad(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -824,12 +825,13 @@ static class VerifyAll
                   Field<IntPtr>(Field<object>(perAppItems[0], "Win"), "H") == new IntPtr(102),
                 "AltTab: BuildItems supports both Per jendela (3 cards) and Per aplikasi (2 cards with WinCount=2)");
 
-            // Portable export list includes desk, bar.*, dockbar.alttab, and dockbar.alttab.group
+            // Portable export list includes desk, bar.*, dockbar.alttab, dockbar.alttab.group, and dockbar.touchpad
             Check((bool)InvokeStatic(islandType, "IsPortable", "desk") &&
                   (bool)InvokeStatic(islandType, "IsPortable", "dockbar.alttab") &&
                   (bool)InvokeStatic(islandType, "IsPortable", "dockbar.alttab.group") &&
+                  (bool)InvokeStatic(islandType, "IsPortable", "dockbar.touchpad") &&
                   (bool)InvokeStatic(islandType, "IsPortable", "bar.menus"),
-                "SettingsIO: desk, bar.*, dockbar.alttab, and dockbar.alttab.group are portable");
+                "SettingsIO: desk, bar.*, dockbar.alttab, dockbar.alttab.group, and dockbar.touchpad are portable");
 
             Invoke(host, "Shutdown");
             bool bmpAlive = false;
@@ -844,5 +846,98 @@ static class VerifyAll
         {
             dryField.SetValue(null, prevDry);
         }
+    }
+
+    static void TestTouchpad(Assembly asm)
+    {
+        Console.WriteLine("--- Precision Touchpad 3-finger ---");
+        var trackerType = asm.GetType("Tyg.TouchpadTracker", true);
+        var islandType = asm.GetType("Tyg.Island", true);
+        var settingsType = asm.GetType("Tyg.Settings", true);
+
+        var tr = Activator.CreateInstance(trackerType);
+        var t0 = new DateTime(2026, 12, 3, 4, 0, 0, DateTimeKind.Utc);
+
+        // 1. Horizontal 3-finger right swipe opens switcher, steps repeatedly, survives hybrid 0-packet, and reverses left
+        Check(Invoke(tr, "Feed", 3, 0.50f, 0.50f, t0).ToString() == "None" &&
+              GetProp<bool>(tr, "Active") && !GetProp<bool>(tr, "HorizontalActive"),
+            "Touchpad: initial 3-finger contact arms tracker without firing early");
+        Check(Invoke(tr, "Feed", 3, 0.56f, 0.50f, t0.AddMilliseconds(10)).ToString() == "StepRight" &&
+              GetProp<bool>(tr, "HorizontalActive"),
+            "Touchpad: rightward 3-finger swipe emits StepRight past OpenThreshold");
+        Check(Invoke(tr, "Feed", 3, 0.63f, 0.50f, t0.AddMilliseconds(20)).ToString() == "StepRight",
+            "Touchpad: continued rightward drag emits subsequent StepRight");
+        Check(Invoke(tr, "Feed", 0, 0f, 0f, t0.AddMilliseconds(25)).ToString() == "None" &&
+              GetProp<bool>(tr, "HorizontalActive"),
+            "Touchpad: hybrid controller 0-count packet inside HybridGapMs does not drop horizontal tracking");
+        Check(Invoke(tr, "Feed", 3, 0.55f, 0.50f, t0.AddMilliseconds(35)).ToString() == "StepLeft",
+            "Touchpad: reversing direction while holding 3 fingers emits StepLeft");
+
+        // 2. Releasing fingers debounces briefly and emits Commit
+        Check(Invoke(tr, "Feed", 0, 0f, 0f, t0.AddMilliseconds(55)).ToString() == "None" &&
+              GetProp<bool>(tr, "Active"),
+            "Touchpad: first release frame waits for ReleaseDebounceMs");
+        Check(Invoke(tr, "Feed", 0, 0f, 0f, t0.AddMilliseconds(105)).ToString() == "Commit" &&
+              !GetProp<bool>(tr, "Active") && !GetProp<bool>(tr, "HorizontalActive"),
+            "Touchpad: settled liftoff emits Commit and resets state");
+
+        // 3. Fast flick followed by silent liftoff commits via PollTimeout
+        var t1 = t0.AddSeconds(2);
+        Invoke(tr, "Feed", 3, 0.60f, 0.50f, t1);
+        Check(Invoke(tr, "Feed", 3, 0.54f, 0.50f, t1.AddMilliseconds(10)).ToString() == "StepLeft",
+            "Touchpad: leftward 3-finger swipe emits StepLeft");
+        Check(Invoke(tr, "PollTimeout", t1.AddMilliseconds(120)).ToString() == "Commit" &&
+              !GetProp<bool>(tr, "Active"),
+            "Touchpad: PollTimeout commits fast flick cleanly after IdleLiftMs");
+
+        // 4. Adding a 4th finger mid-swipe cancels horizontal switch cleanly
+        var t2 = t0.AddSeconds(4);
+        Invoke(tr, "Feed", 3, 0.50f, 0.50f, t2);
+        Invoke(tr, "Feed", 3, 0.56f, 0.50f, t2.AddMilliseconds(10));
+        Check(Invoke(tr, "Feed", 4, 0.56f, 0.50f, t2.AddMilliseconds(25)).ToString() == "Cancel" &&
+              !GetProp<bool>(tr, "Active") && !GetProp<bool>(tr, "HorizontalActive"),
+            "Touchpad: 4-finger transition cancels open horizontal gesture without committing");
+
+        // 5. Upward 3-finger swipe fires TaskView once; downward fires ShowDesktop once; neither emits Commit on lift
+        var t3 = t0.AddSeconds(6);
+        Invoke(tr, "Feed", 3, 0.50f, 0.60f, t3);
+        Check(Invoke(tr, "Feed", 3, 0.50f, 0.51f, t3.AddMilliseconds(15)).ToString() == "TaskView" &&
+              Invoke(tr, "Feed", 3, 0.50f, 0.42f, t3.AddMilliseconds(30)).ToString() == "None" &&
+              Invoke(tr, "Feed", 0, 0f, 0f, t3.AddMilliseconds(100)).ToString() == "None" &&
+              Invoke(tr, "PollTimeout", t3.AddMilliseconds(220)).ToString() == "None",
+            "Touchpad: upward 3-finger swipe fires TaskView once and ignores lift");
+
+        var t4 = t0.AddSeconds(8);
+        Invoke(tr, "Feed", 3, 0.50f, 0.40f, t4);
+        Check(Invoke(tr, "Feed", 3, 0.50f, 0.49f, t4.AddMilliseconds(15)).ToString() == "ShowDesktop" &&
+              Invoke(tr, "Feed", 0, 0f, 0f, t4.AddMilliseconds(90)).ToString() == "None",
+            "Touchpad: downward 3-finger swipe fires ShowDesktop once");
+
+        // 6. WantsTouchpadSetting mode matrix: auto follows dockbar.on + dockbar.replace; always/off override cleanly
+        var settings = Activator.CreateInstance(settingsType);
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        SetField(island, "settings", settings);
+
+        Invoke(settings, "Set", "dockbar.touchpad", (object)"auto");
+        Invoke(settings, "Set", "dockbar.on", (object)true);
+        Invoke(settings, "Set", "dockbar.replace", (object)true);
+        bool autoWhenReplaced = (bool)Invoke(island, "WantsTouchpadSetting");
+
+        Invoke(settings, "Set", "dockbar.replace", (object)false);
+        bool autoWithoutReplace = (bool)Invoke(island, "WantsTouchpadSetting");
+
+        Invoke(settings, "Set", "dockbar.touchpad", (object)"always");
+        Invoke(settings, "Set", "dockbar.on", (object)false);
+        bool alwaysWhenDockOff = (bool)Invoke(island, "WantsTouchpadSetting");
+
+        Invoke(settings, "Set", "dockbar.touchpad", (object)"off");
+        Invoke(settings, "Set", "dockbar.on", (object)true);
+        Invoke(settings, "Set", "dockbar.replace", (object)true);
+        bool offEvenWhenReplaced = (bool)Invoke(island, "WantsTouchpadSetting");
+
+        Check(autoWhenReplaced, "Touchpad: WantsTouchpadSetting auto returns true when DockBarOn and dockbar.replace=1");
+        Check(!autoWithoutReplace, "Touchpad: WantsTouchpadSetting auto returns false when dockbar.replace=0");
+        Check(alwaysWhenDockOff, "Touchpad: WantsTouchpadSetting always returns true even with Dock off");
+        Check(!offEvenWhenReplaced, "Touchpad: WantsTouchpadSetting off returns false even when replacing taskbar");
     }
 }

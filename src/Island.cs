@@ -237,8 +237,8 @@ namespace Tyg
 
         void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
         {
-            if (e.Reason == SessionSwitchReason.SessionLock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); SetDormant(true, screenOff); });
-            else if (e.Reason == SessionSwitchReason.SessionUnlock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); SetDormant(false, screenOff); });
+            if (e.Reason == SessionSwitchReason.SessionLock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); if (touchpad != null) touchpad.Reset(); SetDormant(true, screenOff); });
+            else if (e.Reason == SessionSwitchReason.SessionUnlock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); if (touchpad != null) touchpad.Reset(); SetDormant(false, screenOff); });
         }
 
         protected override void OnLoad(EventArgs e)
@@ -322,6 +322,7 @@ namespace Tyg
             if (topBar != null) { SafeShut(() => topBar.Shutdown(), "topbar"); topBar = null; }
             if (dockWin != null) { SafeShut(() => dockWin.Shutdown(), "dock"); dockWin = null; }
             if (altTab != null) { SafeShut(() => altTab.Shutdown(), "alttab"); altTab = null; }
+            if (touchpad != null) { SafeShut(() => touchpad.Stop(), "touchpad"); touchpad = null; }
             SafeShut(() => CleanShots(true), "shots");
             SafeShut(CloseMirror, "mirror");
             SafeShut(CloseConvert, "convert");

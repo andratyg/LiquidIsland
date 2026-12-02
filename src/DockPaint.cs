@@ -931,17 +931,7 @@ namespace Tyg
             static void ShowDesktop() { ShellVerb("ToggleDesktop"); }
 
             // Explorer's own commands, no simulated keys
-            static void ShellVerb(string verb)
-            {
-                try
-                {
-                    var t = Type.GetTypeFromProgID("Shell.Application");
-                    object sh = Activator.CreateInstance(t);
-                    t.InvokeMember(verb, BindingFlags.InvokeMethod, null, sh, null);
-                    Marshal.ReleaseComObject(sh);
-                }
-                catch (Exception ex) { Log.Write("dock " + verb + ": " + ex.Message); }
-            }
+            static void ShellVerb(string verb) { ShellApp.Verb(verb); }
 
             // Live widgets in the left capsule
             void DrawLeft()

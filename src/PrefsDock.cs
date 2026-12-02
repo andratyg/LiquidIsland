@@ -144,6 +144,11 @@ namespace Tyg
                 var altGroupRow = Row(Lang.T("Pengelompokan Alt+Tab"), Lang.T("Tampilkan kartu untuk setiap jendela terbuka, atau satu kartu per aplikasi"), altGroupSeg);
                 altGroupRow.Glyph = (char)0xE8A9;
                 add(altGroupRow);
+                string tpMode = settings.Get("dockbar.touchpad", "auto");
+                int tpIdx = tpMode == "off" ? 0 : tpMode == "always" ? 2 : 1;
+                var tpRow = Row(Lang.T("Gestur 3 jari touchpad"), Lang.T("Geser kiri atau kanan untuk ganti jendela, atas untuk semua jendela, bawah untuk desktop"), Seg(new[] { Lang.T("Mati"), Lang.T("Otomatis"), Lang.T("Selalu") }, tpIdx, i => island.SetDockChoice("dockbar.touchpad", i == 0 ? "off" : i == 2 ? "always" : "auto")));
+                tpRow.Glyph = (char)0xEFA5;
+                add(tpRow);
                 if (replacing)
                 {
                     var search = Switch("dockbar.search", true, null);
