@@ -263,14 +263,44 @@ namespace Tyg
                 if (app != null && app.GetValue(Entry) != null) app.SetValue(Entry, ApprovedEnabledBytes, RegistryValueKind.Binary);
         }
 
-        // Keep existing enabled entry pointing to the current Tyg.exe after move or rename
+        // Exe path out of a Run command: quoted, or up to ".exe"
+        internal static string ExeOf(string command)
+        {
+            string c = (command ?? "").Trim();
+            if (c.StartsWith("\"", StringComparison.Ordinal))
+            {
+                int end = c.IndexOf('"', 1);
+                return end > 1 ? c.Substring(1, end - 1) : c.Trim('"');
+            }
+            int exe = c.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+            return exe > 0 ? c.Substring(0, exe + 4) : c;
+        }
+
+        // Under %TEMP%: test builds and unpacked downloads, gone after a cleanup
+        internal static bool InTemp(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            try
+            {
+                string temp = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                return Path.GetFullPath(path).StartsWith(temp, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception) { return false; }
+        }
+
+        // Follows Tyg.exe after a move or rename. Another copy never takes the entry over
+        // while the registered exe still exists, and a copy in %TEMP% never does
         internal static bool SyncPath(string exePath = null, string runPath = DefaultRunPath, string approvedPath = DefaultApprovedPath)
         {
             if (runPath == DefaultRunPath && Settings.TestMode) return false;
             string cur = Command(runPath);
             if (string.IsNullOrEmpty(cur) || !ApprovedEnabled(approvedPath)) return false;
-            string want = QuoteExe(exePath ?? System.Windows.Forms.Application.ExecutablePath);
+            string exe = exePath ?? System.Windows.Forms.Application.ExecutablePath;
+            string want = QuoteExe(exe);
             if (string.Equals(cur, want, StringComparison.OrdinalIgnoreCase)) return false;
+            if (InTemp(exe)) return false;
+            string registered = ExeOf(cur);
+            if (File.Exists(registered) && !InTemp(registered)) return false;
             using (var run = SubKey(runPath, true)) run.SetValue(Entry, want);
             Log.Write("autostart: path updated");
             return true;

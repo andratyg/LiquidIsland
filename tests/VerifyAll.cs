@@ -225,6 +225,34 @@ static class VerifyAll
             Check(moved && !same && (string)InvokeStatic(autoType, "Command", runPath) == "\"D:\\Moved\\Tyg.exe\"",
                 "AutoStart: SyncPath updates moved exe path once");
 
+            Check((string)InvokeStatic(autoType, "ExeOf", @"""C:\A B\Tyg.exe"" --x") == @"C:\A B\Tyg.exe" &&
+                  (string)InvokeStatic(autoType, "ExeOf", @"C:\Apps\Tyg.exe --x") == @"C:\Apps\Tyg.exe",
+                "AutoStart: ExeOf reads quoted and bare Run commands");
+
+            string tempExe = Path.Combine(Path.GetTempPath(), "TygAutoStartTest_" + Guid.NewGuid().ToString("N") + ".exe");
+            string liveExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "notepad.exe");
+            try
+            {
+                File.WriteAllText(tempExe, "");
+                // A test copy in %TEMP% never takes the entry
+                bool tookTemp = (bool)InvokeStatic(autoType, "SyncPath", tempExe, runPath, appPath);
+                Check(!tookTemp && (string)InvokeStatic(autoType, "Command", runPath) == @"""D:\Moved\Tyg.exe""",
+                    "AutoStart: SyncPath ignores a copy running from %TEMP%");
+
+                // The registered exe still exists: a second copy elsewhere leaves it alone
+                InvokeStatic(autoType, "SetEnabled", true, liveExe, runPath, appPath);
+                bool stole = (bool)InvokeStatic(autoType, "SyncPath", @"E:\Copy\Tyg.exe", runPath, appPath);
+                Check(!stole && (string)InvokeStatic(autoType, "Command", runPath) == "\"" + liveExe + "\"",
+                    "AutoStart: SyncPath keeps an entry whose exe still exists");
+
+                // Registered in %TEMP%: the real copy takes it back even though the temp file exists
+                InvokeStatic(autoType, "SetEnabled", true, tempExe, runPath, appPath);
+                bool rescued = (bool)InvokeStatic(autoType, "SyncPath", @"D:\Moved\Tyg.exe", runPath, appPath);
+                Check(rescued && (string)InvokeStatic(autoType, "Command", runPath) == @"""D:\Moved\Tyg.exe""",
+                    "AutoStart: SyncPath moves an entry off %TEMP% to the real copy");
+            }
+            finally { try { File.Delete(tempExe); } catch (Exception) { } }
+
             using (var appKey = Registry.CurrentUser.CreateSubKey(appPath))
                 appKey.SetValue("Tyg", new byte[] { 3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8 }, RegistryValueKind.Binary);
             bool skippedWhenBlocked = !(bool)InvokeStatic(autoType, "SyncPath", @"E:\Other\Tyg.exe", runPath, appPath);
