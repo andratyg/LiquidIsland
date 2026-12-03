@@ -116,7 +116,7 @@ namespace Tyg
         protected override void OnDragEnter(DragEventArgs e)
         {
             base.OnDragEnter(e);
-            if ((!ShelfOn && !ConvertSetting) || !e.Data.GetDataPresent(DataFormats.FileDrop) || PrompterOn) { e.Effect = DragDropEffects.None; return; }
+            if ((!ShelfOn && !ConvertSetting) || !DropIn.Has(e.Data) || PrompterOn) { e.Effect = DragDropEffects.None; return; }
             e.Effect = DragDropEffects.Copy;
             dropTarget = DropTargetAt(e.X, e.Y);
             if (!dropActive) { dropActive = true; dropUtc = DateTime.UtcNow; if (!Anim.Reduced) topGap.Velocity += 60; Kick(); }
@@ -141,7 +141,7 @@ namespace Tyg
         {
             base.OnDragDrop(e);
             dropActive = false;
-            var files = e.Data.GetData(DataFormats.FileDrop) as string[];
+            var files = DropIn.Files(e.Data);
             if (files != null && files.Length > 0 && DropTargetAt(e.X, e.Y) == 1) OpenConvert(files);
             else if (files != null && files.Length > 0)
             {

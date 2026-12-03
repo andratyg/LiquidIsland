@@ -689,6 +689,7 @@ namespace Tyg
                 h = h * 31 + Math.Max(0, homeStats.RamPct);
                 h = h * 31 + (int)Math.Round(homeStats.RamUsedGb * 10);
                 h = h * 31 + Math.Max(0, homeStats.GpuPct);
+                h = h * 31 + Thermal.Format(thermal.MainC).GetHashCode();
                 h = h * 31 + (homeStats.RtssFps > 0 ? homeStats.RtssFps : homeStats.DisplayHz);
                 return h;
             }
@@ -717,7 +718,13 @@ namespace Tyg
                 : null;
             DrawHomeMeter(box.X, box.Y + 24, box.Width, "RAM", homeStats.RamPct, 88, ramRight);
             var bottom = new System.Text.StringBuilder();
-            if (homeStats.GpuPct >= 0) bottom.Append("GPU ").Append(Ink.Percent(homeStats.GpuPct));
+            // Laptop temperature first when a sensor answers
+            if (thermal.Any) bottom.Append(Thermal.Format(thermal.MainC));
+            if (homeStats.GpuPct >= 0)
+            {
+                if (bottom.Length > 0) bottom.Append(" · ");
+                bottom.Append("GPU ").Append(Ink.Percent(homeStats.GpuPct));
+            }
             string fpsOrHz = homeStats.RtssFps > 0
                 ? Lang.F("{0} FPS", homeStats.RtssFps)
                 : (homeStats.DisplayHz > 0 ? homeStats.DisplayHz + " Hz" : "");

@@ -308,7 +308,34 @@ static class VerifyAll
         var islandType = asm.GetType("Tyg.Island", true);
         var ids = (string[])islandType.GetField("DockWidgetIds", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
         var names = (string[])islandType.GetField("DockWidgetNames", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
-        Check(ids.Length == 13 && names.Length == 13, "Telemetry: DockWidgetIds/Names count parity");
+        Check(ids.Length == names.Length && Array.IndexOf(ids, "temp") >= 0, "Telemetry: DockWidgetIds/Names count parity");
+        Check(!(bool)InvokeStatic(islandType, "DockWidgetDefault", "temp"), "Thermal: Dock temperature widget is opt-in");
+        var slotIds = (string[])islandType.GetField("SlotIds", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        var slotNames = (string[])islandType.GetField("SlotNames", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        Check(slotIds.Length == slotNames.Length && Array.IndexOf(slotIds, "temp") >= 0, "Thermal: idle slot offers laptop temperature");
+        Check((bool)InvokeStatic(islandType, "IsPortable", "bar.temp") && (bool)InvokeStatic(islandType, "IsPortable", "dockbar.w.temp") &&
+              (bool)InvokeStatic(islandType, "IsPortable", "temp.warn") && (bool)InvokeStatic(islandType, "IsPortable", "temp.unit") &&
+              (bool)InvokeStatic(islandType, "IsPortable", "temp.limit") && (bool)InvokeStatic(islandType, "IsPortable", "temp.cooldown") &&
+              (bool)InvokeStatic(islandType, "IsPortable", "temp.sound"), "Thermal: temperature settings are portable");
+
+        var thermalType = asm.GetType("Tyg.Thermal", true);
+        var fahr = thermalType.GetField("Fahrenheit", BindingFlags.Public | BindingFlags.Static);
+        fahr.SetValue(null, false);
+        bool celsiusOk = (string)InvokeStatic(thermalType, "Format", 78.4) == "78°C" && (string)InvokeStatic(thermalType, "Format", double.NaN) == "–";
+        fahr.SetValue(null, true);
+        bool fahrOk = (string)InvokeStatic(thermalType, "Format", 100.0) == "212°F" && (int)InvokeStatic(thermalType, "Shown", 85.0) == 185;
+        fahr.SetValue(null, false);
+        Check(celsiusOk && fahrOk, "Thermal: Celsius and Fahrenheit formatting");
+
+        var thermal = Activator.CreateInstance(thermalType, true);
+        Invoke(thermal, "Sample", false);
+        var deadline = DateTime.UtcNow.AddSeconds(8);
+        while (Field<DateTime>(thermal, "ReadUtc") == DateTime.MinValue && DateTime.UtcNow < deadline) System.Threading.Thread.Sleep(50);
+        bool any = GetProp<bool>(thermal, "Any");
+        double main = GetProp<double>(thermal, "MainC");
+        Check(Field<DateTime>(thermal, "ReadUtc") != DateTime.MinValue && (!any || (main > 5 && main < 125)), "Thermal: live read completes without Admin; value sane when present");
+        Console.WriteLine("  thermal: " + (any ? main.ToString("0.0") + " C via " + Field<string>(thermal, "CpuFrom") + Field<string>(thermal, "GpuFrom") : "no sensor"));
+        ((IDisposable)thermal).Dispose();
         ((IDisposable)stats).Dispose();
     }
 

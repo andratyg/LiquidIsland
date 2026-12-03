@@ -195,7 +195,7 @@ namespace Tyg
             {
                 // Cursor and caret moves: only whole windows count
                 if (evt == 0x0B && (idObject != 0 || idChild != 0 || hwnd == IntPtr.Zero)) return;
-                if (evt == 3 && hwnd != IntPtr.Zero) AltTabForeground(hwnd);
+                if (evt == 3 && hwnd != IntPtr.Zero) { AltTabForeground(hwnd); FocusGuard(hwnd); }
                 fsTimer.Stop(); fsTimer.Start(); NudgeFrost(); NudgeDock();
             };
             winHook = Native.SetWinEventHook(3, 3, IntPtr.Zero, winProc, 0, 0, 0);
@@ -332,6 +332,7 @@ namespace Tyg
             if (RapatOn) SafeShut(AbortRapat, "rapat");
             if (tray != null) SafeShut(delegate { tray.Visible = false; tray.Dispose(); }, "tray");
             SafeShut(() => homeStats.Dispose(), "stats");
+            SafeShut(() => thermal.Dispose(), "thermal");
             base.OnFormClosed(e);
         }
 
@@ -1841,6 +1842,7 @@ namespace Tyg
             TickOneShots();
             redraw |= EdgeTick();
             redraw |= RemindTick(nowUtc);
+            redraw |= TempTick(nowUtc);
             RemindSoundTick();
             ThemeTick(nowUtc);
             MemoryWatch();

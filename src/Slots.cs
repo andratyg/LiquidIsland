@@ -3,11 +3,11 @@ using System.Globalization;
 
 namespace Tyg
 {
-    // Idle side slots: clock, date, battery, weather
+    // Idle side slots: clock, date, battery, weather, laptop temperature
     partial class Island
     {
-        public static readonly string[] SlotIds = { "", "clock", "date", "battery", "weather" };
-        public static readonly string[] SlotNames = { "Kosong", "Jam", "Tanggal", "Baterai", "Cuaca" };
+        public static readonly string[] SlotIds = { "", "clock", "date", "battery", "weather", "temp" };
+        public static readonly string[] SlotNames = { "Kosong", "Jam", "Tanggal", "Baterai", "Cuaca", "Suhu laptop" };
 
         string SlotText(string key)
         {
@@ -17,6 +17,8 @@ namespace Tyg
                 case "date": return DateTime.Now.ToString("ddd d", Lang.English ? CultureInfo.InvariantCulture : new CultureInfo("id-ID"));
                 case "battery": return hasBattery ? battery + "%" : "";
                 case "weather": return weather != null ? weather.Temp + "°" : "";
+                // With the unit, unlike the weather's bare degrees
+                case "temp": return thermal.Any ? Thermal.Format(thermal.MainC) : "";
             }
             return "";
         }

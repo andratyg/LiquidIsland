@@ -32,6 +32,7 @@ namespace Tyg
             laps.Clear();
             timerStartUtc = DateTime.UtcNow;
             timerEndUtc = kind == TimerKind.Stopwatch ? DateTime.MaxValue : timerStartUtc + span;
+            if (kind == TimerKind.Focus) FocusBegan(span, false);
             if (kind == TimerKind.Focus) ShowInfo('\0', Lang.T("Fokus ") + (int)span.TotalMinutes + Lang.T(" menit"), Lang.T("selesai ") + Fmt.Hm(timerEndUtc.ToLocalTime()), true);
             else if (kind == TimerKind.Countdown) ShowInfo('\0', Lang.F("Timer {0}", SpanText(span)), Lang.T("selesai ") + Fmt.Hm(timerEndUtc.ToLocalTime()), true);
             Kick();
@@ -62,6 +63,8 @@ namespace Tyg
                 foreach (var n in notifs)
                     if (n.Time >= timerStartUtc) { count++; from.Add(n.Title.Length > 0 ? n.Title : n.AppName); }
             string held = count == 0 ? "" : from.Count > 1 ? Lang.F("{0} pesan dari {1} orang masuk", count, from.Count) : Lang.F("{0} pesan masuk", count);
+            foreach (var extra in new[] { FocusStrayText(), FocusToday() })
+                if (extra.Length > 0) held = held.Length == 0 ? extra : held + " · " + extra;
             var t = ShowToast(View.Info, count > 0 ? 8 : 3.2, 3, count > 0, true);
             if (t == null) return;
             EyesReact(EyeMood.Happy, 0);
@@ -133,7 +136,7 @@ namespace Tyg
             Chime();
             if (timerKind == TimerKind.Focus)
             {
-                int rest = Math.Max(1, settings.GetInt("focus.break", 5));
+                int rest = FocusFinished();
                 timerKind = TimerKind.Break;
                 timerStartUtc = now;
                 timerEndUtc = now.AddMinutes(rest);
@@ -141,6 +144,7 @@ namespace Tyg
             }
             else if (timerKind == TimerKind.Break)
             {
+                if (FocusNextCycle(now)) return true;
                 timerKind = TimerKind.Off;
                 ShowNotice('\0', Lang.T("Istirahat selesai"), Lang.T("siap fokus lagi"));
             }

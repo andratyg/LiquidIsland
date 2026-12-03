@@ -1313,6 +1313,20 @@ namespace Tyg
                         int[] unplugAt = { 0, 80, 85, 90 };
                         add(Row(Lang.T("Ingatkan cabut charger"), Lang.T("Menjaga umur baterai"), Popup(new[] { Lang.T("Mati"), "80%", "85%", "90%" }, Math.Max(0, Array.IndexOf(unplugAt, settings.GetInt("battery.unplug", 0))), i => { settings.Set("battery.unplug", unplugAt[i]); settings.Save(); })));
                         add(Row(Lang.T("Flashdisk"), Lang.T("Saat dicolok, dengan tombol Buka dan Keluarkan"), Switch("drives", true, null)));
+                        cap(Lang.T("Suhu laptop"));
+                        bool tempWarn = settings.GetBool("temp.warn", true);
+                        add(Row(Lang.T("Peringatan panas berlebih"), island.TempTip(), Switch("temp.warn", true, v => { island.SetFlag("temp.warn", v); Relayout(); })));
+                        add(Row(Lang.T("Satuan suhu"), null, Seg(new[] { "°C", "°F" }, settings.Get("temp.unit", "c") == "f" ? 1 : 0, i => { Thermal.Fahrenheit = i == 1; island.SetChoice("temp.unit", i == 1 ? "f" : "c"); Relayout(); })));
+                        var tempLimit = Slider(70, 95, 1, settings.GetInt("temp.limit", 85), v => Thermal.Format(v), v => { settings.Set("temp.limit", v); settings.Save(); });
+                        tempLimit.Enabled = tempWarn;
+                        add(Row(Lang.T("Batas peringatan"), Lang.T("Muncul setelah dua bacaan berturut-turut di atas batas"), tempLimit));
+                        var tempCool = Popup(Array.ConvertAll(TempCooldowns, m => Lang.F("{0} menit", m)), Math.Max(0, Array.IndexOf(TempCooldowns, settings.GetInt("temp.cooldown", 5))), i => { settings.Set("temp.cooldown", TempCooldowns[i]); settings.Save(); });
+                        tempCool.Enabled = tempWarn;
+                        add(Row(Lang.T("Ingatkan lagi tiap"), Lang.T("Selama masih panas; dianggap reda setelah turun 3°C di bawah batas"), tempCool));
+                        var tempSound = Switch("temp.sound", false, null);
+                        tempSound.Enabled = tempWarn;
+                        add(Row(Lang.T("Suara peringatan"), null, tempSound));
+                        add(Row(Lang.T("Coba peringatan"), Lang.T("Tampilan dan suara yang sama dengan peringatan asli"), Button(Lang.T("Uji peringatan"), false, delegate { island.TestTempWarn(); })));
                         cap(Lang.T("Lainnya"));
                         add(Row(Lang.T("Kelas yang berlangsung"), null, Switch("class.island", true, null)));
                         add(Row(Lang.T("Progres unduhan"), null, Switch("downloads", true, null)));
@@ -1458,6 +1472,10 @@ namespace Tyg
                         cap(Lang.T("Timer"));
                         add(Row(Lang.T("Tahan notifikasi saat fokus"), Lang.T("Dirangkum saat fokus selesai; pengirim prioritas tetap muncul"), Switch("focus.hold", true, null)));
                         add(Row(Lang.T("Istirahat fokus"), null, Slider(1, 30, 1, settings.GetInt("focus.break", 5), v => v + Lang.T(" menit"), v => { settings.Set("focus.break", v); settings.Save(); })));
+                        add(Row(Lang.T("Siklus fokus otomatis"), Lang.T("Sesudah istirahat, fokus berikutnya mulai sendiri"), Switch("focus.cycle", false, null)));
+                        add(Row(Lang.T("Istirahat panjang"), Lang.T("Tiap 4 sesi saat siklus nyala"), Slider(10, 30, 5, settings.GetInt("focus.long", 15), v => v + Lang.T(" menit"), v => { settings.Set("focus.long", v); settings.Save(); })));
+                        add(Row(Lang.T("Penjaga fokus"), Lang.T("Diingatkan saat membuka aplikasi atau situs pengganggu"), Switch("focus.guard", false, null)));
+                        add(ListRow(Lang.T("Aplikasi pengganggu"), Lang.T("Nama aplikasi atau situs, Enter menyimpan"), "focus.apps", Lang.T("youtube, instagram, discord")));
                         break;
                     case "access":
                         add(Row(Lang.T("Tampil di rekaman layar"), Lang.T("Ikut screenshot dan screen share, tanpa efek kaca"), Switch("capture.show", false, null)));
