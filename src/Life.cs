@@ -69,6 +69,7 @@ namespace Tyg
             notifWatcher.Updated += (access, list) => Post(() => ToastsRead(access, list));
             media.Start();
             volume.Start();
+            ApplyVolumeKeys();
             net.Start();
             privacy.Start();
             notifWatcher.Enabled = NotifOn;

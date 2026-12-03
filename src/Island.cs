@@ -327,6 +327,7 @@ namespace Tyg
             SafeShut(CloseMirror, "mirror");
             SafeShut(CloseConvert, "convert");
             SafeShut(StopDictate, "dictate");
+            SafeShut(StopVolumeKeys, "volume keys");
             hearTick.Stop();
             SafeShut(StopHear, "hear");
             if (RapatOn) SafeShut(AbortRapat, "rapat");

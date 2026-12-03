@@ -81,6 +81,7 @@ static class VerifyAll
             TestUpdate(asm);
             TestAltTab(asm);
             TestTouchpad(asm);
+            TestVolumeKeys(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -365,6 +366,43 @@ static class VerifyAll
         Console.WriteLine("  thermal: " + (any ? main.ToString("0.0") + " C via " + Field<string>(thermal, "CpuFrom") + Field<string>(thermal, "GpuFrom") : "no sensor"));
         ((IDisposable)thermal).Dispose();
         ((IDisposable)stats).Dispose();
+    }
+
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, int flags, IntPtr extra);
+
+    static void TestVolumeKeys(Assembly asm)
+    {
+        Console.WriteLine("--- Volume keys ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Func<uint, int?> step = vk => (int?)InvokeStatic(islandType, "VolumeKeyStep", vk);
+        Check(step(0xAF) == 1 && step(0xAE) == -1 && step(0xAD) == 0 && step(0x41) == null && step(0xB3) == null,
+              "Volume keys: up, down and mute map to a step; other keys and media keys do not");
+        Func<uint, bool, bool, bool> takes = (vk, ready, shown) => (bool)InvokeStatic(islandType, "TakesVolumeKey", vk, ready, shown);
+        Check(takes(0xAF, true, true) && takes(0xAD, true, true), "Volume keys: taken while the island can show the change");
+        Check(!takes(0xAF, false, true) && !takes(0xAE, true, false) && !takes(0x41, true, true),
+              "Volume keys: left to Windows without a speaker or with the island out of sight");
+        Check((bool)InvokeStatic(islandType, "IsPortable", "keys.volume"), "Volume keys: setting is portable");
+        var watcher = asm.GetType("Tyg.VolumeWatcher", true);
+        Check(watcher.GetMethod("Step", new[] { typeof(int) }) != null && watcher.GetProperty("Ready") != null, "Volume keys: watcher steps the speaker and says when it can");
+
+        // Live hook on F24, which nothing uses: a vendor tool's injected key is seen only when asked for
+        var keyThread = asm.GetType("Tyg.KeyThread", true);
+        var filterType = keyThread.GetNestedType("Filter", BindingFlags.Public | BindingFlags.NonPublic);
+        foreach (bool injected in new[] { true, false })
+        {
+            int seen = 0;
+            Func<uint, bool, bool> fn = (vk, up) => { if (vk != 0x87) return false; Interlocked.Increment(ref seen); return true; };
+            var filter = Delegate.CreateDelegate(filterType, fn.Target, fn.Method);
+            var kt = Activator.CreateInstance(keyThread, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { "verify keys", filter, injected }, null);
+            keyThread.GetMethod("Start").Invoke(kt, null);
+            keybd_event(0x87, 0, 0, IntPtr.Zero);
+            keybd_event(0x87, 0, 2, IntPtr.Zero);
+            var until = DateTime.UtcNow.AddSeconds(2);
+            while (seen < 2 && DateTime.UtcNow < until) Thread.Sleep(20);
+            if (!injected) Thread.Sleep(200);
+            keyThread.GetMethod("Stop").Invoke(kt, null);
+            Check(injected ? seen == 2 : seen == 0, injected ? "Volume keys: hook takes injected keys when asked" : "Volume keys: other hooks still skip injected keys");
+        }
     }
 
     static void TestNotes(Assembly asm, string expectedTygDir)

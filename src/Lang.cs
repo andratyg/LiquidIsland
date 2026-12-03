@@ -1095,6 +1095,8 @@ namespace Tyg
             { "Gambar yang disalin tampil di island", "Copied images show on the island" },
             { "bahasa input", "input language" },
             { "HUD saat layout keyboard berganti", "HUD when the keyboard layout changes" },
+            { "Tombol volume", "Volume keys" },
+            { "HUD Tyg menggantikan pop-up volume Windows", "Tyg's HUD replaces the Windows volume pop-up" },
             { "pandang jauh 20 detik", "look far for 20 seconds" },
             { "sesi agen baru memakainya", "new agent sessions use it" },
             { "terhubung", "connected" },

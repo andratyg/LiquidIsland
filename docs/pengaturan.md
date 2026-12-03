@@ -35,7 +35,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 - **Musik**: lirik di island, jendela lirik, lirik online, visualizer, dan lagu favorit (tautan YouTube yang diputar saat kamu bilang "putar lagu biasa").
 - **Pesan**: notifikasi pesan dan isinya, aplikasi chat tambahan, pengirim prioritas (nama atau kata yang tetap muncul saat Senyap dan rapat). Banner pesan (Otomatis atau Tyg) dan mode berbagi layar (Otomatis, Nyala, Mati). **Tyg penerima utama** mematikan banner Windows untuk aplikasi chat, panggilan, dan Snipping Tool sekali klik (notifikasinya tetap di pusat notifikasi untuk dibaca Tyg), dan **Kembalikan banner Windows** membatalkannya.
-- **Sistem**: HUD Caps Lock, Num Lock dan Scroll Lock, bahasa input; pengingat cabut charger di 80, 85, atau 90%, flashdisk; suhu laptop (peringatan panas berlebih, satuan °C atau °F, batas 70 sampai 95°C, ingatkan lagi tiap 1, 3, 5, atau 10 menit, suara, dan tombol uji); kelas yang berlangsung, progres unduhan, mode rapat.
+- **Sistem**: HUD Caps Lock, Num Lock dan Scroll Lock, bahasa input, tombol volume (HUD Tyg menggantikan pop-up volume Windows); pengingat cabut charger di 80, 85, atau 90%, flashdisk; suhu laptop (peringatan panas berlebih, satuan °C atau °F, batas 70 sampai 95°C, ingatkan lagi tiap 1, 3, 5, atau 10 menit, suara, dan tombol uji); kelas yang berlangsung, progres unduhan, mode rapat.
 - **Rak dan berkas**: rak berkas, simpan isi rak, kosongkan rak otomatis; ubah format, riwayat clipboard, preview screenshot.
 - **Agen**: hubungkan atau lepas tiap agent, satu sakelar **Kuota agent** untuk kuota semua agent, suara saat agen minta izin atau selesai dan saat `--run` selesai (suara bawaan Windows, diam saat Senyap atau layar penuh), port server hook (termasuk **Ganti port acak**), dan berapa lama izin ditahan.
 - **Dikte**: nyalakan dikte, tombol yang ditahan (Ctrl kanan atau Alt kanan), bahasa ucapan, mesin dikte (diatur di halaman AI; tombol **Siapkan** muncul kalau belum siap), perintah suara (**Dengarkan terus**, **Perintah bebas setelah Tyg**, **Wajib sebut Tyg**, **Peredam gema**, **Kepekaan panggilan Tyg / Tyaga**; Dengarkan terus baru bisa dinyalakan kalau Windows punya pengenal ucapan Inggris, lewat baris **Pasang pengenal ucapan**), kamus dan snippet, buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik, rekam rapat, ringkasan dan to-do, folder transkrip, serta hitungan kata.
@@ -155,6 +155,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `drives` | `1` | Flashdisk dicolok dan dikeluarkan |
 | `meeting` | `1` | Mode rapat |
 | `keys.caps`, `keys.num`, `keys.lang` | `1`, `0`, `1` | HUD Caps Lock, HUD Num Lock dan Scroll Lock, HUD bahasa input |
+| `keys.volume` | `1` | Tombol volume diurus Tyg: HUD Tyg tampil, pop-up volume Windows tidak |
 | `battery.unplug` | `0` | Ingatkan cabut charger di `80`, `85`, atau `90` persen; `0` mati |
 | `temp.warn` | `1` | Peringatan panas berlebih; bila mati bersama semua tampilan suhu, suhu tidak dibaca sama sekali |
 | `temp.unit` | `c` | Satuan suhu: `c` atau `f` |
