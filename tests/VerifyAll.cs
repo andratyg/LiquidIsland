@@ -80,6 +80,7 @@ static class VerifyAll
             TestTopBarAndSettings(asm);
             TestUpdate(asm);
             TestAltTab(asm);
+            TestAltTabLook(asm);
             TestTouchpad(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
@@ -645,6 +646,234 @@ static class VerifyAll
         {
             dryField.SetValue(null, prevDry);
         }
+    }
+
+    static void TestAltTabLook(Assembly asm)
+    {
+        Console.WriteLine("--- Alt+Tab look ---");
+        var lookType = asm.GetType("Tyg.AltTabLook", true);
+        var settingsType = asm.GetType("Tyg.Settings", true);
+        var islandType = asm.GetType("Tyg.Island", true);
+        var cardType = asm.GetType("Tyg.Island+AltTabCard", true);
+        var itemType = asm.GetType("Tyg.AltTabItem", true);
+        var winType = asm.GetType("Tyg.DockWin", true);
+        var dockType = asm.GetType("Tyg.Island+DockWindow", true);
+        var keyType = asm.GetType("Tyg.AltTabKey", true);
+
+        var settings = Activator.CreateInstance(settingsType);
+        var lookKeys = (string[])lookType.GetField("Keys", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        foreach (var k in lookKeys) Invoke(settings, "Remove", k);
+
+        var def = InvokeStatic(lookType, "From", settings);
+        Check(Field<string>(def, "Layout") == "cards" && Field<string>(def, "Motion") == "rise" && Field<string>(def, "Place") == "center" &&
+              Field<string>(def, "Screen") == "window" && Field<int>(def, "Size") == 100 && Field<int>(def, "Radius") == 22 && Field<int>(def, "PerRow") == 6,
+            "AltTabLook: defaults match the original switcher");
+
+        Invoke(settings, "Set", "dockbar.alttab.layout", "banana");
+        Invoke(settings, "Set", "dockbar.alttab.size", "500");
+        Invoke(settings, "Set", "dockbar.alttab.radius", "-4");
+        Invoke(settings, "Set", "dockbar.alttab.perrow", "40");
+        Invoke(settings, "Set", "dockbar.alttab.anim", "ZOOM");
+        Invoke(settings, "Set", "dockbar.alttab.pos", "bottom");
+        Invoke(settings, "Set", "dockbar.alttab.monitor", "cursor");
+        var odd = InvokeStatic(lookType, "From", settings);
+        Check(Field<string>(odd, "Layout") == "cards" && Field<int>(odd, "Size") == 140 && Field<int>(odd, "Radius") == 0 &&
+              Field<int>(odd, "PerRow") == 10 && Field<string>(odd, "Motion") == "zoom" && Field<string>(odd, "Place") == "bottom" &&
+              Field<string>(odd, "Screen") == "cursor",
+            "AltTabLook: unknown values fall back, numbers clamp, case is ignored");
+        foreach (var k in lookKeys) Invoke(settings, "Remove", k);
+
+        Func<int, int, int, int, int> grid = (count, cols, cur, dir) => (int)InvokeStatic(lookType, "GridStep", count, cols, cur, dir);
+        Check(grid(8, 3, 1, 1) == 4 && grid(8, 3, 7, 1) == 1 && grid(8, 3, 1, -1) == 7 && grid(8, 3, 2, -1) == 5 &&
+              grid(8, 3, 5, 1) == 2 && grid(4, 6, 3, 1) == 0 && grid(4, 6, 0, -1) == 3,
+            "AltTabLook: GridStep moves by rows and wraps within the column");
+
+        const int WM_SYSKEYDOWN = 0x104, VkTab = 0x09, VkLAlt = 0xA4, VkUp = 0x26, VkDown = 0x28;
+        var key = Activator.CreateInstance(keyType);
+        var now = DateTime.UtcNow;
+        Invoke(key, "OnKey", WM_SYSKEYDOWN, VkLAlt, 0x20, false, false, false, true, now);
+        Invoke(key, "OnKey", WM_SYSKEYDOWN, VkTab, 0x20, false, false, false, true, now.AddMilliseconds(10));
+        object dUp = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkUp, 0x20, false, false, false, true, now.AddMilliseconds(20));
+        object dDown = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkDown, 0x20, false, false, false, true, now.AddMilliseconds(30));
+        Check(Field<bool>(dUp, "Swallow") && Field<object>(dUp, "Cmd").ToString() == "Up" &&
+              Field<bool>(dDown, "Swallow") && Field<object>(dDown, "Cmd").ToString() == "Down",
+            "AltTabLook: Up and Down arrows reach the switcher as row moves");
+
+        var dryField = dockType.GetField("Dry", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        bool prevDry = (bool)dryField.GetValue(null);
+        dryField.SetValue(null, true);
+        try
+        {
+            var island = FormatterServices.GetUninitializedObject(islandType);
+            SetField(island, "settings", settings);
+            var win = Activator.CreateInstance(winType);
+            SetField(win, "H", new IntPtr(201));
+            SetField(win, "Exe", @"C:\Windows\notepad.exe");
+            SetField(win, "Title", "a.txt - Notepad");
+            var items = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(itemType));
+            for (int i = 0; i < 8; i++)
+            {
+                var it = Activator.CreateInstance(itemType);
+                SetField(it, "Win", win);
+                SetField(it, "Key", "key:" + i);
+                SetField(it, "AppName", "Notepad");
+                SetField(it, "Title", "Window " + i);
+                items.Add(it);
+            }
+
+            var card = (Form)Activator.CreateInstance(cardType, island, null);
+            Func<float[]> lay = () =>
+            {
+                Invoke(card, "SetupDryLayout", 1920, 1080, 1.0f, items, 1);
+                return new[] { (float)GetProp<int>(card, "VisibleCount"), GetProp<float>(card, "CapsuleWidthDip"), GetProp<float>(card, "CapsuleHeightDip") };
+            };
+
+            var cards = lay();
+            Invoke(settings, "Set", "dockbar.alttab.layout", "icons");
+            var icons = lay();
+            Check(icons[0] == 6 && icons[1] < cards[1] && icons[2] < cards[2],
+                "AltTabLook: Ikon layout is a smaller strip than Kartu");
+
+            Invoke(settings, "Set", "dockbar.alttab.layout", "grid");
+            Invoke(settings, "Set", "dockbar.alttab.perrow", "4");
+            var grid4 = lay();
+            Check(grid4[0] == 8 && GetProp<int>(card, "Columns") == 4 && grid4[2] > cards[2] && grid4[1] < cards[1],
+                "AltTabLook: Grid wraps 8 windows into 4 columns and 2 rows");
+            Invoke(card, "MoveRow", 1);
+            Check(GetProp<int>(card, "SelectedIndex") == 5,
+                "AltTabLook: Down in Grid jumps one row");
+
+            Invoke(settings, "Set", "dockbar.alttab.layout", "cards");
+            Invoke(settings, "Set", "dockbar.alttab.perrow", "3");
+            var three = lay();
+            Check(three[0] == 3 && three[1] < cards[1],
+                "AltTabLook: Kartu per baris caps the visible cards");
+
+            Invoke(settings, "Remove", "dockbar.alttab.perrow");
+            Invoke(settings, "Set", "dockbar.alttab.size", "140");
+            var big = lay();
+            Invoke(settings, "Set", "dockbar.alttab.size", "70");
+            var small = lay();
+            Check(big[1] > cards[1] && big[2] > cards[2] && small[1] < cards[1] && small[2] < cards[2],
+                "AltTabLook: Ukuran scales the whole switcher");
+
+            // Radius rendering and animation behavior (rise, fade, zoom, none)
+            Invoke(settings, "Set", "dockbar.alttab.size", "100");
+            Invoke(settings, "Set", "dockbar.alttab.radius", "0");
+            lay();
+            Check((float)Invoke(card, "CapsuleRadius") == 0f && (float)Invoke(card, "CardRadius") == 0f,
+                "AltTabLook: radius 0 produces square corners");
+            Invoke(settings, "Set", "dockbar.alttab.radius", "32");
+            lay();
+            Check((float)Invoke(card, "CapsuleRadius") > 22f,
+                "AltTabLook: radius 32 rounds capsule corners further");
+
+            var openSpring = Field<object>(card, "open");
+            Invoke(openSpring, "Snap", 0.5f);
+            Invoke(settings, "Set", "dockbar.alttab.anim", "rise");
+            lay();
+            Invoke(openSpring, "Snap", 0.5f);
+            int riseMid = (int)Invoke(card, "Rise");
+            Invoke(settings, "Set", "dockbar.alttab.anim", "fade");
+            lay();
+            Invoke(openSpring, "Snap", 0.5f);
+            int fadeMid = (int)Invoke(card, "Rise");
+            Invoke(settings, "Set", "dockbar.alttab.anim", "zoom");
+            lay();
+            float zoomMid = (float)Invoke(card, "ZoomFactor", 0.5f);
+            Invoke(settings, "Set", "dockbar.alttab.anim", "none");
+            lay();
+            Check(riseMid > 0 && fadeMid == 0 && zoomMid < 0.96f && (bool)Invoke(card, "get_InstantMotion"),
+                "AltTabLook: rise, fade, zoom, and none motions diverge cleanly");
+
+            // Position placement ordering: top < center < bottom
+            var monRect = new Rectangle(0, 0, 1920, 1080);
+            var workRect = new Rectangle(0, 34, 1920, 1046);
+            Func<string, int> placeY = pos =>
+            {
+                Invoke(settings, "Set", "dockbar.alttab.pos", pos);
+                lay();
+                int leftOut;
+                var args = new object[] { monRect, workRect, 600, 210, 0 };
+                var mi = cardType.GetMethod("ComputePlacement", BindingFlags.NonPublic | BindingFlags.Instance);
+                dryField.SetValue(null, false);
+                try { mi.Invoke(card, args); } finally { dryField.SetValue(null, true); }
+                leftOut = (int)args[4];
+                return Field<int>(card, "baseY") + (leftOut >= 0 ? 0 : 0);
+            };
+            int topY = placeY("top"), centerY = placeY("center"), bottomY = placeY("bottom");
+            Check(topY >= 48 && topY < centerY && centerY < bottomY && bottomY <= 1080 - 210 - 12,
+                "AltTabLook: top, center, and bottom positions respect work area");
+
+            // PrefsDock controls persist all Alt+Tab settings and disable when turned off
+            var prefsWinType = asm.GetType("Tyg.Island+PrefsWindow", true);
+            var kitRowType = asm.GetType("Tyg.KitRow", true);
+            using (var pw = (Form)Activator.CreateInstance(prefsWinType, island))
+            {
+                Action<string> cap = delegate { };
+                var rowListType = typeof(List<>).MakeGenericType(kitRowType);
+                var typedList = Activator.CreateInstance(rowListType);
+                var typedAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), typedList, rowListType.GetMethod("Add"));
+                SetField(pw, "building", false);
+                Invoke(pw, "DockRows", cap, typedAdd);
+
+                var fields = new Dictionary<string, Control>();
+                foreach (var r in (System.Collections.IEnumerable)typedList)
+                {
+                    string title = Field<string>(r, "Title");
+                    var ctrl = Field<Control>(r, "Field");
+                    if (!string.IsNullOrEmpty(title) && ctrl != null) fields[title] = ctrl;
+                }
+
+                Invoke(fields["Pengelompokan Alt+Tab"], "Pick", 1);
+                Invoke(fields["Bentuk Alt+Tab"], "Pick", 2);
+                Invoke(fields["Ukuran Alt+Tab"], "Set", 130);
+                Invoke(fields["Sudut Alt+Tab"], "Set", 10);
+                Invoke(fields["Kartu per baris"], "Set", 8);
+                Invoke(fields["Animasi Alt+Tab"], "Pick", 2);
+                Invoke(fields["Posisi Alt+Tab"], "Pick", 2);
+                Invoke(fields["Layar tampil"], "Pick", 1);
+
+                Check((string)Invoke(settings, "Get", "dockbar.alttab.group", "") == "app" &&
+                      (string)Invoke(settings, "Get", "dockbar.alttab.layout", "") == "grid" &&
+                      (int)Invoke(settings, "GetInt", "dockbar.alttab.size", 0) == 130 &&
+                      (int)Invoke(settings, "GetInt", "dockbar.alttab.radius", -1) == 10 &&
+                      (int)Invoke(settings, "GetInt", "dockbar.alttab.perrow", 0) == 8 &&
+                      (string)Invoke(settings, "Get", "dockbar.alttab.anim", "") == "zoom" &&
+                      (string)Invoke(settings, "Get", "dockbar.alttab.pos", "") == "bottom" &&
+                      (string)Invoke(settings, "Get", "dockbar.alttab.monitor", "") == "cursor" &&
+                      fields["Pratinjau pengalih jendela"].Enabled,
+                    "AltTabLook: PrefsDock controls persist all Alt+Tab look and grouping settings");
+
+                Invoke(settings, "Set", "dockbar.alttab", (object)false);
+                var offList = Activator.CreateInstance(rowListType);
+                var offAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), offList, rowListType.GetMethod("Add"));
+                Invoke(pw, "DockRows", cap, offAdd);
+                bool allDisabled = true;
+                string[] dependentTitles = { "Pratinjau pengalih jendela", "Pengelompokan Alt+Tab", "Bentuk Alt+Tab", "Ukuran Alt+Tab", "Sudut Alt+Tab", "Kartu per baris", "Animasi Alt+Tab", "Posisi Alt+Tab", "Layar tampil" };
+                var offFields = new Dictionary<string, Control>();
+                foreach (var r in (System.Collections.IEnumerable)offList)
+                {
+                    string title = Field<string>(r, "Title");
+                    var ctrl = Field<Control>(r, "Field");
+                    if (!string.IsNullOrEmpty(title) && ctrl != null) offFields[title] = ctrl;
+                }
+                foreach (var dt in dependentTitles) allDisabled &= !offFields[dt].Enabled;
+                Check(allDisabled, "AltTabLook: turning Alt+Tab off disables all dependent look controls");
+            }
+
+            Invoke(card, "CloseNow");
+            card.Dispose();
+        }
+        finally
+        {
+            dryField.SetValue(null, prevDry);
+            foreach (var k in lookKeys) Invoke(settings, "Remove", k);
+        }
+
+        bool allPortable = true;
+        foreach (var k in lookKeys) allPortable &= (bool)InvokeStatic(islandType, "IsPortable", k);
+        Check(lookKeys.Length == 7 && allPortable, "AltTabLook: all 7 look keys travel with exported settings");
     }
 
     static void TestAltTab(Assembly asm)

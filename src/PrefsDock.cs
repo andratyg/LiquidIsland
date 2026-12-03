@@ -134,16 +134,6 @@ namespace Tyg
                 var binRow = Row(Lang.T("Recycle Bin di Dock"), Lang.T("Jatuhkan berkas untuk membuangnya; klik kanan untuk mengosongkan"), binOn);
                 binRow.Glyph = (char)0xE74D;
                 add(binRow);
-                bool altTabOn = settings.GetBool("dockbar.alttab", true);
-                var altTabRow = Row(Lang.T("Pengganti Alt+Tab gaya macOS"), Lang.T("Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela"), Switch("dockbar.alttab", true, v => { island.SetFlag("dockbar.alttab", v); Relayout(); }));
-                altTabRow.Glyph = (char)0xE737;
-                add(altTabRow);
-                string altGroup = settings.Get("dockbar.alttab.group", "win");
-                var altGroupSeg = Seg(new[] { Lang.T("Per jendela"), Lang.T("Per aplikasi") }, altGroup == "app" ? 1 : 0, i => island.SetDockChoice("dockbar.alttab.group", i == 1 ? "app" : "win"));
-                altGroupSeg.Enabled = altTabOn;
-                var altGroupRow = Row(Lang.T("Pengelompokan Alt+Tab"), Lang.T("Tampilkan kartu untuk setiap jendela terbuka, atau satu kartu per aplikasi"), altGroupSeg);
-                altGroupRow.Glyph = (char)0xE8A9;
-                add(altGroupRow);
                 string tpMode = settings.Get("dockbar.touchpad", "auto");
                 int tpIdx = tpMode == "off" ? 0 : tpMode == "always" ? 2 : 1;
                 var tpRow = Row(Lang.T("Gestur 3 jari touchpad"), Lang.T("Geser kiri atau kanan untuk ganti jendela, atas untuk semua jendela, bawah untuk desktop"), Seg(new[] { Lang.T("Mati"), Lang.T("Otomatis"), Lang.T("Selalu") }, tpIdx, i => island.SetDockChoice("dockbar.touchpad", i == 0 ? "off" : i == 2 ? "always" : "auto")));
@@ -163,6 +153,76 @@ namespace Tyg
                     winkeyRow.Glyph = (char)0xE765;
                     add(winkeyRow);
                 }
+
+                cap("Alt+Tab");
+                bool altTabOn = settings.GetBool("dockbar.alttab", true);
+                var altLook = AltTabLook.From(settings);
+                var altTabRow = Row(Lang.T("Pengganti Alt+Tab gaya macOS"), Lang.T("Kapsul kaca dengan kartu ikon dan pratinjau langsung per jendela"), Switch("dockbar.alttab", true, v => { island.SetFlag("dockbar.alttab", v); Relayout(); }));
+                altTabRow.Glyph = (char)0xE737;
+                add(altTabRow);
+
+                var altPreviewBtn = Button(Lang.T("Pratinjau"), false, delegate { island.PreviewAltTab(); });
+                altPreviewBtn.Enabled = altTabOn;
+                var altPreviewRow = Row(Lang.T("Pratinjau pengalih jendela"), Lang.T("Tampilkan sementara dengan setelan bentuk, ukuran, dan animasi saat ini"), altPreviewBtn);
+                altPreviewRow.Glyph = '\uE890';
+                add(altPreviewRow);
+
+                string altGroup = settings.Get("dockbar.alttab.group", "win");
+                var altGroupSeg = Seg(new[] { Lang.T("Per jendela"), Lang.T("Per aplikasi") }, altGroup == "app" ? 1 : 0, i => island.SetAltTabSetting("dockbar.alttab.group", i == 1 ? "app" : "win", false));
+                altGroupSeg.Enabled = altTabOn;
+                var altGroupRow = Row(Lang.T("Pengelompokan Alt+Tab"), Lang.T("Tampilkan kartu untuk setiap jendela terbuka, atau satu kartu per aplikasi"), altGroupSeg);
+                altGroupRow.Glyph = (char)0xE8A9;
+                add(altGroupRow);
+
+                string[] layoutIds = { AltTabLook.Cards, AltTabLook.Icons, AltTabLook.Grid };
+                int layoutAt = Math.Max(0, Array.IndexOf(layoutIds, altLook.Layout));
+                var altLayoutSeg = Seg(new[] { Lang.T("Kartu"), Lang.T("Ikon"), Lang.T("Grid") }, layoutAt, i => island.SetAltTabSetting("dockbar.alttab.layout", layoutIds[i], false));
+                altLayoutSeg.Enabled = altTabOn;
+                var altLayoutRow = Row(Lang.T("Bentuk Alt+Tab"), Lang.T("Kartu dengan pratinjau langsung, deretan ikon ringkas, atau grid"), altLayoutSeg);
+                altLayoutRow.Glyph = '\uECA5';
+                add(altLayoutRow);
+
+                var altSizeSlider = Slider(AltTabLook.MinSize, AltTabLook.MaxSize, 10, altLook.Size, v => v + "%", v => island.SetAltTabSetting("dockbar.alttab.size", v, false));
+                altSizeSlider.Enabled = altTabOn;
+                var altSizeRow = Row(Lang.T("Ukuran Alt+Tab"), Lang.T("Skala kartu, ikon, dan teks pengalih jendela"), altSizeSlider);
+                altSizeRow.Glyph = '\uE740';
+                add(altSizeRow);
+
+                var altRadiusSlider = Slider(0, AltTabLook.MaxRadius, 2, altLook.Radius, v => v == 0 ? Lang.T("Kotak") : v + " px", v => island.SetAltTabSetting("dockbar.alttab.radius", v, false));
+                altRadiusSlider.Enabled = altTabOn;
+                var altRadiusRow = Row(Lang.T("Sudut Alt+Tab"), Lang.T("Kelengkungan tepi kapsul dan kartu"), altRadiusSlider);
+                altRadiusRow.Glyph = '\uE81E';
+                add(altRadiusRow);
+
+                var altPerRowSlider = Slider(AltTabLook.MinPerRow, AltTabLook.MaxPerRow, 1, altLook.PerRow, v => v.ToString(), v => island.SetAltTabSetting("dockbar.alttab.perrow", v, false));
+                altPerRowSlider.Enabled = altTabOn;
+                var altPerRowRow = Row(Lang.T("Kartu per baris"), Lang.T("Batas kartu sebaris sebelum digulir atau turun ke baris baru"), altPerRowSlider);
+                altPerRowRow.Glyph = '\uE8CB';
+                add(altPerRowRow);
+
+                string[] animIds = { AltTabLook.Rise, AltTabLook.Fade, AltTabLook.Zoom, AltTabLook.None };
+                int animAt = Math.Max(0, Array.IndexOf(animIds, altLook.Motion));
+                var altAnimSeg = Seg(new[] { Lang.T("Timbul"), Lang.T("Pudar"), Lang.T("Zoom"), Lang.T("Tanpa") }, animAt, i => island.SetAltTabSetting("dockbar.alttab.anim", animIds[i], true));
+                altAnimSeg.Enabled = altTabOn;
+                var altAnimRow = Row(Lang.T("Animasi Alt+Tab"), Lang.T("Gerak muncul dan menghilang saat membuka pengalih jendela"), altAnimSeg);
+                altAnimRow.Glyph = '\uE7AD';
+                add(altAnimRow);
+
+                string[] posIds = { AltTabLook.Center, AltTabLook.Top, AltTabLook.Bottom };
+                int posAt = Math.Max(0, Array.IndexOf(posIds, altLook.Place));
+                var altPosSeg = Seg(new[] { Lang.T("Tengah"), Lang.T("Atas"), Lang.T("Bawah") }, posAt, i => island.SetAltTabSetting("dockbar.alttab.pos", posIds[i], false));
+                altPosSeg.Enabled = altTabOn;
+                var altPosRow = Row(Lang.T("Posisi Alt+Tab"), Lang.T("Letak kapsul di layar"), altPosSeg);
+                altPosRow.Glyph = '\uE759';
+                add(altPosRow);
+
+                string[] monIds = { AltTabLook.OnWindow, AltTabLook.OnCursor, AltTabLook.OnPrimary };
+                int monAt = Math.Max(0, Array.IndexOf(monIds, altLook.Screen));
+                var altMonPop = Popup(new[] { Lang.T("Jendela aktif"), Lang.T("Kursor"), Lang.T("Layar utama") }, monAt, i => island.SetAltTabSetting("dockbar.alttab.monitor", monIds[i], false));
+                altMonPop.Enabled = altTabOn;
+                var altMonRow = Row(Lang.T("Layar tampil"), Lang.T("Monitor tempat Alt+Tab muncul pada multi-layar"), altMonPop);
+                altMonRow.Glyph = '\uE7F4';
+                add(altMonRow);
 
                 cap(Lang.T("Widget"));
                 bool dockWidgets = on && (!island.TopBarOn || settings.GetBool("dockbar.topwidgets", false));

@@ -63,7 +63,7 @@ namespace Tyg
                 new[] { "Tema dan warna", TygPrefs + ":look", "tema theme warna color aksen accent gelap dark terang light" },
                 new[] { "Letak dan bentuk", TygPrefs + ":island", "island letak posisi bentuk" },
                 new[] { "Perilaku", TygPrefs + ":behave", "perilaku behavior" },
-                new[] { "Dock dan taskbar", TygPrefs + ":dock", "dock taskbar start" },
+                new[] { "Dock dan taskbar", TygPrefs + ":dock", "dock taskbar start alttab alt+tab switcher pengalih jendela" },
                 new[] { "Musik", TygPrefs + ":music", "musik music lirik lyrics" },
                 new[] { "Rak dan berkas", TygPrefs + ":files", "rak shelf berkas files" },
                 new[] { "Agen", TygPrefs + ":agents", "agen agent claude codex" },

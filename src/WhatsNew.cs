@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.8",
+                Items = new[]
+                {
+                    new[] { "Kustomisasi tampilan & animasi Alt+Tab", "Menambah pengaturan bentuk (Kartu, Ikon, Grid), ukuran, kelengkungan sudut, jumlah kartu per baris, animasi (Timbul, Pudar, Zoom, Tanpa), posisi layar, multi-monitor, serta tombol Pratinjau di Pengaturan > Dock.", "\uE737" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.7",
                 Items = new[]
                 {
