@@ -497,6 +497,7 @@ namespace Tyg
                 if (ShowDisk) sb.Append(dock.DiskSig);
                 if (ShowSystem) sb.Append('|').Append(dock.CpuPct).Append(',').Append(dock.RamPct).Append(',').Append((int)Math.Round(dock.RamUsedGb * 10));
                 if (ShowGpu) sb.Append('|').Append('g').Append(dock.GpuPct);
+                if (ShowTemp) sb.Append('|').Append('t').Append(Thermal.Format(isle.thermal.MainC)).Append(isle.TempLimit);
                 if (ShowFps) sb.Append('|').Append('f').Append(dock.RtssFps).Append(',').Append((int)Math.Round(dock.FrameTimeMs * 10)).Append(',').Append(dock.DisplayHz);
                 foreach (var ic in dock.TrayInline()) sb.Append(ic.Key).Append(ic.BmpStamp);
                 sb.Append(dock.TrayOverflow().Count > 0);
@@ -509,6 +510,7 @@ namespace Tyg
             bool ShowDisk { get { return isle.settings.GetBool("bar.disk", true) && dock.Disks.Length > 0; } }
             bool ShowSystem { get { return isle.settings.GetBool("bar.system", false) && dock.CpuPct >= 0; } }
             bool ShowGpu { get { return isle.settings.GetBool("bar.gpu", false) && dock.GpuPct >= 0; } }
+            bool ShowTemp { get { return isle.settings.GetBool("bar.temp", false) && isle.thermal.Any; } }
             bool ShowFps { get { return isle.settings.GetBool("bar.fps", false) && (dock.RtssFps > 0 || dock.DisplayHz > 0); } }
 
             // Name of the app in front, as its file says
@@ -594,6 +596,7 @@ namespace Tyg
                 if (ShowDisk && x - 34 > minRight) x = DrawDisk(x, cy, H);
                 if (ShowFps) x = DrawFps(x, cy, H, minRight);
                 if (ShowGpu) x = DrawGpu(x, cy, H, minRight);
+                if (ShowTemp) x = DrawTemp(x, cy, H, minRight);
                 if (ShowSystem) x = DrawSystem(x, cy, H, minRight);
                 if (x - 30 > minRight) x = DrawTray(x, cy, H);
                 // Left: Tyg's eyes, optional macOS window dots, the app in bold, then optional menus
@@ -866,6 +869,16 @@ namespace Tyg
                     delegate { Open("taskmgr.exe"); });
             }
 
+            // Amber near the limit, red past it
+            float DrawTemp(float right, float cy, float H, float minRight)
+            {
+                var th = isle.thermal;
+                double c = th.MainC;
+                return DrawBarPair(right, cy, H, minRight, "temp", th.HasCpu ? Lang.T("Suhu") : "GPU", Thermal.Format(c),
+                    p.T.Sub, isle.TempColor(c, p.T),
+                    delegate { isle.BeginInvoke(new Action(delegate { isle.OpenPrefs("system"); })); });
+            }
+
             float DrawFps(float right, float cy, float H, float minRight)
             {
                 bool live = dock.RtssFps > 0;
@@ -1122,6 +1135,7 @@ namespace Tyg
                     : id == "win:min" ? Lang.T("Minimalkan")
                     : id == "win:max" ? ((frontH != IntPtr.Zero && IsZoomed(frontH)) ? Lang.T("Pulihkan ukuran") : Lang.T("Maksimalkan"))
                     : (id == "system" || id == "gpu" || id == "fps") ? dock.WidgetTip("w_" + id)
+                    : id == "temp" ? isle.TempTip()
                     : ic != null ? ic.Tip : null;
                 if (!string.IsNullOrEmpty(text)) tip.Show(text.Split('\n')[0], this, e.X, ch + 6, 4000);
                 Render();

@@ -332,6 +332,7 @@ namespace Tyg
             if (RapatOn) SafeShut(AbortRapat, "rapat");
             if (tray != null) SafeShut(delegate { tray.Visible = false; tray.Dispose(); }, "tray");
             SafeShut(() => homeStats.Dispose(), "stats");
+            SafeShut(() => thermal.Dispose(), "thermal");
             base.OnFormClosed(e);
         }
 
@@ -1841,6 +1842,7 @@ namespace Tyg
             TickOneShots();
             redraw |= EdgeTick();
             redraw |= RemindTick(nowUtc);
+            redraw |= TempTick(nowUtc);
             RemindSoundTick();
             ThemeTick(nowUtc);
             MemoryWatch();

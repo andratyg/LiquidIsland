@@ -891,6 +891,7 @@ namespace Tyg
                 if (mi.Present) sb.Append(mi.Title).Append(mi.Playing);
                 if (isle.TimerOn) sb.Append(isle.TimerClock());
                 sb.Append(isle.battery).Append(isle.onAc).Append(cpuPct).Append(ramPct).Append((int)Math.Round(ramUsedGb * 10)).Append(gpuPct).Append(rtssFps).Append((int)Math.Round(frameTimeMs * 10)).Append(displayHz).Append(diskSig).Append(NetShown(netDown)).Append(NetShown(netUp)).Append(isle.BusyCount()).Append(isle.quotaVersion);
+                sb.Append(Thermal.Format(isle.thermal.MainC));
                 sb.Append(isle.vol).Append(isle.muted).Append(isle.unread).Append(Ink.Epoch).Append(Lang.English);
                 if (DownloadsTile) sb.Append((int)(DownloadProgress() * 50));
                 if (isle.weather != null) sb.Append(isle.weather.Temp);

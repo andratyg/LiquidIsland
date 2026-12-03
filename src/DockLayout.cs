@@ -433,6 +433,7 @@ namespace Tyg
                 if (!Replacing && isle.DockWidget("battery") && isle.hasBattery) list.Add("battery");
                 if (isle.DockWidget("system") && cpuPct >= 0) list.Add("system");
                 if (isle.DockWidget("gpu") && gpuPct >= 0) list.Add("gpu");
+                if (isle.DockWidget("temp") && isle.thermal.Any) list.Add("temp");
                 if (isle.DockWidget("fps") && (rtssFps > 0 || displayHz > 0)) list.Add("fps");
                 if (isle.DockWidget("disk") && disks.Length > 0) list.Add("disk");
                 if (isle.DockWidget("net") && netDown >= 0) list.Add("net");
@@ -453,6 +454,7 @@ namespace Tyg
                     case "weather": return 92;
                     case "system": return 134;
                     case "gpu": return 96;
+                    case "temp": return 96;
                     case "fps": return 98;
                     case "disk": return 92;
                     case "net": return 128;
