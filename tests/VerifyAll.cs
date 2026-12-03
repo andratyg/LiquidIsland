@@ -1168,5 +1168,64 @@ static class VerifyAll
         Check(!autoWithoutReplace, "Touchpad: WantsTouchpadSetting auto returns false when dockbar.replace=0");
         Check(alwaysWhenDockOff, "Touchpad: WantsTouchpadSetting always returns true even with Dock off");
         Check(!offEvenWhenReplaced, "Touchpad: WantsTouchpadSetting off returns false even when replacing taskbar");
+
+        // 7. HIDP_VALUE_CAPS must match the 72-byte Windows hidpi.h ABI so GetCaps succeeds on real hardware
+        var hostType = asm.GetType("Tyg.TouchpadHost", true);
+        var valCapsType = hostType.GetNestedType("HIDP_VALUE_CAPS", BindingFlags.NonPublic | BindingFlags.Public);
+        int capSize = Marshal.SizeOf(valCapsType);
+        int offMin = Marshal.OffsetOf(valCapsType, "LogicalMin").ToInt32();
+        int offMax = Marshal.OffsetOf(valCapsType, "LogicalMax").ToInt32();
+        int offUsage = Marshal.OffsetOf(valCapsType, "Usage").ToInt32();
+        int offDataMax = Marshal.OffsetOf(valCapsType, "DataIndexMax").ToInt32();
+        Check(capSize == 72 && offMin == 40 && offMax == 44 && offUsage == 56 && offDataMax == 70,
+            "Touchpad: HIDP_VALUE_CAPS matches 72-byte Windows hidpi.h layout");
+
+        var host = Activator.CreateInstance(hostType);
+        uint devCount = 0;
+        uint devItemSize = (uint)(IntPtr.Size * 2);
+        if (GetRawInputDeviceList(IntPtr.Zero, ref devCount, devItemSize) == 0 && devCount > 0)
+        {
+            IntPtr devBuf = Marshal.AllocHGlobal((int)(devCount * devItemSize));
+            try
+            {
+                if (GetRawInputDeviceList(devBuf, ref devCount, devItemSize) != uint.MaxValue)
+                {
+                    for (uint i = 0; i < devCount; i++)
+                    {
+                        IntPtr hDev = Marshal.ReadIntPtr(devBuf, (int)(i * devItemSize));
+                        int dwType = Marshal.ReadInt32(devBuf, (int)(i * devItemSize + IntPtr.Size));
+                        if (dwType != 2) continue;
+                        uint ridSz = 32;
+                        IntPtr ridInfo = Marshal.AllocHGlobal(32);
+                        try
+                        {
+                            Marshal.WriteInt32(ridInfo, 0, 32);
+                            if (GetRawInputDeviceInfo(hDev, 0x2000000B, ridInfo, ref ridSz) != uint.MaxValue)
+                            {
+                                ushort usagePage = (ushort)Marshal.ReadInt16(ridInfo, 20);
+                                ushort usage = (ushort)Marshal.ReadInt16(ridInfo, 22);
+                                if (usagePage == 0x0D && usage == 0x05)
+                                {
+                                    object devCaps = Invoke(host, "GetCaps", hDev);
+                                    Check(Field<bool>(devCaps, "Valid") && Field<int>(devCaps, "SpanX") > 0 && Field<int>(devCaps, "SpanY") > 0,
+                                        "Touchpad: GetCaps succeeds on system Precision Touchpad device");
+                                }
+                            }
+                        }
+                        finally { Marshal.FreeHGlobal(ridInfo); }
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(devBuf);
+                var devsDict = Field<System.Collections.IDictionary>(host, "devs");
+                foreach (IDisposable dc in devsDict.Values) dc.Dispose();
+                devsDict.Clear();
+            }
+        }
     }
+
+    [DllImport("user32.dll")] static extern uint GetRawInputDeviceList(IntPtr list, ref uint numDevices, uint size);
+    [DllImport("user32.dll")] static extern uint GetRawInputDeviceInfo(IntPtr dev, uint cmd, IntPtr data, ref uint size);
 }

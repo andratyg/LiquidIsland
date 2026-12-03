@@ -40,7 +40,7 @@ $requiredKeys = @(
     "Kartu per baris", "Animasi Alt+Tab", "Posisi Alt+Tab", "Layar tampil",
     "Kartu", "Grid", "Kotak", "Timbul", "Pudar", "Zoom", "Tengah", "Atas", "Bawah",
     "Jendela aktif", "Kursor", "Layar utama", ("Pratinjau " + [char]0x00B7 + " Esc tutup"),
-    "Kustomisasi tampilan & animasi Alt+Tab"
+    "Kustomisasi tampilan & animasi Alt+Tab", "Perbaikan gestur 3 jari touchpad"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }

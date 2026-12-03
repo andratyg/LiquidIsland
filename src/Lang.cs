@@ -2121,6 +2121,8 @@ namespace Tyg
             { "Monitor tempat Alt+Tab muncul pada multi-layar", "Which monitor shows Alt+Tab in multi-display setups" },
             { "Kustomisasi tampilan & animasi Alt+Tab", "Customizable Alt+Tab look & animation" },
             { "Menambah pengaturan bentuk (Kartu, Ikon, Grid), ukuran, kelengkungan sudut, jumlah kartu per baris, animasi (Timbul, Pudar, Zoom, Tanpa), posisi layar, multi-monitor, serta tombol Pratinjau di Pengaturan > Dock.", "Adds Alt+Tab shape (Cards, Icons, Grid), size, corner radius, cards per row, opening animations (Rise, Fade, Zoom, None), screen position, monitor target, and a live Preview button in Settings > Dock." },
+            { "Perbaikan gestur 3 jari touchpad", "3-finger touchpad gesture fix" },
+            { "Memperbaiki pembacaan struktur HID touchpad Precision agar geser 3 jari kiri/kanan pengalih jendela, atas, dan bawah terbaca normal di perangkat nyata.", "Fixes Precision Touchpad HID structure alignment so 3-finger left/right switcher, up, and down swipes work reliably on real hardware." },
             { "Masuk ke Kulia lewat browser", "Sign in to Kulia through the browser" },
             { "Integrasi Kulia membuka halaman masuk di browser secara langsung agar verifikasi keamanan berjalan normal sebelum menyambungkan Tyg.", "Kulia integration opens the sign-in page directly in your browser so security verification works before connecting Tyg." },
             { "Lagu di YouTube Music", "Songs on YouTube Music" },

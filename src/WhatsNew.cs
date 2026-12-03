@@ -24,6 +24,7 @@ namespace Tyg
                 Items = new[]
                 {
                     new[] { "Kustomisasi tampilan & animasi Alt+Tab", "Menambah pengaturan bentuk (Kartu, Ikon, Grid), ukuran, kelengkungan sudut, jumlah kartu per baris, animasi (Timbul, Pudar, Zoom, Tanpa), posisi layar, multi-monitor, serta tombol Pratinjau di Pengaturan > Dock.", "\uE737" },
+                    new[] { "Perbaikan gestur 3 jari touchpad", "Memperbaiki pembacaan struktur HID touchpad Precision agar geser 3 jari kiri/kanan pengalih jendela, atas, dan bawah terbaca normal di perangkat nyata.", "\uEFA5" },
                 },
             },
             new Note
