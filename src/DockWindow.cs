@@ -864,10 +864,11 @@ namespace Tyg
                     if (want) { drawnSig = ""; Render(); }
                     else { CloseCard(); MenuGuard.CloseOpen(); }
                 }
+                // Before the early return: a fullscreen app or the lock screen is when Explorer brings its bar back
+                if (Replacing && !Dry) Taskbar.Guard(S, isle.monitorHandle);
                 if (!shown) return;
                 KeepOnTop();
                 if (HideMode == "auto" && StayOnDesktop && !wantShown && DesktopFront()) Reveal(true);
-                if (Replacing && !Dry && Taskbar.Showing()) Taskbar.Rehide();
                 if (tickN % 2 == 0 || (isle.WantsSystem && cpuPct < 0) || (isle.WantsGpu && gpuPct < 0)) ReadSystem();
                 if (isle.WantsFps) ReadFps(tickN % 5 == 1 || displayHz <= 0);
                 else if (displayHz >= 0 || rtssFps >= 0) sysStats.ResetFps();

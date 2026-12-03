@@ -16,9 +16,25 @@ namespace Tyg
         // Explorer sends this after it restarts
         public static readonly int Created = RegisterWindowMessage("TaskbarCreated");
 
-        static IntPtr hook;
+        static IntPtr hook, watchedMain;
         static Native.WinEventProc onShow;
         static IntPtr monitor;
+        static readonly int ownPid = System.Diagnostics.Process.GetCurrentProcess().Id;
+        static DateTime loggedUtc = DateTime.MinValue, stateFixUtc = DateTime.MinValue;
+
+        // Decided when the event comes, not from a list kept since the last hide:
+        // Explorer can make its bars again without telling anyone
+        static bool IsMine(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return false;
+            var cls = new System.Text.StringBuilder(64);
+            Native.GetClassName(h, cls, cls.Capacity);
+            string c = cls.ToString();
+            if (c != "Shell_TrayWnd" && c != "Shell_SecondaryTrayWnd") return false;
+            int pid;
+            GetWindowThreadProcessId(h, out pid);
+            return pid != ownPid && (monitor == IntPtr.Zero || Native.MonitorFromWindow(h, 2) == monitor);
+        }
 
         static List<IntPtr> Bars()
         {
@@ -45,7 +61,7 @@ namespace Tyg
             {
                 int pid;
                 GetWindowThreadProcessId(h, out pid);
-                if (pid != System.Diagnostics.Process.GetCurrentProcess().Id) return h;
+                if (pid != ownPid) return h;
             }
             return IntPtr.Zero;
         }
@@ -91,19 +107,55 @@ namespace Tyg
             if (hook != IntPtr.Zero) return;
             int pid;
             GetWindowThreadProcessId(main, out pid);
-            var bars = Mine();
             onShow = delegate (IntPtr h, uint evt, IntPtr hwnd, int obj, int child, uint thread, uint time)
             {
-                if (obj == 0 && bars.Contains(hwnd)) Native.ShowWindow(hwnd, 0);
+                if (obj == 0 && IsMine(hwnd)) Native.ShowWindow(hwnd, 0);
             };
             hook = Native.SetWinEventHook(0x8002, 0x8002, IntPtr.Zero, onShow, (uint)pid, 0, 0);
+            watchedMain = main;
         }
 
         static void Unwatch()
         {
             if (hook != IntPtr.Zero) Native.UnhookWinEvent(hook);
             hook = IntPtr.Zero;
+            watchedMain = IntPtr.Zero;
             onShow = null;
+        }
+
+        // Once a second while replacing, even with the dock out of the way for a fullscreen app:
+        // Explorer restarted unseen, the screen changed, auto-hide was reset, or the bar came back
+        public static bool Guard(Settings s, IntPtr dockMonitor)
+        {
+            IntPtr main = ExplorerBar();
+            if (main == IntPtr.Zero) return false;
+            string why = null;
+            if (hook == IntPtr.Zero || main != watchedMain) why = "explorer changed";
+            else if (dockMonitor != monitor) why = "screen changed";
+            // Once a minute at most: a state Windows keeps refusing must not relayout Explorer every second
+            else if ((GetState(main) & 1) == 0 && (DateTime.UtcNow - stateFixUtc).TotalSeconds >= 60) { stateFixUtc = DateTime.UtcNow; why = "auto-hide reset"; }
+            if (why != null)
+            {
+                Hide(s, dockMonitor);
+                Note(why);
+                return true;
+            }
+            if (!Showing()) return false;
+            Rehide();
+            Note("shown by Windows");
+            return true;
+        }
+
+        // Kept short in the log: what brought the bar back, and what was in front
+        static void Note(string why)
+        {
+            var now = DateTime.UtcNow;
+            if ((now - loggedUtc).TotalSeconds < 60) return;
+            loggedUtc = now;
+            var cls = new System.Text.StringBuilder(64);
+            IntPtr fg = Native.GetForegroundWindow();
+            if (fg != IntPtr.Zero) Native.GetClassName(fg, cls, cls.Capacity);
+            Log.Write("taskbar: hidden again (" + why + "; front " + cls + ")");
         }
 
         public static void Restore(Settings s)
