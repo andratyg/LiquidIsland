@@ -36,7 +36,7 @@ $requiredKeys = @(
     "Perbaikan sakelar Bar atas di Pengaturan", "Pembaruan langsung ke rilis terbaru",
     "Stabilitas ikon & kursor Alt+Tab", "Pengelompokan Alt+Tab", "Per jendela", "Per aplikasi",
     "Gestur 3 jari touchpad", "Geser kiri atau kanan untuk ganti jendela, atas untuk semua jendela, bawah untuk desktop",
-    "Suhu laptop", "Peringatan panas berlebih", "Siklus fokus dan penjaga fokus", "Gambar dari browser"
+    "Suhu laptop", "Peringatan panas berlebih", "Tombol volume", "Siklus fokus dan penjaga fokus", "Gambar dari browser"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }
@@ -81,6 +81,7 @@ $checkFiles = @(
     "src\Touchpad.cs",
     "src\Thermal.cs",
     "src\Temp.cs",
+    "src\VolKeys.cs",
     "src\Base.cs",
     "src\DictPark.cs",
     "src\Dock.cs",

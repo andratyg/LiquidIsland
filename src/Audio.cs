@@ -15,6 +15,8 @@ namespace Tyg
         readonly BlockingCollection<Action> jobs = new BlockingCollection<Action>();
         IMMDeviceEnumerator deviceEnum;
         IAudioEndpointVolume output;
+        // Read by the key hook thread
+        volatile bool ready;
         Guid ctx = Guid.NewGuid();
 
         // Render flow, multimedia role
@@ -31,6 +33,30 @@ namespace Tyg
         {
             float v = Ease.Clamp01(level);
             Do(delegate { if (output != null) output.SetMasterVolumeLevelScalar(v, ref ctx); });
+        }
+
+        // A speaker to turn: the volume keys are ours only then
+        public bool Ready { get { return ready; } }
+
+        // The volume keys, as Windows does them: its step size, and a step unmutes
+        public void Step(int dir)
+        {
+            Do(delegate
+            {
+                if (output == null) return;
+                if (dir == 0)
+                {
+                    bool mute;
+                    output.GetMute(out mute);
+                    output.SetMute(!mute, ref ctx);
+                    return;
+                }
+                bool muted;
+                output.GetMute(out muted);
+                if (muted) output.SetMute(false, ref ctx);
+                if (dir > 0) output.VolumeStepUp(ref ctx);
+                else output.VolumeStepDown(ref ctx);
+            });
         }
 
         void Do(Action job) { jobs.Add(job); }
@@ -64,6 +90,7 @@ namespace Tyg
             if (dev.Activate(ref iid, AllContexts, IntPtr.Zero, out activated) != 0) return;
             output = (IAudioEndpointVolume)activated;
             output.RegisterControlChangeNotify(this);
+            ready = true;
             float level;
             bool mute;
             output.GetMasterVolumeLevelScalar(out level);
@@ -74,6 +101,7 @@ namespace Tyg
         void Detach()
         {
             if (output == null) return;
+            ready = false;
             try { output.UnregisterControlChangeNotify(this); }
             catch (Exception) { }
             Marshal.ReleaseComObject(output);
