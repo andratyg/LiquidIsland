@@ -18,7 +18,8 @@ fn wide(s: &str) -> Vec<u16> {
 
 fn load_settings() -> SettingsStore {
     let settings = SettingsStore::load();
-    Lang::set_english(settings.get("lang", "id").eq_ignore_ascii_case("en"));
+    // Program.cs: exact "en", so "EN" stays Indonesian there too
+    Lang::set_english(settings.get("lang", "id") == "en");
     settings
 }
 

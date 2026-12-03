@@ -184,8 +184,8 @@ Sinkron sampai commit `e87e24d`. Semua status awal `belum`, kecuali yang disebut
 
 | Tahap | Berkas C# | Modul Rust (rencana) | Status |
 |---|---|---|---|
-| 1 | `Base.cs` (Settings, Spring, Anim) | `config.rs`, `anim.rs` | `ada` |
-| 1 | `Lang.cs` | `lang.rs` (tabel dihasilkan dari `Lang.cs`) | `ada`, baru subset Tahap 1 |
+| 1 | `Base.cs` (Settings, Spring, Anim) | `config.rs`, `anim.rs` | Settings `setara` (golden parse, baca bertipe, byte `settings.ini`); Spring/Anim `ada` |
+| 1 | `Lang.cs` | `lang.rs` (tabel dihasilkan dari `Lang.cs`) | `ada`: subset Tahap 1 cocok dengan golden, 2.109 entri C# belum semua |
 | 1 | `Taskbar.cs` | `taskbar.rs` | `ada` |
 | 1 | `Program.cs` (`--restore`, `--after`) | `main.rs`, `lifecycle.rs` | `ada`; `--relay`, `--notify`, `--run`, `--statusline` di Tahap 3 |
 | 1 | `Memory.cs` | `memory.rs` | `ada` |

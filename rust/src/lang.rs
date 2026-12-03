@@ -17,6 +17,11 @@ impl Lang {
         ENGLISH.load(Ordering::Relaxed)
     }
 
+    // Every (Indonesian, English) pair, sorted by UTF-8 bytes
+    pub fn entries() -> &'static [(&'static str, &'static str)] {
+        ENTRIES
+    }
+
     pub fn t(id: &str) -> &'static str {
         if id.is_empty() {
             return "";
