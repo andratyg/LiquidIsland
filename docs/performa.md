@@ -12,6 +12,24 @@ Ringan. Island tidak menggambar apa pun selama tidak ada yang bergerak; bagian k
 
 Persen CPU dihitung terhadap satu core; Task Manager membaginya lagi dengan jumlah thread, jadi angka di sana lebih kecil. Sejak 2.2, bagian yang hidup digambar tepat pada refresh layar, tanpa frame kosong di antaranya, jadi musik sekitar sepertiga lebih ringan. Di 2.5, visualizer turun ke 24 kali per detik dan penangkap suaranya hanya bangun sekali per frame. Diukur 2 November 2026 dengan menghitung siklus CPU, 2.5 dan 2.4 berjalan berdampingan: musik dengan visualizer 7% lebih ringan, island diam dengan musik 10% lebih ringan, panel terbuka sama, memori selisih 1 MB. Sambungan HP mati sampai dinyalakan; selama menyala, Tyg hanya menunggu pesan dari HP.
 
+## 3.0: Alt-Tab
+
+Diukur 3 Desember 2026 di laptop yang sama dengan `tests/perf-alttab.ps1`: Alt+Tab dikirim dengan SendInput, 30 putaran per kondisi, Tyg uji di `TYG_DIR` terpisah. Waktunya dari tombol ditekan sampai kartu tampil, ujung ke ujung. Sebelum dan sesudah diukur berurutan di sesi yang sama:
+
+| Kondisi | Sebelum (median / p95 / maks) | 3.0 (median / p95 / maks) |
+|---|---|---|
+| Normal | 26,9 / 48,6 / 229 ms | 8,3 / 20,0 / 21,8 ms |
+| GC penuh dipaksa tiap 50 ms | 26,3 / 47,7 / 138 ms | 8,2 / 24,8 / 169 ms |
+
+Yang berubah:
+
+- Kartu tidak ditutup lagi, hanya disembunyikan, lalu dipakai ulang di Alt-Tab berikutnya. Membuat jendela baru tiap kali makan 2 sampai 4 ms.
+- Pratinjau jendela (thumbnail DWM) disimpan per jendela dan dipakai ulang. Yang jendelanya sudah tertutup dilepas.
+- Frame pertama digambar tanpa memanggil DWM sama sekali. Panggilan DWM pertama setelah kartu muncul menunggu frame DWM berikutnya (8 sampai 17 ms), padahal frame pertama kartu hampir transparan. Pratinjau menyusul satu pesan kemudian, rata-rata 16 ms setelah kartu tampil, saat kartu masih memudar masuk.
+- Dua menit setelah Alt-Tab terakhir, pratinjau dan kanvas kartu dilepas lagi.
+
+Lonjakan di baris GC dipaksa adalah jeda GC itu sendiri yang jatuh di tengah pembukaan kartu; tanpa paksaan, lonjakan terbesar 21,8 ms. Mode ikon tidak memakai pratinjau. Kalau kartu tampil tanpa animasi (**Kurangi gerakan**, atau gerakan Alt-Tab dimatikan), pratinjau tetap didaftarkan di frame pertama seperti sebelumnya, karena kartu langsung tampil penuh.
+
 ## 2.6.3
 
 Diukur 27 November 2026 di laptop yang sama, saat laptop juga dipakai bekerja. Tyg uji berjalan terpisah dari Tyg yang terpasang, dengan pengaturan sendiri, lagu dan wallpaper tiruan, dan semua jendelanya di luar layar. Tiap kondisi dibiarkan tenang 4 detik lalu diukur 8 detik.

@@ -12,7 +12,9 @@ param(
     [Parameter(Mandatory = $true)][string]$ExePath,
     [int]$Runs = 20,
     [switch]$Stress,
-    [string]$Out = ""
+    [string]$Out = "",
+    # Copy of the run's tyg.log, for timings the app writes there
+    [string]$Log = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -98,14 +100,17 @@ finally {
 
 $perfFile = Join-Path $dir "perf.txt"
 if (-not (Test-Path $perfFile)) { throw "No perf.txt: the build has no TYG_PERF marks or Alt-Tab never opened" }
-$hooks = New-Object System.Collections.Generic.List[long]
-$cards = New-Object System.Collections.Generic.List[long]
+# Stages of opening the card, in order; builds without the at.* marks report only the ends
+$stages = @("hook.tab", "at.ui", "at.list", "at.items", "at.card", "at.handle", "at.layout", "at.thumbs", "at.render", "card.shown", "at.live")
+$marks = @{}
+foreach ($s in $stages) { $marks[$s] = New-Object System.Collections.Generic.List[long] }
 foreach ($line in [IO.File]::ReadAllLines($perfFile)) {
     $p = $line.Split(' ')
-    if ($p.Length -ne 2) { continue }
-    if ($p[0] -eq "hook.tab") { $hooks.Add([long]$p[1]) }
-    elseif ($p[0] -eq "card.shown") { $cards.Add([long]$p[1]) }
+    if ($p.Length -ne 2 -or -not $marks.ContainsKey($p[0])) { continue }
+    $marks[$p[0]].Add([long]$p[1])
 }
+$hooks = $marks["hook.tab"]
+$cards = $marks["card.shown"]
 
 # First mark at or after each send, before the next send
 function Pair($marks) {
@@ -119,11 +124,11 @@ function Pair($marks) {
 }
 
 function Stats($name, $xs) {
-    if ($xs.Count -eq 0) { return "{0,-22} no samples" -f $name }
+    if ($xs.Count -eq 0) { return "{0,-34} no samples" -f $name }
     $s = $xs | Sort-Object
     $med = $s[[int][Math]::Floor(($s.Count - 1) / 2)]
     $p95 = $s[[int][Math]::Min($s.Count - 1, [Math]::Ceiling($s.Count * 0.95) - 1)]
-    return "{0,-22} n={1,-3} median={2,7:N2} ms  p95={3,7:N2} ms  max={4,7:N2} ms" -f $name, $s.Count, $med, $p95, $s[-1]
+    return "{0,-34} n={1,-3} median={2,7:N2} ms  p95={3,7:N2} ms  max={4,7:N2} ms" -f $name, $s.Count, $med, $p95, $s[-1]
 }
 
 $mode = $(if ($Stress) { "stress (full GC every 50 ms)" } else { "normal" })
@@ -133,6 +138,24 @@ $lines = @(
     (Stats "key -> hook" (Pair $hooks)),
     (Stats "key -> card shown" (Pair $cards))
 )
+# First stamp of a mark inside run i (from its send to the next send), or -1
+function FirstIn($list, $i) {
+    $lo = $sends[$i]; $hi = $(if ($i + 1 -lt $sends.Count) { $sends[$i + 1] } else { [long]::MaxValue })
+    foreach ($m in $list) { if ($m -ge $lo -and $m -lt $hi) { return $m } }
+    return -1
+}
+
+# Time spent in each stage: this mark minus the one before it, in runs that have both
+$present = @($stages | Where-Object { $marks[$_].Count -gt 0 })
+for ($k = 1; $k -lt $present.Count; $k++) {
+    $d = New-Object System.Collections.Generic.List[double]
+    for ($i = 0; $i -lt $sends.Count; $i++) {
+        $a = FirstIn $marks[$present[$k - 1]] $i; $b = FirstIn $marks[$present[$k]] $i
+        if ($a -ge 0 -and $b -ge $a) { $d.Add(($b - $a) * 1000.0 / $freq) }
+    }
+    $lines += (Stats ("  " + $present[$k - 1] + " -> " + $present[$k]) $d)
+}
 $lines | ForEach-Object { Write-Host $_ }
 if ($Out) { Add-Content -Path $Out -Value ($lines + "") -Encoding UTF8 }
+if ($Log -and (Test-Path (Join-Path $dir "tyg.log"))) { Copy-Item (Join-Path $dir "tyg.log") $Log -Force }
 Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue

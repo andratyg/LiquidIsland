@@ -295,6 +295,8 @@ namespace Tyg
         readonly System.Windows.Forms.Timer previewTimer = new System.Windows.Forms.Timer { Interval = 2800 };
 
         AltTabCard card;
+        // The last card, hidden; reused by the next open (see AltTabCard.CloseNow)
+        AltTabCard parked;
         public Form CardForm { get { return card; } }
         public bool TouchActive { get { return touchMode && card != null && !card.IsDisposed && !card.Leaving; } }
         DateTime openUtc = DateTime.MinValue;
@@ -355,6 +357,8 @@ namespace Tyg
             key.Stop();
             if (card != null && !card.IsDisposed) card.CloseNow();
             card = null;
+            if (parked != null && !parked.IsDisposed) parked.Dispose();
+            parked = null;
             foreach (var b in icons.Values) if (b != null) b.Dispose();
             icons.Clear();
         }
@@ -426,6 +430,7 @@ namespace Tyg
 
         void HandleCmd(AltTabCmd cmd)
         {
+            Perf.Mark("at.ui");
             if (closing) return;
             switch (cmd)
             {
@@ -463,15 +468,22 @@ namespace Tyg
             IntPtr fg = RootOf(GetForegroundWindow());
             var w = ActiveWatch();
             var list = w.SwitchOrder(fg);
+            Perf.Mark("at.list");
             if (list.Count == 0) { key.CloseMenuState(); previewMode = false; return; }
 
             bool byApp = isle.settings.Get("dockbar.alttab.group", "win") == "app";
             var items = BuildItems(w, list, byApp);
+            Perf.Mark("at.items");
             int sel = isPreview ? Math.Min(items.Count - 1, items.Count > 1 ? 1 : 0) : InitialIndex(items.Count, prev);
             openUtc = DateTime.UtcNow;
             previewMode = isPreview;
 
-            if (card == null || card.IsDisposed) card = new AltTabCard(isle, this);
+            if (card == null || card.IsDisposed)
+            {
+                card = parked != null && !parked.IsDisposed ? parked : new AltTabCard(isle, this);
+                parked = null;
+            }
+            Perf.Mark("at.card");
             card.OpenItems(items, sel, fg, isPreview);
             if (isPreview)
             {
@@ -654,7 +666,11 @@ namespace Tyg
 
         internal void CardClosed(AltTabCard c)
         {
-            if (card == c) card = null;
+            if (card == c)
+            {
+                card = null;
+                if (!c.IsDisposed) parked = c;
+            }
             altGuard.Stop();
             previewTimer.Stop();
             touchMode = false;
@@ -691,6 +707,17 @@ namespace Tyg
         readonly AltTabHost host;
         readonly Painter p = new Painter();
         readonly System.Windows.Forms.Timer frames = new System.Windows.Forms.Timer { Interval = 16 };
+
+        // The card is hidden, not closed, between opens, and keeps its DWM thumbnails per
+        // window: a new window plus fresh thumbnails cost 10 to 25 ms on every Alt-Tab.
+        // Two idle minutes give the thumbnails and the canvas back.
+        sealed class ThumbRef { public IntPtr Id; public Native.SIZE Size; }
+        readonly Dictionary<IntPtr, ThumbRef> thumbCache = new Dictionary<IntPtr, ThumbRef>();
+        // First frame of an open: no DWM calls. The first one waits for DWM's next frame
+        // (8 to 17 ms); that frame is nearly transparent anyway, so thumbnails come one
+        // message later
+        bool thumbsHeld;
+        readonly System.Windows.Forms.Timer idleRelease = new System.Windows.Forms.Timer { Interval = 120000 };
         readonly Spring open = new Spring(0, 1, 1, 0.002f);
         readonly Spring selX = new Spring(0, 1, 1, 0.15f);
         readonly Spring selY = new Spring(0, 1, 1, 0.15f);
@@ -739,6 +766,13 @@ namespace Tyg
             Text = "Tyg Alt+Tab";
             TuneMotion();
             frames.Tick += delegate { Step(); };
+            idleRelease.Tick += delegate
+            {
+                idleRelease.Stop();
+                if (Visible) return;
+                ReleaseThumbs();
+                FreeCanvas();
+            };
         }
 
         protected override CreateParams CreateParams
@@ -798,7 +832,7 @@ namespace Tyg
 
         public void ReplaceItems(List<AltTabItem> nextItems)
         {
-            ClearThumbs();
+            // Thumbnails stay cached per window; RegisterThumbs drops the ones no longer listed
             items = nextItems ?? new List<AltTabItem>();
             if (items.Count == 0) { CloseNow(); return; }
             sel = Math.Max(0, Math.Min(items.Count - 1, sel));
@@ -837,7 +871,7 @@ namespace Tyg
             leaving = false;
             previewMode = isPreview;
             look = isle != null ? AltTabLook.From(isle.settings) : new AltTabLook();
-            ClearThumbs();
+            idleRelease.Stop();
             items = nextItems ?? new List<AltTabItem>();
             if (items.Count == 0) { CloseNow(); return; }
             sel = Math.Max(0, Math.Min(items.Count - 1, initialSel));
@@ -847,13 +881,19 @@ namespace Tyg
 
             if (!IsHandleCreated) CreateHandle();
             UpdateAffinity();
+            Perf.Mark("at.handle");
             ApplySurfaceLayout(fgMonitorSource, true, true);
+            Perf.Mark("at.layout");
 
-            if (!IconMode) RegisterThumbs();
+            thumbsHeld = !IconMode && !InstantMotion && !DockWindow.Dry;
+            if (!IconMode && !thumbsHeld) RegisterThumbs();
+            Perf.Mark("at.thumbs");
             lastStep = Stopwatch.GetTimestamp();
             Render();
+            Perf.Mark("at.render");
             if (!Visible) Show();
             Perf.Mark("card.shown");
+            if (thumbsHeld) BeginInvoke(new Action(ShowHeldThumbs));
             if (!DockWindow.Dry && !open.Settled) frames.Start();
             else frames.Stop();
         }
@@ -1115,15 +1155,20 @@ namespace Tyg
             Animate();
         }
 
+        // Hidden and kept for the next Alt-Tab; the host disposes it on shutdown
         public void CloseNow()
         {
             frames.Stop();
             StopFrost();
             DisposePlate();
-            ClearThumbs();
-            FreeCanvas();
+            if (!IsDisposed && Visible) Hide();
             if (host != null) host.CardClosed(this);
-            if (!IsDisposed) Close();
+            if (!IsDisposed)
+            {
+                idleRelease.Stop();
+                idleRelease.Start();
+                if (thumbCache.Count > 0 && IsHandleCreated) BeginInvoke(new Action(HideCachedThumbs));
+            }
         }
 
         int Rise()
@@ -1193,28 +1238,73 @@ namespace Tyg
         void RegisterThumbs()
         {
             if (DockWindow.Dry || !IsHandleCreated) return;
+            var listed = new HashSet<IntPtr>();
             foreach (var it in items)
             {
-                if (it.ThumbId != IntPtr.Zero || it.Win == null || it.Win.H == IntPtr.Zero) continue;
+                if (it.Win == null || it.Win.H == IntPtr.Zero) continue;
+                listed.Add(it.Win.H);
+                if (it.ThumbId != IntPtr.Zero) continue;
+                ThumbRef t;
+                if (thumbCache.TryGetValue(it.Win.H, out t))
+                {
+                    // A failed size query means the window is gone and its handle reused
+                    if (DwmQueryThumbnailSourceSize(t.Id, out t.Size) == 0)
+                    {
+                        it.ThumbId = t.Id;
+                        it.SrcSize = t.Size;
+                        continue;
+                    }
+                    DwmUnregisterThumbnail(t.Id);
+                    thumbCache.Remove(it.Win.H);
+                }
                 IntPtr id;
                 if (DwmRegisterThumbnail(Handle, it.Win.H, out id) == 0 && id != IntPtr.Zero)
                 {
+                    t = new ThumbRef { Id = id };
+                    DwmQueryThumbnailSourceSize(id, out t.Size);
+                    thumbCache[it.Win.H] = t;
                     it.ThumbId = id;
-                    DwmQueryThumbnailSourceSize(id, out it.SrcSize);
+                    it.SrcSize = t.Size;
                 }
             }
+            // Windows that closed or left the list
+            List<IntPtr> gone = null;
+            foreach (var h in thumbCache.Keys) if (!listed.Contains(h)) (gone ?? (gone = new List<IntPtr>())).Add(h);
+            if (gone != null) foreach (var h in gone) ForgetThumb(h);
         }
 
-        void ClearThumbs()
+        void ShowHeldThumbs()
         {
-            foreach (var it in items)
-            {
-                if (it.ThumbId != IntPtr.Zero)
-                {
-                    DwmUnregisterThumbnail(it.ThumbId);
-                    it.ThumbId = IntPtr.Zero;
-                }
-            }
+            thumbsHeld = false;
+            if (IsDisposed || !Visible || leaving) return;
+            RegisterThumbs();
+            Render();
+            Perf.Mark("at.live");
+        }
+
+        // After the card is hidden, so the window being switched to is not kept waiting
+        void HideCachedThumbs()
+        {
+            if (IsDisposed || Visible || DockWindow.Dry) return;
+            var props = new ThumbProps { Flags = 0x8, Visible = false };
+            foreach (var t in thumbCache.Values) DwmUpdateThumbnailProperties(t.Id, ref props);
+            foreach (var it in items) it.ThumbId = IntPtr.Zero;
+        }
+
+        void ForgetThumb(IntPtr hwnd)
+        {
+            ThumbRef t;
+            if (!thumbCache.TryGetValue(hwnd, out t)) return;
+            DwmUnregisterThumbnail(t.Id);
+            thumbCache.Remove(hwnd);
+            foreach (var it in items) if (it.ThumbId == t.Id) it.ThumbId = IntPtr.Zero;
+        }
+
+        void ReleaseThumbs()
+        {
+            foreach (var t in thumbCache.Values) DwmUnregisterThumbnail(t.Id);
+            thumbCache.Clear();
+            foreach (var it in items) it.ThumbId = IntPtr.Zero;
         }
 
         void MakeCanvas(int w, int h)
@@ -1541,9 +1631,9 @@ namespace Tyg
             DwmUpdateThumbnailProperties(item.ThumbId, ref props);
         }
 
-        static void HideThumb(AltTabItem item)
+        void HideThumb(AltTabItem item)
         {
-            if (item == null || item.ThumbId == IntPtr.Zero || DockWindow.Dry) return;
+            if (item == null || item.ThumbId == IntPtr.Zero || DockWindow.Dry || thumbsHeld) return;
             var props = new ThumbProps { Flags = 0x8, Visible = false };
             DwmUpdateThumbnailProperties(item.ThumbId, ref props);
         }
@@ -1677,11 +1767,7 @@ namespace Tyg
         {
             var gone = items[idx];
             if (host != null) host.CloseWindowItem(gone);
-            if (gone.ThumbId != IntPtr.Zero)
-            {
-                DwmUnregisterThumbnail(gone.ThumbId);
-                gone.ThumbId = IntPtr.Zero;
-            }
+            if (gone.Win != null) ForgetThumb(gone.Win.H);
             items.RemoveAt(idx);
             if (items.Count == 0)
             {
@@ -1700,9 +1786,10 @@ namespace Tyg
             if (disposing)
             {
                 frames.Dispose();
+                idleRelease.Dispose();
                 StopFrost();
                 DisposePlate();
-                ClearThumbs();
+                ReleaseThumbs();
                 FreeCanvas();
                 p.Dispose();
             }
