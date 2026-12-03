@@ -35,11 +35,11 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 - **Musik**: lirik di island, jendela lirik, lirik online, visualizer, dan lagu favorit (tautan YouTube yang diputar saat kamu bilang "putar lagu biasa").
 - **Pesan**: notifikasi pesan dan isinya, aplikasi chat tambahan, pengirim prioritas (nama atau kata yang tetap muncul saat Senyap dan rapat). Banner pesan (Otomatis atau Tyg) dan mode berbagi layar (Otomatis, Nyala, Mati). **Tyg penerima utama** mematikan banner Windows untuk aplikasi chat, panggilan, dan Snipping Tool sekali klik (notifikasinya tetap di pusat notifikasi untuk dibaca Tyg), dan **Kembalikan banner Windows** membatalkannya.
-- **Sistem**: HUD Caps Lock, Num Lock dan Scroll Lock, bahasa input; pengingat cabut charger di 80, 85, atau 90%, flashdisk; kelas yang berlangsung, progres unduhan, mode rapat.
+- **Sistem**: HUD Caps Lock, Num Lock dan Scroll Lock, bahasa input; pengingat cabut charger di 80, 85, atau 90%, flashdisk; suhu laptop (peringatan panas berlebih, satuan °C atau °F, batas 70 sampai 95°C, ingatkan lagi tiap 1, 3, 5, atau 10 menit, suara, dan tombol uji); kelas yang berlangsung, progres unduhan, mode rapat.
 - **Rak dan berkas**: rak berkas, simpan isi rak, kosongkan rak otomatis; ubah format, riwayat clipboard, preview screenshot.
 - **Agen**: hubungkan atau lepas tiap agent, satu sakelar **Kuota agent** untuk kuota semua agent, suara saat agen minta izin atau selesai dan saat `--run` selesai (suara bawaan Windows, diam saat Senyap atau layar penuh), port server hook (termasuk **Ganti port acak**), dan berapa lama izin ditahan.
 - **Dikte**: nyalakan dikte, tombol yang ditahan (Ctrl kanan atau Alt kanan), bahasa ucapan, mesin dikte (diatur di halaman AI; tombol **Siapkan** muncul kalau belum siap), perintah suara (**Dengarkan terus**, **Perintah bebas setelah Tyg**, **Wajib sebut Tyg**, **Peredam gema**, **Kepekaan panggilan Tyg / Tyaga**; Dengarkan terus baru bisa dinyalakan kalau Windows punya pengenal ucapan Inggris, lewat baris **Pasang pengenal ucapan**), kamus dan snippet, buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik, rekam rapat, ringkasan dan to-do, folder transkrip, serta hitungan kata.
-- **Pengingat**: sholat (kota dan menit sebelum), cuaca dan hujan, minum (selang dan target), istirahat mata, peregangan, lama istirahat fokus, tahan notifikasi saat fokus.
+- **Pengingat**: sholat (kota dan menit sebelum), cuaca dan hujan, minum (selang dan target), istirahat mata, peregangan, lama istirahat fokus, tahan notifikasi saat fokus, siklus fokus otomatis dan istirahat panjang, penjaga fokus beserta daftar aplikasi pengganggu.
 
 ### Bantuan
 
@@ -77,6 +77,10 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `accent` | kosong | Warna aksen, misalnya `#4C8DFF`; kosong untuk monokrom; `album` mengambil warna dari sampul lagu yang diputar |
 | `monitor` | kosong | Monitor tempat island tampil; kosong untuk monitor utama |
 | `focus.break` | `5` | Menit istirahat setelah fokus |
+| `focus.cycle` | `0` | Fokus berikutnya mulai sendiri sesudah istirahat |
+| `focus.long` | `15` | Menit istirahat panjang tiap 4 sesi saat siklus nyala |
+| `focus.guard` | `0` | Ingatkan saat aplikasi atau situs pengganggu muncul selama fokus |
+| `focus.apps` | kosong | Daftar pengganggu, dipisah koma, dicocokkan dari judul jendela |
 | `dock` | `1` | Menempel di tepi layar; `0` untuk mengambang |
 | `position` | `0` | Geser island, `-40` (kiri) sampai `40` (kanan), persen dari ruang kosong |
 | `place` | `top` | Letak island: `top`, `top-left`, `top-right`, `left`, `right` |
@@ -87,6 +91,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `desk` | `biasa` | `biasa` atau `bar` (bar atas + Dock bersih); setelan Dock dan letak island sebelumnya disimpan di `desk.prev` dan dikembalikan saat kembali ke `biasa` |
 | `bar.disk`, `bar.net` | `1`, `1` | Disk dan kecepatan internet di bar atas |
 | `bar.system`, `bar.gpu`, `bar.fps` | `0`, `0`, `0` | Sistem (CPU dan RAM GB), GPU 3D, dan FPS (RTSS) / refresh rate layar di bar atas |
+| `bar.temp` | `0` | Suhu laptop di bar atas; kuning dekat batas, merah lewat batas |
 | `bar.hide` | `0` | Bar atas tersembunyi dan muncul dari tepi atas; tanpa memesan ruang layar |
 | `bar.winbtns`, `bar.menus` | `1`, `1` | Titik tutup/minimalkan/maksimalkan bergaya macOS dan menu teks Berkas sampai Bantuan di bar atas |
 | `dockbar.topwidgets` | `0` | Izinkan kapsul widget Dock bawah tetap tampil saat mode `Bar atas` aktif |
@@ -110,7 +115,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `dockbar.search`, `dockbar.taskview` | `1`, `0` | Tombol cari dan semua jendela saat menggantikan taskbar |
 | `dockbar.tray` | `1` | Ikon tray pindah ke dock saat menggantikan taskbar |
 | `dockbar.capture` | `0` | Dock ikut screenshot dan screen share; kacanya diganti latar polos |
-| `dockbar.w.clock`, `dockbar.w.media`, `dockbar.w.ai`, `dockbar.w.timer`, `dockbar.w.weather`, `dockbar.w.battery`, `dockbar.w.system`, `dockbar.w.gpu`, `dockbar.w.fps`, `dockbar.w.disk`, `dockbar.w.net`, `dockbar.w.pray`, `dockbar.w.notes` | `1` (`system`, `gpu`, `fps`, `disk`, `net`, `notes`: `0`) | Widget dock; `system` CPU dan RAM (GB); `gpu` beban GPU 3D via Windows PDH; `fps` FPS dan frame time aktif dari RivaTuner (RTSS) atau refresh rate layar; `disk` satu bar per drive tetap, paling banyak empat, ruang kosong saat disorot (dibaca tiap menit); `net` kecepatan unduh dan unggah dengan grafik semenit terakhir (tiap 2 detik); `pray` jadwal sholat berikutnya; `notes` catatan kilat terakhir, klik untuk menulis, melihat, menyalin, atau menghapus catatan |
+| `dockbar.w.clock`, `dockbar.w.media`, `dockbar.w.ai`, `dockbar.w.timer`, `dockbar.w.weather`, `dockbar.w.battery`, `dockbar.w.system`, `dockbar.w.gpu`, `dockbar.w.temp`, `dockbar.w.fps`, `dockbar.w.disk`, `dockbar.w.net`, `dockbar.w.pray`, `dockbar.w.notes` | `1` (`system`, `gpu`, `temp`, `fps`, `disk`, `net`, `notes`: `0`) | Widget dock; `system` CPU dan RAM (GB); `gpu` beban GPU 3D via Windows PDH; `temp` suhu laptop (dibaca tiap 3 detik); `fps` FPS dan frame time aktif dari RivaTuner (RTSS) atau refresh rate layar; `disk` satu bar per drive tetap, paling banyak empat, ruang kosong saat disorot (dibaca tiap menit); `net` kecepatan unduh dan unggah dengan grafik semenit terakhir (tiap 2 detik); `pray` jadwal sholat berikutnya; `notes` catatan kilat terakhir, klik untuk menulis, melihat, menyalin, atau menghapus catatan |
 | `dockbar.pins` | dari taskbar | Aplikasi tersemat dipisah `\|`: shortcut, exe, atau `shell:AppsFolder\<id>`; diisi dari taskbar Windows saat dock pertama kali nyala |
 | `notif.muted` | kosong | Aplikasi yang banner Windows-nya dimatikan oleh Tyg penerima utama |
 | `panel.width` | `560` | Lebar panel, `440` sampai `640`; dari sekitar `570` Ringkasan memakai tiga kolom |
@@ -136,7 +141,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `a11y.announce` | `1` | Bacakan toast ke pembaca layar yang sedang aktif |
 | `notif.banner` | `auto` | `auto`: Tyg muncul hanya untuk aplikasi yang banner Windows-nya mati; `tyg`: selalu |
 | `share.mode` | `auto` | Mode berbagi layar: `auto`, `on`, atau `off` |
-| `idle.left`, `idle.right` | kosong | Isi samping island diam: `clock`, `date`, `battery`, `weather` |
+| `idle.left`, `idle.right` | kosong | Isi samping island diam: `clock`, `date`, `battery`, `weather`, `temp` (suhu laptop, misalnya `78°C`) |
 | `tidy` | `0` | Rapikan Downloads |
 | `tidy.layout` | `type` | `type` (per jenis) atau `year` (tahun, lalu jenis) |
 | `tidy.nudge` | `15` | Jumlah berkas lepas sebelum Tyg bertanya; `0` tidak pernah |
@@ -151,6 +156,11 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `meeting` | `1` | Mode rapat |
 | `keys.caps`, `keys.num`, `keys.lang` | `1`, `0`, `1` | HUD Caps Lock, HUD Num Lock dan Scroll Lock, HUD bahasa input |
 | `battery.unplug` | `0` | Ingatkan cabut charger di `80`, `85`, atau `90` persen; `0` mati |
+| `temp.warn` | `1` | Peringatan panas berlebih; bila mati bersama semua tampilan suhu, suhu tidak dibaca sama sekali |
+| `temp.unit` | `c` | Satuan suhu: `c` atau `f` |
+| `temp.limit` | `85` | Batas peringatan dalam °C, `70` sampai `95` |
+| `temp.cooldown` | `5` | Menit sebelum peringatan diulang selama masih panas: `1`, `3`, `5`, atau `10` |
+| `temp.sound` | `0` | Bunyikan suara Windows saat peringatan suhu muncul |
 | `note.to` | `rak` | Tujuan catatan kilat: `rak`, `todoist`, atau `notion` |
 | `dnd` | `0` | Senyap: hanya izin, tenggat, sholat, dan timer yang muncul |
 | `dnd.follow` | `0` | Senyap ikut menyala selama Jangan ganggu Windows aktif |
