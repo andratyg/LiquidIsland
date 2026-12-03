@@ -160,7 +160,7 @@ namespace Tyg
         // Lyric motion runs in live areas
         bool ViewsMoving(DateTime now)
         {
-            return !volBar.Settled || !batteryFill.Settled || volRoller.Moving(now) || taskRoller.Moving(now);
+            return !volBar.Settled || !batteryFill.Settled || volRoller.Moving(now) || taskRoller.Moving(now) || ChargeFxMoving(now);
         }
 
         // Views still redrawn whole at ambient rate
@@ -860,6 +860,7 @@ namespace Tyg
             var semi = Ink.Semi(13.5f);
             string pct = battery + "%";
             float x = CenterStart(w, 44, title, semi, pct, semi, 60);
+            DrawChargeFx(w, h, x, DateTime.UtcNow);
             p.Battery(x, cy, batteryFill.Value, p.T.Text, onAc);
             p.Text(title, semi, p.T.Text, x + 44, cy, w - x - 60, StringAlignment.Near);
             p.Text(pct, semi, p.T.Sub, x + 44 + p.Measure(title, semi) + 14, cy, 60, StringAlignment.Near);

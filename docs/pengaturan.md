@@ -23,7 +23,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 - **Letak dan bentuk**: letak lewat sketsa layar (atas tengah, pojok kiri atas, pojok kanan atas, sisi kiri, sisi kanan; di sisi kiri dan kanan island berdiri tegak dan panelnya mekar ke samping), lalu geser, jarak dari pojok, atau tinggi sesuai letaknya; menempel di tepi layar, garis cahaya, lebar panel, layar, dan sisakan ruang di tepi atas. Panel terbuka sebentar selama diatur supaya hasilnya terlihat.
 - **Perilaku**: mode (Normal, Mini, Otomatis), notifikasi saat Mini, buka panel dengan arahkan kursor atau klik beserta jedanya, dan aplikasi yang membuat island menyingkir atau menahan notifikasi saat jendelanya di depan.
-- **Saat diam**: mata, mata mengikuti kursor, wajah saat diam (mata atau jam), gaya mata (Klasik, Lensa, Aksen), serta isi kiri dan kanan (kosong, jam, tanggal, baterai, cuaca).
+- **Saat diam**: mata, mata mengikuti kursor, wajah saat diam (mata atau jam), gaya mata (Klasik, Lensa, Aksen), sapa saat kembali (setelah terkunci 1 jam atau lebih, mata bangun lalu island menyapa dengan cuaca dan kelas berikutnya, paling sering sekali per 3 jam, ditahan saat layar penuh, Senyap, rapat, atau berbagi layar), animasi cas (kilau dan lingkaran di toast baterai saat charger dicolok, dicabut, atau baterai penuh), serta isi kiri dan kanan (kosong, jam, tanggal, baterai, cuaca).
 - **Ringkasan**: urutan kartu (Otomatis: yang sedang berjalan naik; atau Sesuai daftar) dan kartu yang tampil beserta urutannya: kuota AI, musik, agen, timer, kuliah, pesan, rak, cuaca, baterai, clipboard, sholat, sistem, dan catatan. Klik kanan kartu di Ringkasan untuk menyembunyikannya.
 - **Tab panel**: gaya tab (otomatis, ikon, titik), pindah tab dengan klik atau cukup diarahkan kursor (gulir roda mouse selalu bisa), tab yang terbuka pertama, serta tab yang tampil beserta urutannya (seret pegangan di kiri ikon, atau fokuskan lalu tekan panah atas dan bawah).
 
@@ -74,7 +74,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `agent.wait` | `110` | Detik menahan permintaan izin |
 | `sound.agent` | `0` | Suara saat agen minta izin atau selesai, dan saat `--run` selesai |
 | `update.check` | `1` | Cek versi baru sekali sehari |
-| `accent` | kosong | Warna aksen, misalnya `#4C8DFF`; kosong untuk monokrom; `album` mengambil warna dari sampul lagu yang diputar |
+| `accent` | kosong | Warna aksen, misalnya `#4C8DFF`; kosong untuk monokrom; `album` mengambil warna dari sampul lagu yang diputar; `wallpaper` mengambil warna dari gambar desktop monitor island |
 | `monitor` | kosong | Monitor tempat island tampil; kosong untuk monitor utama |
 | `focus.break` | `5` | Menit istirahat setelah fokus |
 | `focus.cycle` | `0` | Fokus berikutnya mulai sendiri sesudah istirahat |
@@ -136,6 +136,8 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `mini.notif` | `1` | Notifikasi pesan tetap muncul saat Mini |
 | `island.eyes`, `island.follow` | `1`, `1` | Mata di sliver Mini, dan mata mengikuti kursor |
 | `island.eyes.style` | `classic` | Gaya mata saat diam: `classic`, `lens` (iris dan kilau), atau `accent` |
+| `island.greet` | `1` | Sapa saat kembali setelah terkunci 1 jam atau lebih, dan mata bangun saat Tyg mulai |
+| `island.chargefx` | `1` | Kilau dan lingkaran di toast baterai saat charger dicolok, dicabut, atau baterai penuh |
 | `agent.quota` | `1` | Pasang status line Tyg untuk kuota Claude saat Claude Code dihubungkan; diatur bersama `agent.quota.agents` oleh sakelar **Kuota agent** |
 | `agent.quota.agents` | `1` | Kuota Codex, Antigravity, dan Copilot di tab Agen, termasuk status line Tyg di Antigravity CLI; diatur bersama `agent.quota` |
 | `prompter.wpm` | `140` | Kecepatan teleprompter, kata per menit |

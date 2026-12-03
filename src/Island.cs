@@ -237,8 +237,8 @@ namespace Tyg
 
         void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
         {
-            if (e.Reason == SessionSwitchReason.SessionLock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); if (touchpad != null) touchpad.Reset(); SetDormant(true, screenOff); });
-            else if (e.Reason == SessionSwitchReason.SessionUnlock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); if (touchpad != null) touchpad.Reset(); SetDormant(false, screenOff); });
+            if (e.Reason == SessionSwitchReason.SessionLock) Post(delegate { lockedUtc = DateTime.UtcNow; if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); if (touchpad != null) touchpad.Reset(); SetDormant(true, screenOff); });
+            else if (e.Reason == SessionSwitchReason.SessionUnlock) Post(delegate { if (dockWin != null) dockWin.ResetKeys(); if (altTab != null) altTab.ResetKeys(); if (touchpad != null) touchpad.Reset(); SetDormant(false, screenOff); GreetOnUnlock(); });
         }
 
         protected override void OnLoad(EventArgs e)
@@ -285,8 +285,7 @@ namespace Tyg
             ReadPower();
             CheckFullscreen();
             clockRoller.Set(Fmt.Clock(DateTime.Now));
-            int hour = DateTime.Now.Hour;
-            ShowInfo('\0', Greeting(hour < 11 ? Lang.T("Pagi") : hour < 15 ? Lang.T("Siang") : hour < 18 ? Lang.T("Sore") : Lang.T("Malam")), Fmt.Hm(DateTime.Now), true);
+            GreetAtStart();
             if (toast != null) toast.Emblem = emblem != null;
             if (toast != null && toast.Emblem) { PlayEmblem(animSeconds); Ripple(); }
             PlayGreetingVoice();
@@ -1898,6 +1897,8 @@ namespace Tyg
             {
                 t.Flag = ac;
                 t.Data = acChanged ? (ac ? "plug" : "unplug") : enough ? "enough" : ac ? "full" : "low";
+                // Glow restarts even when the toast was already up (quick unplug, plug)
+                chargeFxUtc = DateTime.UtcNow;
                 batteryFill.Snap(0);
                 batteryFill.Target = battery / 100f;
             }

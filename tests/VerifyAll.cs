@@ -84,6 +84,7 @@ static class VerifyAll
             TestTouchpad(asm);
             TestCompanion(asm);
             TestAccent(asm);
+            TestGreet(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -1304,6 +1305,40 @@ static class VerifyAll
         bool listed = false;
         foreach (var row in accents) if (row[1] == "wallpaper") listed = true;
         Check(listed, "Accent: Pengaturan offers Dari wallpaper");
+    }
+
+    static void TestGreet(Assembly asm)
+    {
+        Console.WriteLine("--- Charge glow and greeting ---");
+        var t = asm.GetType("Tyg.Island", true);
+        Func<double, bool, float> sweep = (s, rev) => (float)InvokeStatic(t, "ChargeSweep", s, rev);
+        Func<double, int, float> ring = (s, n) => (float)InvokeStatic(t, "ChargeRing", s, n);
+
+        // 1. Sweep runs left to right on plug, right to left on unplug, then stops
+        Check(sweep(0, false) == 0 && sweep(0.45, false) > 0.3f && sweep(0.45, false) < 0.7f, "Charge: plug sweep starts left and is mid-way halfway");
+        Check(sweep(0, true) == 1 && sweep(0.89, true) < 0.05f, "Charge: unplug sweep runs right to left");
+        Check(sweep(0.9, false) < 0 && sweep(-0.1, false) < 0, "Charge: sweep is over after 0.9 s");
+
+        // 2. One ring when plugged, two when full
+        Check(ring(0.35, 1) > 0.4f && ring(0.35, 1) < 0.6f, "Charge: ring is halfway at 0.35 s");
+        Check(ring(0.8, 1) < 0, "Charge: one ring is over after 0.7 s");
+        Check(ring(0.8, 2) >= 0 && ring(0.8, 2) < 0.2f && ring(1.4, 2) < 0, "Charge: a full battery gets a second ring");
+
+        // 3. Day parts match the greeting voice folders
+        Func<int, string> word = h => (string)InvokeStatic(t, "DayWord", h);
+        Check(word(3) == "Malam" && word(4) == "Pagi" && word(10) == "Pagi" && word(11) == "Siang", "Greet: malam until 4, pagi until 11");
+        Check(word(14) == "Siang" && word(15) == "Sore" && word(17) == "Sore" && word(18) == "Malam" && word(23) == "Malam", "Greet: siang until 15, sore until 18, then malam");
+
+        // 4. Unlock greeting: away an hour or more, at most once per 3 hours, off when switched off
+        var now = new DateTime(2026, 12, 3, 8, 0, 0, DateTimeKind.Utc);
+        var never = DateTime.MinValue;
+        Func<bool, bool, DateTime, DateTime, bool> due = (on, unlock, last, locked) => (bool)InvokeStatic(t, "GreetDue", on, unlock, now, last, locked);
+        Check(due(true, true, never, now.AddHours(-2)), "Greet: unlock after 2 h away greets");
+        Check(!due(true, true, never, now.AddMinutes(-20)), "Greet: unlock after 20 min away stays quiet");
+        Check(!due(true, true, never, never), "Greet: unlock with no lock seen stays quiet");
+        Check(!due(true, true, now.AddHours(-1), now.AddHours(-2)), "Greet: no second greeting within 3 h");
+        Check(due(true, true, now.AddHours(-4), now.AddHours(-2)), "Greet: greets again after 3 h");
+        Check(!due(false, true, never, now.AddHours(-2)), "Greet: island.greet=0 turns it off");
     }
 
     static void TestCompanion(Assembly asm)

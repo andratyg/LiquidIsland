@@ -1223,6 +1223,8 @@ namespace Tyg
                             i => island.SetChoice("island.eyes.style", i == 1 ? "lens" : i == 2 ? "accent" : "classic"));
                         eyeSeg.Enabled = follow.Enabled && settings.Get("idle.face", "eyes") != "clock";
                         add(Row(Lang.T("Gaya mata"), !follow.Enabled ? Lang.T("Nyalakan Mata dulu") : eyeSeg.Enabled ? Lang.T("Tampilan mata saat island diam") : Lang.T("Dipakai saat wajah diam menampilkan Mata"), eyeSeg));
+                        add(Row(Lang.T("Sapa saat kembali"), Lang.T("Setelah terkunci 1 jam atau lebih: mata bangun, lalu cuaca dan kelas berikutnya"), Switch("island.greet", true, on => island.SetFlag("island.greet", on))));
+                        add(Row(Lang.T("Animasi cas"), Lang.T("Kilau saat charger dicolok, dicabut, atau baterai penuh"), Switch("island.chargefx", true, on => island.SetFlag("island.chargefx", on))));
                         cap(Lang.T("Isi samping"));
                         var slotNames = Array.ConvertAll(SlotNames, n => Lang.T(n));
                         foreach (var side in new[] { new[] { "idle.left", "Isi kiri" }, new[] { "idle.right", "Isi kanan" } })
