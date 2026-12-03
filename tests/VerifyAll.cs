@@ -85,6 +85,7 @@ static class VerifyAll
             TestCompanion(asm);
             TestAccent(asm);
             TestGreet(asm);
+            TestWeatherFx(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -1339,6 +1340,44 @@ static class VerifyAll
         Check(!due(true, true, now.AddHours(-1), now.AddHours(-2)), "Greet: no second greeting within 3 h");
         Check(due(true, true, now.AddHours(-4), now.AddHours(-2)), "Greet: greets again after 3 h");
         Check(!due(false, true, never, now.AddHours(-2)), "Greet: island.greet=0 turns it off");
+    }
+
+    static void TestWeatherFx(Assembly asm)
+    {
+        Console.WriteLine("--- Live weather ---");
+        var t = asm.GetType("Tyg.Island", true);
+        var kindType = asm.GetType("Tyg.WeatherKind", true);
+        Func<int, string> kind = code => InvokeStatic(t, "WeatherKindOf", code).ToString();
+
+        // 1. Open-Meteo codes map to the effect a person expects
+        Check(kind(0) == "Clear" && kind(2) == "Cloudy" && kind(3) == "Cloudy", "WeatherFx: clear and cloudy codes");
+        Check(kind(45) == "Fog" && kind(48) == "Fog", "WeatherFx: fog codes");
+        Check(kind(53) == "Drizzle" && kind(63) == "Rain" && kind(81) == "Rain", "WeatherFx: drizzle and rain showers");
+        Check(kind(73) == "Snow" && kind(86) == "Snow", "WeatherFx: snow and snow showers");
+        Check(kind(95) == "Storm" && kind(99) == "Storm", "WeatherFx: thunderstorm");
+        Check(kind(-1) == "None", "WeatherFx: no reading draws nothing");
+
+        // 2. Moves only when it may; held still otherwise
+        Func<string, bool, bool, bool, bool, float> fps = (k, reduced, saver, pointer, hidden) =>
+            (float)InvokeStatic(t, "WeatherFxFps", Enum.Parse(kindType, k), reduced, saver, pointer, hidden);
+        Check(fps("Rain", false, false, false, false) > 0 && fps("Rain", false, false, false, false) <= 20, "WeatherFx: rain moves at 20 fps or less");
+        Check(fps("Clear", false, false, false, false) < fps("Rain", false, false, false, false), "WeatherFx: drifting light runs slower than rain");
+        Check(fps("Rain", true, false, false, false) == 0, "WeatherFx: reduced motion holds it still");
+        Check(fps("Rain", false, true, false, false) == 0, "WeatherFx: battery saver holds it still");
+        Check(fps("Rain", false, false, true, false) == 0, "WeatherFx: pointer on the island holds it still");
+        Check(fps("Rain", false, false, false, true) == 0, "WeatherFx: fullscreen, hidden or locked holds it still");
+
+        // 3. Particles stay over the pill and move with time
+        bool inside = true, moved = true;
+        for (int i = 0; i < 16; i++)
+        {
+            var a = (PointF)InvokeStatic(t, "Fall", i, 12.5, 200f, 36f, 70f, -0.25f);
+            var b = (PointF)InvokeStatic(t, "Fall", i, 12.6, 200f, 36f, 70f, -0.25f);
+            if (a.X < 0 || a.X >= 200 || a.Y < -6 || a.Y > 42) inside = false;
+            if (a == b) moved = false;
+        }
+        Check(inside, "WeatherFx: drops stay within the pill width and just past its height");
+        Check(moved, "WeatherFx: drops move between frames");
     }
 
     static void TestCompanion(Assembly asm)

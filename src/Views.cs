@@ -208,6 +208,7 @@ namespace Tyg
         // Slots flank the usual idle face
         void DrawIdle(float w, float h, DateTime now)
         {
+            DrawWeatherFx(w, h);
             float lw = SlotWidth("idle.left"), rw = SlotWidth("idle.right");
             if (lw + rw <= 0) { DrawIdleCore(w, h, now); return; }
             string l = SlotText("idle.left"), r = SlotText("idle.right");

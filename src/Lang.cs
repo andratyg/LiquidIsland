@@ -759,6 +759,8 @@ namespace Tyg
             { "Animasi cas", "Charging animation" },
             { "Kilau saat charger dicolok, dicabut, atau baterai penuh", "A glow when the charger is plugged in, unplugged, or the battery is full" },
             { "{0} pukul {1}", "{0} at {1}" },
+            { "Cuaca hidup di island", "Live weather on the island" },
+            { "Hujan, awan, salju, atau cahaya matahari bergerak pelan di island saat diam", "Rain, clouds, snow, or sunlight move softly on the idle island" },
             { "Waktu lirik asli", "Original lyric timing" },
             { "Buka {0}", "Open {0}" },
             { "Tampilkan dari", "Show from" },

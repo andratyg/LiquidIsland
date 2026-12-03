@@ -39,7 +39,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 - **Rak dan berkas**: rak berkas, simpan isi rak, kosongkan rak otomatis; ubah format, riwayat clipboard, preview screenshot.
 - **Agen**: hubungkan atau lepas tiap agent, satu sakelar **Kuota agent** untuk kuota semua agent, suara saat agen minta izin atau selesai dan saat `--run` selesai (suara bawaan Windows, diam saat Senyap atau layar penuh), port server hook (termasuk **Ganti port acak**), dan berapa lama izin ditahan.
 - **Dikte**: nyalakan dikte, tombol yang ditahan (Ctrl kanan atau Alt kanan), bahasa ucapan, mesin dikte (diatur di halaman AI; tombol **Siapkan** muncul kalau belum siap), perintah suara (**Dengarkan terus**, **Perintah bebas setelah Tyg**, **Wajib sebut Tyg**, **Peredam gema**, **Kepekaan panggilan Tyg / Tyaga**; Dengarkan terus baru bisa dinyalakan kalau Windows punya pengenal ucapan Inggris, lewat baris **Pasang pengenal ucapan**), kamus dan snippet, buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik, rekam rapat, ringkasan dan to-do, folder transkrip, serta hitungan kata.
-- **Pengingat**: sholat (kota dan menit sebelum), cuaca dan hujan, minum (selang dan target), istirahat mata, peregangan, lama istirahat fokus, tahan notifikasi saat fokus, siklus fokus otomatis dan istirahat panjang, penjaga fokus beserta daftar aplikasi pengganggu.
+- **Pengingat**: sholat (kota dan menit sebelum), cuaca dan hujan, cuaca hidup di island (efek halus sesuai cuaca kota saat island diam; diam di tempat saat Kurangi gerak, Penghemat baterai, atau kursor di atas island), minum (selang dan target), istirahat mata, peregangan, lama istirahat fokus, tahan notifikasi saat fokus, siklus fokus otomatis dan istirahat panjang, penjaga fokus beserta daftar aplikasi pengganggu.
 
 ### Bantuan
 
@@ -183,6 +183,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `theme.voice` | `1` | Suara sapaan paket tema |
 | `look.custom`, `look.bg`, `look.text`, `look.accent` | `0`, kosong | Warna sendiri dalam `#RRGGBB`, ditimpakan di atas paket tema |
 | `weather` | `0` | Cuaca dan peringatan hujan, memakai kota `pray.city` |
+| `island.weatherfx` | `1` | Cuaca hidup di island saat diam (cerah, berawan, kabut, gerimis, hujan, salju, badai), hanya kalau `weather` menyala |
 | `phone`, `phone.notifs`, `phone.otp` | `0`, `1`, `1` | Sambungan HP, notifikasi pesan dari HP, kode OTP dari HP |
 | `phone.port` | acak | Port sambungan HP, dipilih saat pertama dinyalakan |
 | `key.hide`, `key.nav`, `key.mini`, `key.mic`, `key.note`, `key.mirror`, `key.picker` | `Ctrl+Alt+H`, `I`, `K`, `M`, `N`, `C`, kosong | Pintasan global, misalnya `Ctrl+Shift+F10` atau `Win+Alt+H`; `none` mematikannya |

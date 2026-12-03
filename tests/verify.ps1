@@ -84,6 +84,7 @@ $checkFiles = @(
     "docs\privasi-keamanan.md",
     "src\AccentFx.cs",
     "src\Greet.cs",
+    "src\WeatherFx.cs",
     "src\AltTab.cs",
     "src\AltTabLook.cs",
     "src\Touchpad.cs",

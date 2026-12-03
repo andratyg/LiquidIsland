@@ -1453,6 +1453,9 @@ namespace Tyg
                         var weatherSw = Switch("weather", false, null);
                         weatherSw.Enabled = island.PrayCity() != null;
                         add(Row(Lang.T("Cuaca dan hujan"), weatherSw.Enabled ? Lang.T("Suhu di Ringkasan dan peringatan hujan, dari Open-Meteo") : Lang.T("Pilih kota dulu"), weatherSw));
+                        var weatherFxSw = Switch("island.weatherfx", true, on => island.SetFlag("island.weatherfx", on));
+                        weatherFxSw.Enabled = weatherSw.Enabled;
+                        add(Row(Lang.T("Cuaca hidup di island"), Lang.T("Hujan, awan, salju, atau cahaya matahari bergerak pelan di island saat diam"), weatherFxSw));
                         add(Row(Lang.T("Ingatkan sebelum"), null, Slider(0, 30, 5, settings.GetInt("pray.before", 10), v => v == 0 ? Lang.T("tidak") : v + Lang.T(" menit"), v => { settings.Set("pray.before", v); settings.Save(); })));
                         // Adzan rows only once Sholat is on
                         if (settings.GetBool("pray", false))
