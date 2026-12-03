@@ -124,6 +124,7 @@ namespace Tyg
             if (code >= 0)
             {
                 var k = (HookKey)Marshal.PtrToStructure(l, typeof(HookKey));
+                if (Perf.On && k.Vk == VkTab && (w.ToInt32() == WM_KEYDOWN || w.ToInt32() == WM_SYSKEYDOWN)) Perf.Mark("hook.tab");
                 bool otherAlt = k.Vk == VkLAlt ? Held(VkRAlt) : k.Vk == VkRAlt ? Held(VkLAlt) : (Held(VkLAlt) || Held(VkRAlt));
                 var d = OnKey(w.ToInt32(), k.Vk, k.Flags, Held(VkCtrl), Held(VkShift), Held(VkLWin) || Held(VkRWin), otherAlt, DateTime.UtcNow);
                 if (d.Cmd != AltTabCmd.None)
@@ -228,7 +229,8 @@ namespace Tyg
 
         void ApplyAltTab()
         {
-            bool want = !DockWindow.Dry && settings.GetBool("dockbar.alttab", true);
+            // Hybrid: the Rust companion runs it once it has claimed Alt-Tab
+            bool want = !DockWindow.Dry && settings.GetBool("dockbar.alttab", true) && !CompanionOwns(Companion.AltTabCap);
             if (want && altTab == null)
             {
                 altTab = new AltTabHost(this);
@@ -850,6 +852,7 @@ namespace Tyg
             lastStep = Stopwatch.GetTimestamp();
             Render();
             if (!Visible) Show();
+            Perf.Mark("card.shown");
             if (!DockWindow.Dry && !open.Settled) frames.Start();
             else frames.Stop();
         }

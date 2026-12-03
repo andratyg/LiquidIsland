@@ -517,7 +517,7 @@ fn read_shared(path: &Path) -> io::Result<Vec<u8>> {
     Ok(buf)
 }
 
-fn parse_line(raw: &str) -> Option<(&str, &str)> {
+pub fn parse_line(raw: &str) -> Option<(&str, &str)> {
     // Strip UTF-8 BOM explicitly because str::trim does not remove U+FEFF.
     let line = raw
         .trim_start_matches('\u{feff}')
@@ -542,10 +542,19 @@ fn upsert_sorted(entries: &mut Vec<(String, String)>, key: &str, val: &str) {
     }
 }
 
+// .NET StringComparer.OrdinalIgnoreCase: each UTF-16 unit upper-cased, then compared.
+// Upper, not lower, decides where '_' and '[' land relative to letters.
+fn upper_unit(u: u16) -> u16 {
+    let Some(c) = char::from_u32(u as u32) else { return u };
+    let mut up = c.to_uppercase();
+    match (up.next(), up.next()) {
+        (Some(x), None) if (x as u32) < 0x1_0000 => x as u16,
+        _ => u,
+    }
+}
+
 fn cmp_ignore_case(a: &str, b: &str) -> Ordering {
-    a.chars()
-        .flat_map(char::to_lowercase)
-        .cmp(b.chars().flat_map(char::to_lowercase))
+    a.encode_utf16().map(upper_unit).cmp(b.encode_utf16().map(upper_unit))
 }
 
 fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {

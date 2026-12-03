@@ -17,6 +17,11 @@ impl Lang {
         ENGLISH.load(Ordering::Relaxed)
     }
 
+    // Every (Indonesian, English) pair, sorted by UTF-8 bytes
+    pub fn entries() -> &'static [(&'static str, &'static str)] {
+        ENTRIES
+    }
+
     pub fn t(id: &str) -> &'static str {
         if id.is_empty() {
             return "";
@@ -259,6 +264,7 @@ static ENTRIES: &[(&str, &str)] = &[
     ("Keluar dari Kulia", "Sign out of Kulia"),
     ("Keluarkan", "Eject"),
     ("Kembali", "Back"),
+    ("Kembali ke Tyg (C#)", "Back to Tyg (C#)"),
     ("Kembali ke tampilan biasa", "Back to the usual look"),
     ("Ketik catatan terlebih dahulu", "Type a note first"),
     ("Kini", "Now"),
