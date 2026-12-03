@@ -19,6 +19,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 pub const MUTEX_BASE: &str = r"Local\TygIsland";
+// Hybrid: one Rust companion per C# Tyg (same TYG_DIR suffix rule)
+pub const COMPANION_MUTEX_BASE: &str = r"Local\TygCompanion";
 // Same title as the C# Island form and the Rust IslandStub
 pub const ISLAND_TITLE: &str = "Tyg";
 // Program.cs: old copy gets 15 s to quit, then 20 s for the mutex
@@ -39,6 +41,8 @@ pub struct CliArgs {
     pub takeover: bool,
     pub after_pid: Option<u32>,
     pub smoke_dry: bool,
+    pub companion: bool,
+    pub parent_pid: Option<u32>,
 }
 
 pub fn parse_args<I, S>(args: I) -> CliArgs
@@ -54,6 +58,8 @@ where
             "--takeover" => out.takeover = true,
             "--smoke-dry" => out.smoke_dry = true,
             "--after" => out.after_pid = it.next().and_then(|p| p.as_ref().parse().ok()),
+            "--companion" => out.companion = true,
+            "--parent" => out.parent_pid = it.next().and_then(|p| p.as_ref().parse().ok()),
             _ => {}
         }
     }
@@ -97,10 +103,40 @@ fn to_lower_invariant(s: &str) -> String {
 
 // Base.cs Settings.MutexName: test copies get a per-dir mutex so they run beside the real one
 pub fn mutex_name(test_dir: Option<&Path>) -> String {
-    let Some(dir) = test_dir else { return MUTEX_BASE.to_string() };
+    mutex_name_for(MUTEX_BASE, test_dir)
+}
+
+pub fn mutex_name_for(base: &str, test_dir: Option<&Path>) -> String {
+    let Some(dir) = test_dir else { return base.to_string() };
     let full = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());
     let lowered = to_lower_invariant(&full.to_string_lossy());
-    format!("{MUTEX_BASE}-{}", dotnet_string_hash(&lowered) & 0x7fff_ffff)
+    format!("{base}-{}", dotnet_string_hash(&lowered) & 0x7fff_ffff)
+}
+
+pub struct NamedMutex {
+    handle: HANDLE,
+}
+
+impl Drop for NamedMutex {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = ReleaseMutex(self.handle);
+            let _ = CloseHandle(self.handle);
+        }
+    }
+}
+
+// Owner only; a second companion for the same Tyg gets None and quits
+pub fn acquire_named(name: &str) -> Option<NamedMutex> {
+    let name_w = wide(name);
+    let handle = unsafe { CreateMutexW(None, true, PCWSTR(name_w.as_ptr())) }.ok()?;
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        unsafe {
+            let _ = CloseHandle(handle);
+        }
+        return None;
+    }
+    Some(NamedMutex { handle })
 }
 
 // Only the C# Island (or IslandStub) accepts an outside WM_CLOSE and gives the taskbar back.
@@ -273,6 +309,19 @@ mod tests {
         let a = parse_args(["--takeover", "--smoke-dry"]);
         assert!(a.takeover && a.smoke_dry && !a.restore);
         assert!(parse_args(["--restore"]).restore);
+        let c = parse_args(["--companion", "--parent", "777"]);
+        assert!(c.companion && !c.restore);
+        assert_eq!(c.parent_pid, Some(777));
+        assert_eq!(parse_args(["--companion"]).parent_pid, None);
+    }
+
+    #[test]
+    fn companion_mutex_follows_the_island_suffix_rule() {
+        let dir = std::env::temp_dir().join("tyg_rs_companion_name");
+        let island = mutex_name(Some(&dir));
+        let comp = mutex_name_for(COMPANION_MUTEX_BASE, Some(&dir));
+        assert_eq!(island.rsplit('-').next(), comp.rsplit('-').next(), "same hash suffix as the C# island");
+        assert_eq!(mutex_name_for(COMPANION_MUTEX_BASE, None), r"Local\TygCompanion");
     }
 
     #[test]

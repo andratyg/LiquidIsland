@@ -1,7 +1,7 @@
 # Roadmap Hybrid Tyg: C# + Rust
 
 Tanggal: 2026-12-03
-Status: Disetujui arahnya oleh pengguna ("Ya, hybrid"), rincian tahap H1–H5 menunggu tinjauan
+Status: Disetujui arahnya oleh pengguna ("Ya, hybrid"). H0 dan H1 selesai, menunggu keputusan setelah hasil H0
 Menggantikan: `2026-12-03-rust-parity-roadmap.md` (migrasi penuh). Dokumen lama disimpan sebagai acuan matriks berkas dan mekanisme paritas.
 
 ## 1. Keputusan
@@ -82,6 +82,30 @@ Mekanisme dari roadmap lama tetap dipakai, hanya untuk bagian yang pindah:
 
 Kode C# Alt-Tab dan Touchpad **tidak dihapus**. Kode itu tetap menjadi cadangan selama pendamping ada.
 
+### 5.1 Hasil H0 (2026-12-03)
+
+Diukur dengan `tests/perf-alttab.ps1` pada build C# branch ini, 30 putaran per kondisi, `TYG_DIR` terisolasi. Stempel QPC dari luar (SendInput) dipasangkan dengan stempel di dalam aplikasi (`TYG_PERF`), jadi angkanya ujung ke ujung.
+
+| Kondisi | Tombol sampai hook (median / p95 / maks) | Tombol sampai kartu tampil (median / p95 / maks) |
+|---|---|---|
+| Normal | 0,15 / 0,63 / 1,30 ms | 21,9 / 34,2 / 73,8 ms |
+| Tekanan GC (GC penuh tiap 50 ms) | 0,15 / 0,66 / 0,83 ms | 22,1 / 33,8 / 95,7 ms |
+
+Kesimpulan:
+
+- **Hook keyboard C# tidak terhambat GC.** Latensinya di bawah 1 ms, bahkan saat GC dipaksa terus. Alasan utama di bagian 1 ("hook tidak ikut berhenti saat GC") **tidak terbukti** untuk Alt-Tab.
+- Biaya yang terlihat ada di **munculnya kartu**: sekitar 22 ms median (sedikit di atas satu frame 60 Hz), dengan lonjakan sesekali sampai 74–96 ms.
+- Artinya H2–H4 hanya layak kalau targetnya mempercepat munculnya kartu, dan itu juga bisa dikejar dengan mengoptimalkan jalur `AltTabHost.Open` di C#. Keputusan lanjut atau tidak ada di pengguna (bagian 8).
+
+### 5.2 Status H1 (2026-12-03)
+
+Selesai di branch `feat/rust-stage1-shell`:
+
+- Rust: `tyg-rs.exe --companion --parent <pid>`, mutex `Local\TygCompanion`, jendela pesan `TygCompanion`, jawaban `TygCompanionHello` (protokol 1, klaim 0). Tes integrasi menjalankan binary asli.
+- C#: `src/Companion.cs` (peluncur, jabat tangan, pantau keluar, cadangan hook), `rust.input` (bawaan 0), `ApplyAltTab`/`ApplyTouchpad` mundur hanya untuk fitur yang diklaim. 11 cek baru di `VerifyAll.cs`.
+- Uji nyata: jabat tangan `0x10000`; pendamping dimatikan, C# mencatat kembali ke hook sendiri; C# ditutup, pendamping keluar 16 ms kemudian; C# dibunuh paksa, pendamping keluar 36 ms kemudian. Memori pendamping 1,4 MB private.
+- Catatan: C# tidak memantau `settings.ini` dari luar. Mengubah `rust.input` dengan tangan butuh restart Tyg. Pendamping yang mati tidak diluncurkan ulang otomatis. C# langsung memakai hook sendiri lagi.
+
 ## 6. Nasib pekerjaan Rust yang sudah ada
 
 | Modul | Di jalur hybrid |
@@ -106,6 +130,6 @@ Rencana Tahap 1 lama: Task 5 hanya diambil bagian daftar jendela dan aktifkan je
 
 ## 8. Langkah berikutnya
 
-1. Tinjau dokumen ini.
-2. Tulis rencana per task untuk H0 + H1, lalu kerjakan.
-3. Lanjut H2, H3, H4, H5 dengan pola yang sama: rencana, golden dulu, implementasi, tinjauan.
+1. H0 dan H1 selesai (bagian 5.1 dan 5.2).
+2. Keputusan pengguna berdasarkan hasil H0: lanjut H2–H4 di Rust, atau percepat munculnya kartu Alt-Tab langsung di C# dan hentikan jalur pendamping di H1.
+3. Kalau lanjut: H2, H3, H4, H5 dengan pola yang sama, yaitu rencana, golden dulu, implementasi, lalu tinjauan. Ukuran keberhasilan H4: kartu tampil lebih cepat dari angka H0 di kedua kondisi.

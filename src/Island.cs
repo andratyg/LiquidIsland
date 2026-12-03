@@ -266,6 +266,7 @@ namespace Tyg
             StartHear();
             LoadOneShots();
             ApplyReserve();
+            Perf.Start();
             ApplyDock();
             // Left hidden by a crash: the taskbar comes back
             if (dockWin == null) Taskbar.Restore(settings);
@@ -323,6 +324,8 @@ namespace Tyg
             if (dockWin != null) { SafeShut(() => dockWin.Shutdown(), "dock"); dockWin = null; }
             if (altTab != null) { SafeShut(() => altTab.Shutdown(), "alttab"); altTab = null; }
             if (touchpad != null) { SafeShut(() => touchpad.Stop(), "touchpad"); touchpad = null; }
+            SafeShut(ShutCompanion, "companion");
+            SafeShut(Perf.Flush, "perf");
             SafeShut(() => CleanShots(true), "shots");
             SafeShut(CloseMirror, "mirror");
             SafeShut(CloseConvert, "convert");

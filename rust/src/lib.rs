@@ -1,4 +1,5 @@
 pub mod anim;
+pub mod companion;
 pub mod config;
 pub mod frost;
 pub mod geom;

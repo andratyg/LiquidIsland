@@ -503,7 +503,7 @@ namespace Tyg
 
         bool WantsTouchpadGestures()
         {
-            return !DockWindow.Dry && WantsTouchpadSetting();
+            return !DockWindow.Dry && WantsTouchpadSetting() && !CompanionOwns(Companion.TouchpadCap);
         }
 
         internal bool WantsTouchpadSetting()

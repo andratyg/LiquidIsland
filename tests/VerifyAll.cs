@@ -81,6 +81,7 @@ static class VerifyAll
             TestUpdate(asm);
             TestAltTab(asm);
             TestTouchpad(asm);
+            TestCompanion(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -939,5 +940,52 @@ static class VerifyAll
         Check(!autoWithoutReplace, "Touchpad: WantsTouchpadSetting auto returns false when dockbar.replace=0");
         Check(alwaysWhenDockOff, "Touchpad: WantsTouchpadSetting always returns true even with Dock off");
         Check(!offEvenWhenReplaced, "Touchpad: WantsTouchpadSetting off returns false even when replacing taskbar");
+    }
+    static void TestCompanion(Assembly asm)
+    {
+        Console.WriteLine("--- Hybrid Rust companion ---");
+        var compType = asm.GetType("Tyg.Companion", true);
+        var islandType = asm.GetType("Tyg.Island", true);
+        var settingsType = asm.GetType("Tyg.Settings", true);
+
+        // 1. Hello reply: protocol 1 in the high word; anything else claims nothing
+        Check((int)InvokeStatic(compType, "ClaimsFrom", (object)0x10000L) == 0, "Companion: protocol 1 with no claims keeps every C# hook");
+        Check((int)InvokeStatic(compType, "ClaimsFrom", (object)0x10003L) == 3, "Companion: protocol 1 claims touchpad and Alt-Tab bits");
+        Check((int)InvokeStatic(compType, "ClaimsFrom", (object)0x20003L) == 0, "Companion: another protocol version claims nothing");
+        Check((int)InvokeStatic(compType, "ClaimsFrom", (object)0L) == 0, "Companion: no answer claims nothing");
+
+        // 2. tyg-rs.exe beside Tyg.exe wins over the cargo build folder
+        string dir = Path.Combine(Path.GetTempPath(), "tyg_verify_companion_" + Process.GetCurrentProcess().Id);
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        Directory.CreateDirectory(Path.Combine(dir, "rust", "target", "release"));
+        bool none = InvokeStatic(compType, "FindExe", dir) == null;
+        string cargo = Path.Combine(dir, "rust", "target", "release", "tyg-rs.exe");
+        File.WriteAllText(cargo, "");
+        bool devFound = (string)InvokeStatic(compType, "FindExe", dir) == cargo;
+        string beside = Path.Combine(dir, "tyg-rs.exe");
+        File.WriteAllText(beside, "");
+        bool besideWins = (string)InvokeStatic(compType, "FindExe", dir) == beside;
+        Directory.Delete(dir, true);
+        Check(none, "Companion: FindExe returns null without tyg-rs.exe");
+        Check(devFound, "Companion: FindExe uses rust/target/release during development");
+        Check(besideWins, "Companion: FindExe prefers tyg-rs.exe beside Tyg.exe");
+
+        // 3. rust.input is off unless set; a fresh companion owns nothing
+        var settings = Activator.CreateInstance(settingsType);
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        SetField(island, "settings", settings);
+        // Pure form: Dock dry mode is a static readonly the JIT may fold, so it is passed in
+        bool offByDefault = !(bool)InvokeStatic(islandType, "CompanionWanted", false, settings);
+        Invoke(settings, "Set", "rust.input", (object)true);
+        bool onWhenSet = (bool)InvokeStatic(islandType, "CompanionWanted", false, settings);
+        bool offWhenDry = !(bool)InvokeStatic(islandType, "CompanionWanted", true, settings);
+        var comp = Activator.CreateInstance(compType);
+        bool ownsNothing = !(bool)Invoke(comp, "Owns", (object)3);
+        SetField(island, "companion", comp);
+        bool islandKeepsHooks = !(bool)Invoke(island, "CompanionOwns", (object)2);
+        Check(offByDefault, "Companion: rust.input defaults to off");
+        Check(onWhenSet, "Companion: rust.input=1 asks for the companion");
+        Check(offWhenDry, "Companion: dry pilot runs never launch it");
+        Check(ownsNothing && islandKeepsHooks, "Companion: before the handshake C# keeps Alt-Tab and touchpad");
     }
 }
