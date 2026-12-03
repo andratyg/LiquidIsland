@@ -10,6 +10,7 @@ use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONINFORMATION, M
 use tyg_rs::config::SettingsStore;
 use tyg_rs::lang::Lang;
 use tyg_rs::lifecycle::{self, CliArgs};
+use tyg_rs::stub_window;
 use tyg_rs::taskbar::{self, TaskbarController};
 
 fn wide(s: &str) -> Vec<u16> {
@@ -46,7 +47,16 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     };
     taskbar::install_panic_hook();
-    let _settings = load_settings();
-    // Windows and the message loop arrive with IslandStub (Task 4)
-    ExitCode::SUCCESS
+    let settings = load_settings();
+    match stub_window::run(settings) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            let text = wide(&format!("Tyg: {e}"));
+            let caption = wide("Tyg");
+            unsafe {
+                MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(caption.as_ptr()), MB_OK | MB_ICONINFORMATION);
+            }
+            ExitCode::FAILURE
+        }
+    }
 }

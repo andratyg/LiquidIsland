@@ -80,8 +80,13 @@ fn every_rust_lang_entry_matches_csharp_lang_table() {
         .iter()
         .map(|e| (e[0].as_str().unwrap(), e[1].as_str().unwrap()))
         .collect();
+    // Only the Rust build needs these: the way back to the C# Tyg during the migration
+    const RUST_ONLY: &[&str] = &["Kembali ke Tyg (C#)"];
     let mut bad = Vec::new();
     for &(id, en) in Lang::entries() {
+        if RUST_ONLY.contains(&id) {
+            continue;
+        }
         match cs.get(id) {
             None => bad.push(format!("missing in C#: {id:?}")),
             Some(&want) if want != en => bad.push(format!("{id:?}: rust {en:?}, c# {want:?}")),

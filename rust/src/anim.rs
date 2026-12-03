@@ -30,6 +30,12 @@ impl Spring {
         self
     }
 
+    // Springs.Tune: new response without moving the value
+    pub fn tune(&mut self, freq: f32, damp: f32) {
+        self.omega = TAU * freq.max(0.01);
+        self.damp = damp.max(0.0);
+    }
+
     pub fn set_target(&mut self, t: f32) {
         self.target = t;
     }

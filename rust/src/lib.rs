@@ -1,8 +1,12 @@
 pub mod anim;
 pub mod config;
 pub mod frost;
+pub mod geom;
 pub mod gfx;
+pub mod island_stub;
 pub mod lang;
 pub mod lifecycle;
 pub mod memory;
+pub mod stub_window;
 pub mod taskbar;
+pub mod tray_icon;
