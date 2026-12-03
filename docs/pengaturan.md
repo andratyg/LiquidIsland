@@ -29,7 +29,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 ### Dock
 
-- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan tombol jendela macOS, opsi menu aplikasi, disk, kecepatan internet, sistem, GPU, dan FPS / Layar di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, **Pengganti Alt+Tab gaya macOS** & **Pengelompokan Alt+Tab** (Per jendela atau Per aplikasi), **Gestur 3 jari touchpad** (Mati, Otomatis saat mengganti taskbar, atau Selalu), angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (termasuk sakelar tampilkan saat Bar atas: jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM, GPU, FPS / Layar, disk, kecepatan internet, sholat, catatan), dan aplikasi tersemat.
+- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan tombol jendela macOS, opsi menu aplikasi, disk, kecepatan internet, sistem, GPU, dan FPS / Layar di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, **Gestur 3 jari touchpad** (Mati, Otomatis saat mengganti taskbar, atau Selalu), bagian **Alt+Tab** (**Pengganti Alt+Tab gaya macOS**, tombol **Pratinjau**, **Pengelompokan Alt+Tab** Per jendela atau Per aplikasi, **Bentuk** Kartu/Ikon/Grid, **Ukuran** 70–140%, **Sudut** 0–32 px, **Kartu per baris** 3–10, **Animasi** Timbul/Pudar/Zoom/Tanpa, **Posisi** Tengah/Atas/Bawah, dan **Layar tampil** Jendela aktif/Kursor/Layar utama), angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (termasuk sakelar tampilkan saat Bar atas: jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM, GPU, FPS / Layar, disk, kecepatan internet, sholat, catatan), dan aplikasi tersemat.
 
 ### Fitur
 
@@ -106,6 +106,13 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `dockbar.previews` | `1` | Pratinjau jendela saat kursor di atas aplikasi yang terbuka |
 | `dockbar.alttab` | `1` | Pengganti `Alt+Tab` bergaya macOS dengan kapsul kaca dan kartu pratinjau langsung per jendela |
 | `dockbar.alttab.group` | `win` | Pengelompokan kartu `Alt+Tab`: `win` (satu kartu per jendela terbuka) atau `app` (satu kartu per aplikasi beserta jumlah jendelanya) |
+| `dockbar.alttab.layout` | `cards` | Bentuk tampilan `Alt+Tab`: `cards` (kartu pratinjau langsung), `icons` (deretan ikon ringkas), atau `grid` (kisi multi-baris) |
+| `dockbar.alttab.size` | `100` | Skala ukuran kapsul, kartu, ikon, dan teks `Alt+Tab`, persen (`70`–`140`) |
+| `dockbar.alttab.radius` | `22` | Kelengkungan sudut kapsul dan kartu `Alt+Tab` dalam px (`0`–`32`; `0` = kotak) |
+| `dockbar.alttab.perrow` | `6` | Batas kartu atau ikon sebaris sebelum digulir atau turun ke baris baru di mode `grid` (`3`–`10`) |
+| `dockbar.alttab.anim` | `rise` | Animasi buka/tutup `Alt+Tab`: `rise` (timbul), `fade` (pudar), `zoom` (membesar), atau `none` (tanpa) |
+| `dockbar.alttab.pos` | `center` | Posisi vertikal `Alt+Tab` di layar: `center`, `top`, atau `bottom` |
+| `dockbar.alttab.monitor` | `window` | Monitor target `Alt+Tab`: `window` (layar jendela aktif), `cursor` (layar kursor), atau `primary` (layar utama) |
 | `dockbar.touchpad` | `auto` | Gestur geser 3 jari touchpad Precision: `auto` (aktif saat mengganti taskbar), `always` (selalu aktif), atau `off` (mati); kiri/kanan membuka pengalih jendela, atas ke semua jendela, bawah ke desktop |
 | `dockbar.clickmin` | `1` | Klik ikon aplikasi yang sedang di depan untuk meminimalkan jendelanya; `0`: pindah ke jendela berikutnya |
 | `dockbar.fly` | `1` | Jendela mengecil masuk ke ikonnya saat diminimalkan lewat Dock, dan tumbuh lagi saat dibuka |

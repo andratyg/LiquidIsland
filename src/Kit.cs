@@ -627,6 +627,14 @@ namespace Tyg
 
         public int Selected { get { return selected; } set { selected = value; Text = (value >= 0 && value < Items.Length ? Items[value] : "") + "  ▾"; } }
 
+        internal void Pick(int i)
+        {
+            if (i < 0 || i >= Items.Length) return;
+            Selected = i;
+            var h = Changed;
+            if (h != null) h(i);
+        }
+
         protected override void OnClick(EventArgs e)
         {
             base.OnClick(e);
@@ -634,12 +642,7 @@ namespace Tyg
             for (int i = 0; i < Items.Length; i++)
             {
                 int at = i;
-                m.Items.Add(new ToolStripMenuItem(Items[i], null, delegate
-                {
-                    Selected = at;
-                    var h = Changed;
-                    if (h != null) h(at);
-                }) { Checked = i == selected });
+                m.Items.Add(new ToolStripMenuItem(Items[i], null, delegate { Pick(at); }) { Checked = i == selected });
             }
             MenuLook.Apply(m);
             m.Closed += delegate { BeginInvoke(new Action(m.Dispose)); };

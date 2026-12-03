@@ -26,6 +26,8 @@ namespace Tyg
                     new[] { "Suhu laptop", "Suhu CPU dan GPU tanpa Admin di Bar atas, widget Dock, samping island, dan kartu Sistem, dengan peringatan panas berlebih yang bisa diatur di Pengaturan > Sistem.", "\uE9D9" },
                     new[] { "Siklus fokus dan penjaga fokus", "Fokus berikutnya bisa mulai sendiri sesudah istirahat, dengan istirahat panjang tiap 4 sesi. Penjaga fokus mengingatkan saat aplikasi atau situs pengganggu dibuka, dan ringkasannya menghitung sesi hari ini.", "\uE916" },
                     new[] { "Gambar dari browser", "Gambar yang diseret dari Chrome atau browser lain kini bisa dilepas ke island dan Rak; disimpan di folder data dan dihapus setelah 7 hari.", "\uE896" },
+                    new[] { "Kustomisasi tampilan & animasi Alt+Tab", "Menambah pengaturan bentuk (Kartu, Ikon, Grid), ukuran, kelengkungan sudut, jumlah kartu per baris, animasi (Timbul, Pudar, Zoom, Tanpa), posisi layar, multi-monitor, serta tombol Pratinjau di Pengaturan > Dock.", "\uE737" },
+                    new[] { "Perbaikan gestur 3 jari touchpad", "Memperbaiki pembacaan struktur HID touchpad Precision agar geser 3 jari kiri/kanan pengalih jendela, atas, dan bawah terbaca normal di perangkat nyata.", "\uEFA5" },
                 },
             },
             new Note
