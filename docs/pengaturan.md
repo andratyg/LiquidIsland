@@ -23,7 +23,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 - **Letak dan bentuk**: letak lewat sketsa layar (atas tengah, pojok kiri atas, pojok kanan atas, sisi kiri, sisi kanan; di sisi kiri dan kanan island berdiri tegak dan panelnya mekar ke samping), lalu geser, jarak dari pojok, atau tinggi sesuai letaknya; menempel di tepi layar, garis cahaya, lebar panel, layar, dan sisakan ruang di tepi atas. Panel terbuka sebentar selama diatur supaya hasilnya terlihat.
 - **Perilaku**: mode (Normal, Mini, Otomatis), notifikasi saat Mini, buka panel dengan arahkan kursor atau klik beserta jedanya, dan aplikasi yang membuat island menyingkir atau menahan notifikasi saat jendelanya di depan.
-- **Saat diam**: mata, mata mengikuti kursor, wajah saat diam (mata atau jam), gaya mata (Klasik, Lensa, Aksen), sapa saat kembali (setelah terkunci 1 jam atau lebih, mata bangun lalu island menyapa dengan cuaca dan kelas berikutnya, paling sering sekali per 3 jam, ditahan saat layar penuh, Senyap, rapat, atau berbagi layar), animasi cas (kilau dan lingkaran di toast baterai saat charger dicolok, dicabut, atau baterai penuh), serta isi kiri dan kanan (kosong, jam, tanggal, baterai, cuaca).
+- **Saat diam**: mata, mata mengikuti kursor, wajah saat diam (mata atau jam), gaya mata (Klasik, Lensa, Aksen), sapa saat kembali (setelah terkunci 1 jam atau lebih, mata bangun lalu island menyapa dengan cuaca dan kelas berikutnya, paling sering sekali per 3 jam, ditahan saat layar penuh, Senyap, rapat, atau berbagi layar), animasi cas (kilau dan lingkaran di toast baterai saat charger dicolok, dicabut, atau baterai penuh), suara UI dan volumenya (mati bawaan), serta isi kiri dan kanan (kosong, jam, tanggal, baterai, cuaca).
 - **Ringkasan**: urutan kartu (Otomatis: yang sedang berjalan naik; atau Sesuai daftar) dan kartu yang tampil beserta urutannya: kuota AI, musik, agen, timer, kuliah, pesan, rak, cuaca, baterai, clipboard, sholat, sistem, dan catatan. Klik kanan kartu di Ringkasan untuk menyembunyikannya.
 - **Tab panel**: gaya tab (otomatis, ikon, titik), pindah tab dengan klik atau cukup diarahkan kursor (gulir roda mouse selalu bisa), tab yang terbuka pertama, serta tab yang tampil beserta urutannya (seret pegangan di kiri ikon, atau fokuskan lalu tekan panah atas dan bawah).
 
@@ -138,6 +138,8 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `island.eyes.style` | `classic` | Gaya mata saat diam: `classic`, `lens` (iris dan kilau), atau `accent` |
 | `island.greet` | `1` | Sapa saat kembali setelah terkunci 1 jam atau lebih, dan mata bangun saat Tyg mulai |
 | `island.chargefx` | `1` | Kilau dan lingkaran di toast baterai saat charger dicolok, dicabut, atau baterai penuh |
+| `sound.ui` | `0` | Suara UI halus: panel dibuka, pesan masuk, timer selesai (menggantikan bunyi Windows), charger dicolok, dicabut, atau penuh, dan Alt-Tab. Diam saat Senyap, Jangan Ganggu Windows, fokus (kecuali timer selesai), rapat, berbagi layar, dan layar penuh |
+| `sound.ui.volume` | `40` | Volume suara UI, `5` sampai `100` persen. Bunyinya dibuat oleh Tyg dan disimpan di folder `ui-sounds` |
 | `agent.quota` | `1` | Pasang status line Tyg untuk kuota Claude saat Claude Code dihubungkan; diatur bersama `agent.quota.agents` oleh sakelar **Kuota agent** |
 | `agent.quota.agents` | `1` | Kuota Codex, Antigravity, dan Copilot di tab Agen, termasuk status line Tyg di Antigravity CLI; diatur bersama `agent.quota` |
 | `prompter.wpm` | `140` | Kecepatan teleprompter, kata per menit |

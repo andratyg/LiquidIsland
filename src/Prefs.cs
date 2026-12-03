@@ -1225,6 +1225,8 @@ namespace Tyg
                         add(Row(Lang.T("Gaya mata"), !follow.Enabled ? Lang.T("Nyalakan Mata dulu") : eyeSeg.Enabled ? Lang.T("Tampilan mata saat island diam") : Lang.T("Dipakai saat wajah diam menampilkan Mata"), eyeSeg));
                         add(Row(Lang.T("Sapa saat kembali"), Lang.T("Setelah terkunci 1 jam atau lebih: mata bangun, lalu cuaca dan kelas berikutnya"), Switch("island.greet", true, on => island.SetFlag("island.greet", on))));
                         add(Row(Lang.T("Animasi cas"), Lang.T("Kilau saat charger dicolok, dicabut, atau baterai penuh"), Switch("island.chargefx", true, on => island.SetFlag("island.chargefx", on))));
+                        add(Row(Lang.T("Suara UI"), Lang.T("Bunyi pendek saat panel dibuka, pesan masuk, timer selesai, charger, dan Alt-Tab; diam saat Senyap, fokus, rapat, dan berbagi layar"), Switch("sound.ui", false, on => { island.SetFlag("sound.ui", on); if (on) island.PreviewUiSound(); })));
+                        add(Row(Lang.T("Volume suara UI"), null, Slider(5, 100, 5, settings.GetInt("sound.ui.volume", 40), v => v + "%", v => { settings.Set("sound.ui.volume", v); settings.Save(); island.PreviewUiSound(); })));
                         cap(Lang.T("Isi samping"));
                         var slotNames = Array.ConvertAll(SlotNames, n => Lang.T(n));
                         foreach (var side in new[] { new[] { "idle.left", "Isi kiri" }, new[] { "idle.right", "Isi kanan" } })

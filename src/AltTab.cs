@@ -622,6 +622,7 @@ namespace Tyg
             {
                 ActiveWatch().Activated(sel.H);
                 ShellApp.Activate(sel.H);
+                isle.UiSound(UiCue.Switch);
             }
         }
 

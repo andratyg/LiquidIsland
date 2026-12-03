@@ -324,6 +324,7 @@ namespace Tyg
             if (altTab != null) { SafeShut(() => altTab.Shutdown(), "alttab"); altTab = null; }
             if (touchpad != null) { SafeShut(() => touchpad.Stop(), "touchpad"); touchpad = null; }
             SafeShut(ShutCompanion, "companion");
+            SafeShut(CloseUiSounds, "ui sound");
             SafeShut(Perf.Flush, "perf");
             SafeShut(() => CleanShots(true), "shots");
             SafeShut(CloseMirror, "mirror");
@@ -1483,6 +1484,7 @@ namespace Tyg
             toast = null;
             toastTimer.Stop();
             expanded = true;
+            UiSound(UiCue.Open);
             homeScroll.Snap(0);
             PickDecor();
             StartBubbles(12);
@@ -1899,6 +1901,10 @@ namespace Tyg
                 t.Data = acChanged ? (ac ? "plug" : "unplug") : enough ? "enough" : ac ? "full" : "low";
                 // Glow restarts even when the toast was already up (quick unplug, plug)
                 chargeFxUtc = DateTime.UtcNow;
+                string kind = (string)t.Data;
+                if (kind == "plug") UiSound(UiCue.Plug);
+                else if (kind == "unplug") UiSound(UiCue.Unplug);
+                else if (kind == "full") UiSound(UiCue.Full);
                 batteryFill.Snap(0);
                 batteryFill.Target = battery / 100f;
             }

@@ -223,6 +223,7 @@ namespace Tyg
             if (t == null) return;
             notifBurst = burst ? notifBurst + 1 : 1;
             t.Data = item;
+            UiSound(UiCue.Message);
         }
 
         void RemovePhoneNotif(string key)

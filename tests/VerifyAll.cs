@@ -86,6 +86,7 @@ static class VerifyAll
             TestAccent(asm);
             TestGreet(asm);
             TestWeatherFx(asm);
+            TestUiSound(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -1378,6 +1379,48 @@ static class VerifyAll
         }
         Check(inside, "WeatherFx: drops stay within the pill width and just past its height");
         Check(moved, "WeatherFx: drops move between frames");
+    }
+
+    static void TestUiSound(Assembly asm)
+    {
+        Console.WriteLine("--- UI sounds ---");
+        var t = asm.GetType("Tyg.Island", true);
+        var cueType = asm.GetType("Tyg.UiCue", true);
+        Func<string, object> cue = n => Enum.Parse(cueType, n);
+
+        // 1. Every cue is short, soft at the edges, and never louder than asked
+        bool shortAll = true, quietEdges = true, underVolume = true;
+        foreach (var name in Enum.GetNames(cueType))
+        {
+            var s = (short[])InvokeStatic(t, "Synth", cue(name), 0.4f);
+            if (s.Length == 0 || s.Length > 44100 * 0.8) shortAll = false;
+            if (Math.Abs((int)s[0]) > 200 || Math.Abs((int)s[s.Length - 1]) > 200) quietEdges = false;
+            int peak = 0;
+            foreach (var v in s) peak = Math.Max(peak, Math.Abs((int)v));
+            if (peak > 0.4 * 32767 * 0.9 + 2 || peak < 1000) underVolume = false;
+        }
+        Check(shortAll, "UiSound: every cue lasts under 0.8 s");
+        Check(quietEdges, "UiSound: every cue starts and ends near silence (no click)");
+        Check(underVolume, "UiSound: loudest sample stays within the chosen volume");
+        var loud = (short[])InvokeStatic(t, "Synth", cue("Full"), 1f);
+        int loudPeak = 0;
+        foreach (var v in loud) loudPeak = Math.Max(loudPeak, Math.Abs((int)v));
+        Check(loudPeak <= 32767 * 0.9 + 2, "UiSound: a chord at full volume does not clip");
+
+        // 2. A valid 16-bit mono WAV
+        var wav = (byte[])InvokeStatic(t, "WavBytes", new short[] { 0, 1000, -1000, 0 }, 44100);
+        Check(wav.Length == 52 && Encoding.ASCII.GetString(wav, 0, 4) == "RIFF" && Encoding.ASCII.GetString(wav, 8, 4) == "WAVE"
+            && BitConverter.ToInt32(wav, 24) == 44100 && BitConverter.ToInt16(wav, 34) == 16 && BitConverter.ToInt32(wav, 40) == 8, "UiSound: WAV header is 16-bit mono PCM with the right sizes");
+
+        // 3. Silent when switched off or when the moment is wrong; the timer still ends a focus session
+        Func<string, bool, bool, bool, bool, bool, bool, bool, bool> ok = (c, on, quiet, focus, meeting, sharing, full, dnd) =>
+            (bool)InvokeStatic(t, "UiSoundAllowed", cue(c), on, quiet, focus, meeting, sharing, full, dnd);
+        Check(ok("Open", true, false, false, false, false, false, false), "UiSound: plays when on and nothing holds it");
+        Check(!ok("Open", false, false, false, false, false, false, false), "UiSound: off by default setting plays nothing");
+        Check(!ok("Message", true, true, false, false, false, false, false) && !ok("Message", true, false, false, false, false, false, true), "UiSound: Senyap and Windows Do Not Disturb silence it");
+        Check(!ok("Message", true, false, false, true, false, false, false) && !ok("Message", true, false, false, false, true, false, false), "UiSound: meetings and screen sharing silence it");
+        Check(!ok("Switch", true, false, false, false, false, true, false), "UiSound: fullscreen silences it");
+        Check(!ok("Message", true, false, true, false, false, false, false) && ok("TimerDone", true, false, true, false, false, false, false), "UiSound: focus silences all but the timer ending");
     }
 
     static void TestCompanion(Assembly asm)

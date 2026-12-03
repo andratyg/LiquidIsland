@@ -133,7 +133,8 @@ namespace Tyg
             if (!TimerOn) return false;
             if (!Counting || timerPaused || now < timerEndUtc) return true;
             if (!Anim.Reduced) topGap.Velocity += 120;
-            Chime();
+            // The soft chime replaces Windows' one when UI sounds are on
+            if (!UiSound(UiCue.TimerDone)) Chime();
             if (timerKind == TimerKind.Focus)
             {
                 int rest = FocusFinished();

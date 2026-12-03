@@ -449,6 +449,7 @@ namespace Tyg
             if (t == null) return;
             notifBurst = stacked + pops.Count;
             t.Data = call ?? vip ?? pops[0];
+            UiSound(UiCue.Message);
         }
 
         static string NotifKey(NotifItem n) { return n.AppId + "\n" + n.Title + "\n" + n.Body; }
