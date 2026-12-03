@@ -1,7 +1,7 @@
 # Roadmap Paritas Penuh Tyg Rust
 
 Tanggal: 2026-12-03
-Status: Draf, menunggu persetujuan
+Status: Digantikan oleh `2026-12-03-rust-hybrid-roadmap.md` (pengguna memilih jalur hybrid). Bagian 2, 3, dan matriks berkas tetap jadi acuan.
 Melengkapi: `docs/superpowers/specs/2026-12-03-rust-migration-stage1-shell-design.md` (roadmap 4 tahap) dan `docs/superpowers/plans/2026-12-03-rust-stage1-shell.md` (rencana Tahap 1).
 
 ## 1. Tujuan
