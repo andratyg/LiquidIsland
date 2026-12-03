@@ -20,6 +20,16 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.9",
+                Items = new[]
+                {
+                    new[] { "Pop-up volume Windows hilang", "Tombol volume di keyboard kini hanya memunculkan HUD Tyg, tanpa pop-up Windows. Bisa dimatikan di Pengaturan > Sistem > Tombol volume.", "" },
+                    new[] { "Taskbar Windows tetap tersembunyi", "Taskbar asli tidak muncul lagi saat Dock menggantikannya, termasuk sesudah Explorer dimulai ulang atau layar berganti.", "" },
+                    new[] { "Mulai otomatis lebih awet", "Tyg tetap terbuka sendiri saat laptop dinyalakan, walau salinan Tyg lain sempat dijalankan dari folder Temp.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.8",
                 Items = new[]
                 {
