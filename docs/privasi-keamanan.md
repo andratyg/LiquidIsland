@@ -32,6 +32,8 @@ Tyg hanya menghubungi layanan luar berikut, dan masing-masing bisa dimatikan. No
 - Saat dock menggantikan taskbar, ikon tray dari aplikasi lewat Tyg lalu diteruskan ke Explorer seperti biasa. Tyg hanya menyimpan salinan ikon dan tooltip-nya di memori untuk digambar.
 - **Tyg penerima utama** dan **Ganti taskbar Windows** mengubah setelan Windows milikmu sendiri (banner per aplikasi, dan taskbar disembunyikan otomatis). Tyg mencatat keadaan semula dan mengembalikannya saat opsinya dimatikan, saat Tyg keluar, atau saat Tyg dibuka lagi setelah berhenti mendadak.
 - Progres unduhan hanya membaca nama dan ukuran berkas sementara di folder Downloads.
+- Suhu laptop dibaca di laptop ini saja: zona termal ACPI lewat Windows PDH, `nvml.dll` NVIDIA, atau WMI LibreHardwareMonitor/OpenHardwareMonitor yang sedang berjalan. Tidak ada yang dikirim keluar.
+- Gambar yang diseret dari browser disimpan sebagai berkas di `%APPDATA%\Tyg\drops` dan dihapus otomatis setelah 7 hari.
 - Rak hanya menyimpan jalur berkas, di memori, dan hilang saat Tyg ditutup. Kalau **Simpan isi rak** dinyalakan, jalurnya disimpan di `shelf.txt` di folder data.
 - **Teks** di preview screenshot dibaca oleh OCR bawaan Windows di laptop ini; tombolnya hanya muncul kalau Windows punya bahasa OCR yang terpasang.
 - Ubah format berjalan di laptop ini. Berkasmu tidak dikirim ke mana pun; ffmpeg, LibreOffice, Pandoc, dan Microsoft Word (untuk PDF ke DOCX dan TXT) dijalankan dari yang sudah terpasang, Word tanpa jendela dan dengan makro dimatikan. Kompres dan gabung PDF dikerjakan Tyg sendiri, dan OCR memakai mesin OCR bawaan Windows di laptop ini. Riwayat di tab Ubah hanya ada di memori.

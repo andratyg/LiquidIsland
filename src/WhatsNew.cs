@@ -20,6 +20,16 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.8",
+                Items = new[]
+                {
+                    new[] { "Suhu laptop", "Suhu CPU dan GPU tanpa Admin di Bar atas, widget Dock, samping island, dan kartu Sistem, dengan peringatan panas berlebih yang bisa diatur di Pengaturan > Sistem.", "\uE9D9" },
+                    new[] { "Siklus fokus dan penjaga fokus", "Fokus berikutnya bisa mulai sendiri sesudah istirahat, dengan istirahat panjang tiap 4 sesi. Penjaga fokus mengingatkan saat aplikasi atau situs pengganggu dibuka, dan ringkasannya menghitung sesi hari ini.", "\uE916" },
+                    new[] { "Gambar dari browser", "Gambar yang diseret dari Chrome atau browser lain kini bisa dilepas ke island dan Rak; disimpan di folder data dan dihapus setelah 7 hari.", "\uE896" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.7",
                 Items = new[]
                 {
