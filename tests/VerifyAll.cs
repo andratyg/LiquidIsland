@@ -83,6 +83,7 @@ static class VerifyAll
             TestAltTabLook(asm);
             TestTouchpad(asm);
             TestCompanion(asm);
+            TestAccent(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -1256,6 +1257,54 @@ static class VerifyAll
 
     [DllImport("user32.dll")] static extern uint GetRawInputDeviceList(IntPtr list, ref uint numDevices, uint size);
     [DllImport("user32.dll")] static extern uint GetRawInputDeviceInfo(IntPtr dev, uint cmd, IntPtr data, ref uint size);
+
+    static Bitmap Swatch(Color c)
+    {
+        var b = new Bitmap(32, 18);
+        using (var g = Graphics.FromImage(b)) g.Clear(c);
+        return b;
+    }
+
+    static void TestAccent(Assembly asm)
+    {
+        Console.WriteLine("--- Wallpaper accent ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Color black = Color.FromArgb(255, 0, 0, 0), paper = Color.FromArgb(255, 245, 245, 245), text = Color.FromArgb(255, 245, 245, 247);
+        Func<Color, Color, string> pick = (img, bg) => { using (var b = Swatch(img)) return (string)InvokeStatic(islandType, "CoverAccent", b, bg); };
+        Func<string, Color> parse = hex => ColorTranslator.FromHtml(hex);
+        Func<Color, Color, double> contrast = (a, b) => (double)InvokeStatic(islandType, "Contrast", a, b);
+
+        // 1. A coloured picture gives an accent that reads on the island
+        string navy = pick(Color.FromArgb(255, 20, 40, 120), black);
+        Check(navy.Length == 7 && contrast(parse(navy), black) >= 3, "Accent: dark navy wallpaper is lifted to 3:1 on a dark island (" + navy + ")");
+        string sun = pick(Color.FromArgb(255, 250, 220, 60), paper);
+        Check(sun.Length == 7 && contrast(parse(sun), paper) >= 3, "Accent: yellow wallpaper is darkened to 3:1 on a light island (" + sun + ")");
+        var hue = parse(pick(Color.FromArgb(255, 220, 60, 60), black));
+        Check(hue.R > hue.G && hue.R > hue.B, "Accent: a red wallpaper keeps a red accent");
+
+        // 2. Grey or black pictures carry no hue: monochrome
+        Check(pick(Color.FromArgb(255, 128, 128, 128), black) == "", "Accent: grey wallpaper stays monochrome");
+        Check(pick(Color.FromArgb(255, 4, 4, 6), black) == "", "Accent: near-black wallpaper stays monochrome");
+
+        // 3. Monochrome and the album/wallpaper markers fade to the text colour
+        Check(((Color)InvokeStatic(islandType, "AccentShown", "", text)).ToArgb() == text.ToArgb(), "Accent: monochrome fades toward the text colour");
+        Check(((Color)InvokeStatic(islandType, "AccentShown", "wallpaper", text)).ToArgb() == text.ToArgb(), "Accent: the wallpaper marker is not read as a colour");
+        Check(((Color)InvokeStatic(islandType, "AccentShown", "#38BDF8", text)).ToArgb() == Color.FromArgb(255, 0x38, 0xBD, 0xF8).ToArgb(), "Accent: hex accents parse");
+
+        // 4. The fade starts at the old colour, ends at the new one, and moves between
+        Color from = Color.FromArgb(255, 0, 0, 0), to = Color.FromArgb(255, 200, 100, 0);
+        var s0 = (Color)InvokeStatic(islandType, "AccentStep", from, to, 0f);
+        var s1 = (Color)InvokeStatic(islandType, "AccentStep", from, to, 1f);
+        var sMid = (Color)InvokeStatic(islandType, "AccentStep", from, to, 0.5f);
+        Check(s0.ToArgb() == from.ToArgb() && s1.ToArgb() == to.ToArgb(), "Accent: fade starts at the old accent and ends at the new one");
+        Check(sMid.R > 100 && sMid.R < 200, "Accent: halfway the fade is past the middle (ease out) but not done");
+
+        // 5. The picker offers it
+        var accents = (string[][])islandType.GetField("Accents", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        bool listed = false;
+        foreach (var row in accents) if (row[1] == "wallpaper") listed = true;
+        Check(listed, "Accent: Pengaturan offers Dari wallpaper");
+    }
 
     static void TestCompanion(Assembly asm)
     {

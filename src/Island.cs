@@ -398,6 +398,7 @@ namespace Tyg
                     return;
                 case 0x001A: // WM_SETTINGCHANGE: animation effects, light or dark
                     if (m.WParam.ToInt64() == 0x1043) { Anim.Read(settings); Retune(); Kick(); }
+                    else if (m.WParam.ToInt64() == 0x0014) Post(OnWallpaperChanged);
                     else if (m.LParam != IntPtr.Zero && Marshal.PtrToStringUni(m.LParam) == "ImmersiveColorSet") OnColorSetChanged();
                     break;
                 case Native.WM_DPICHANGED:
@@ -457,6 +458,7 @@ namespace Tyg
         {
             monitorHandle = ChosenMonitor();
             monitorPx = MonitorBounds(monitorHandle);
+            WallAccent(false);
             float s = DpiScale(monitorHandle);
             // TYG_SCALE overrides, for test captures
             float forced;
@@ -1852,6 +1854,8 @@ namespace Tyg
             DropSpareGlass();
             ProfTick();
             MiniClock();
+            // Wallpaper slideshows change without telling every window
+            if (minute) WallAccent(false);
             // Panel texts change by the minute
             if (redraw || (expanded && minute) || DesiredView() != current) Kick();
         }

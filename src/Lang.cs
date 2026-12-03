@@ -753,6 +753,7 @@ namespace Tyg
             { "Kontras {0}:1, teks sulit dibaca", "Contrast {0}:1, text is hard to read" },
             { "Warnaku", "My colors" },
             { "Dari sampul album", "From the album cover" },
+            { "Dari wallpaper", "From the wallpaper" },
             { "Waktu lirik asli", "Original lyric timing" },
             { "Buka {0}", "Open {0}" },
             { "Tampilkan dari", "Show from" },

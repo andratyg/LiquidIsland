@@ -59,6 +59,8 @@ namespace Tyg
             bool light = ThemeLight();
             if (light == Ink.Light) return;
             Ink.Apply(light);
+            // The wallpaper accent is lifted against the new background
+            WallAccent(false);
             ResetFrost();
             if (prefs != null && !prefs.IsDisposed) prefs.Relayout();
             if (chatWin != null && !chatWin.IsDisposed) chatWin.Relayout();
@@ -71,11 +73,9 @@ namespace Tyg
         {
             settings.Set("accent", hex);
             settings.Save();
-            Ink.SetAccent(hex);
-            albumAccentFor = null;
-            albumTinted = false;
-            AlbumAccent();
-            Kick();
+            if (hex == AccentAlbum) AlbumAccent(true);
+            else if (hex == AccentWallpaper) WallAccent(true);
+            else FadeAccent(hex);
         }
 
         void SetFlag(string key, bool on)
@@ -182,7 +182,7 @@ namespace Tyg
         {
             new[] { "Monokrom", "" }, new[] { "Sian Tyg", "#38BDF8" }, new[] { "Biru", "#4C8DFF" }, new[] { "Hijau", "#3DD68C" }, new[] { "Kuning", "#FFD24A" },
             new[] { "Oranye", "#FF9F43" }, new[] { "Merah muda", "#FF6B9A" }, new[] { "Ungu", "#A78BFA" }, new[] { "Navy", "#7F8DC6" },
-            new[] { "Dari sampul album", AccentAlbum },
+            new[] { "Dari sampul album", AccentAlbum }, new[] { "Dari wallpaper", AccentWallpaper },
         };
 
         // Built-in theme looks (name, bg, text, accent)

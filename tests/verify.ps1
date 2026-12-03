@@ -82,6 +82,7 @@ $checkFiles = @(
     "docs\fitur.md",
     "docs\pengaturan.md",
     "docs\privasi-keamanan.md",
+    "src\AccentFx.cs",
     "src\AltTab.cs",
     "src\AltTabLook.cs",
     "src\Touchpad.cs",

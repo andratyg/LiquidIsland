@@ -16,7 +16,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 ### Tampilan
 
-- **Tema dan warna**: tema (gelap, terang, atau otomatis mengikuti mode aplikasi Windows), material (Liquid, Frost, Hitam), aksen (termasuk **Sian Tyg** dan dari sampul album: warna paling mencolok di sampul lagu yang diputar, diterangkan atau digelapkan sampai terbaca di island), preset warna siap pakai, serta warna sendiri (pilih latar, teks, dan aksen dari preset, ambil dari layar, atau warna bebas; warna lain diturunkan dari ketiganya secara otomatis, kontras teks ditampilkan, dan hasilnya bisa disimpan jadi paket tema).
+- **Tema dan warna**: tema (gelap, terang, atau otomatis mengikuti mode aplikasi Windows), material (Liquid, Frost, Hitam), aksen (termasuk **Sian Tyg** dan dari sampul album: warna paling mencolok di sampul lagu yang diputar, diterangkan atau digelapkan sampai terbaca di island; dan dari wallpaper: warna paling mencolok di gambar desktop monitor island, ikut berganti saat wallpaper atau slideshow berganti; setiap pergantian aksen berpindah halus sekitar 0,4 detik di island, Dock, dan Bar atas, atau langsung kalau Kurangi gerak menyala), preset warna siap pakai, serta warna sendiri (pilih latar, teks, dan aksen dari preset, ambil dari layar, atau warna bebas; warna lain diturunkan dari ketiganya secara otomatis, kontras teks ditampilkan, dan hasilnya bisa disimpan jadi paket tema).
 - **Paket tema**: paket, suara sapaan paket, dan folder paket.
 
 ### Dynamic Island
