@@ -1,10 +1,51 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::ffi::OsStr;
+use std::os::windows::ffi::OsStrExt;
+use std::process::ExitCode;
+
+use windows::core::PCWSTR;
+use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONINFORMATION, MB_OK};
+
 use tyg_rs::config::SettingsStore;
 use tyg_rs::lang::Lang;
+use tyg_rs::lifecycle::{self, CliArgs};
+use tyg_rs::taskbar::{self, TaskbarController};
 
-fn main() {
+fn wide(s: &str) -> Vec<u16> {
+    OsStr::new(s).encode_wide().chain(Some(0)).collect()
+}
+
+fn load_settings() -> SettingsStore {
     let settings = SettingsStore::load();
-    let en = settings.get("lang", "id").eq_ignore_ascii_case("en");
-    Lang::set_english(en);
+    Lang::set_english(settings.get("lang", "id").eq_ignore_ascii_case("en"));
+    settings
+}
+
+// Program.cs RestoreDesk: taskbar back after Tyg stopped without giving it back
+fn restore_desk() -> ExitCode {
+    let mut settings = load_settings();
+    TaskbarController::new().restore_all(&mut settings);
+    TaskbarController::show_all();
+    let text = wide(Lang::t("Taskbar Windows sudah dikembalikan."));
+    let caption = wide("Tyg");
+    unsafe {
+        MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(caption.as_ptr()), MB_OK | MB_ICONINFORMATION);
+    }
+    ExitCode::SUCCESS
+}
+
+fn main() -> ExitCode {
+    let args: CliArgs = lifecycle::parse_args(std::env::args().skip(1));
+    if args.restore {
+        return restore_desk();
+    }
+    let test_dir = lifecycle::test_dir_from_env();
+    let Some(_instance) = lifecycle::acquire_instance(args.takeover, args.after_pid, test_dir.as_deref()) else {
+        return ExitCode::SUCCESS;
+    };
+    taskbar::install_panic_hook();
+    let _settings = load_settings();
+    // Windows and the message loop arrive with IslandStub (Task 4)
+    ExitCode::SUCCESS
 }

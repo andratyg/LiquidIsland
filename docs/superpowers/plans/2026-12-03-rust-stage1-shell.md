@@ -185,7 +185,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Implement `lifecycle.rs`, `taskbar.rs`, `memory.rs`, and wire `--restore`, `--after`, `--takeover`, and panic hook in `main.rs`**
 
-In `taskbar.rs`, mirror `src/Taskbar.cs`: save `taskbar.autohide` before setting `ABS_AUTOHIDE`, hide `Shell_TrayWnd` and `Shell_SecondaryTrayWnd` via `ShowWindow(SW_HIDE)`, hook `EVENT_OBJECT_SHOW` (`0x8002`) when `!dry_mode()`, and restore both `ABS_AUTOHIDE` state and `SW_SHOWNA` in `restore_all()`. Never touch `HKCU\...\Run\Tyg`.
+In `taskbar.rs`, mirror `src/Taskbar.cs`: save the original state in the shared keys `dockbar.taskbar.state` + `dockbar.taskbar.hidden` (same keys as C#, so either binary can restore) before setting `ABS_AUTOHIDE`, hide `Shell_TrayWnd` and `Shell_SecondaryTrayWnd` via `ShowWindow(SW_HIDE)`, hook `EVENT_OBJECT_SHOW` (`0x8002`) when `!dry_mode()`, and restore both `ABS_AUTOHIDE` state and `SW_SHOWNA` in `restore_all()`. Never touch `HKCU\...\Run\Tyg`.
 
 - [ ] **Step 4: Run `cargo test` to verify all tests pass**
 
