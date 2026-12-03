@@ -1167,6 +1167,16 @@ namespace Tyg
                             delay.Enabled = i == 0;
                         })));
                         add(Row(Lang.T("Jeda buka"), Lang.T("Sebelum panel terbuka"), delay));
+                        cap(Lang.T("Pojok layar"));
+                        var cornerNames = Array.ConvertAll(Island.CornerActNames, n => Lang.T(n));
+                        var cornerLabels = new[] { Lang.T("Kiri atas"), Lang.T("Kanan atas"), Lang.T("Kiri bawah"), Lang.T("Kanan bawah") };
+                        for (int ci = 0; ci < Island.CornerKeys.Length; ci++)
+                        {
+                            string ck = Island.CornerKeys[ci];
+                            int cat = Math.Max(0, Array.IndexOf(Island.CornerActs, Island.CornerAct(settings.Get(ck, "none"))));
+                            add(Row(cornerLabels[ci], ci == 0 ? Lang.T("Diam sebentar di pojok layar untuk menjalankan aksinya. Pojok atas mengalah pada Bar atas.") : null,
+                                Popup(cornerNames, cat, i => island.SetCorner(ck, Island.CornerActs[i]))));
+                        }
                         cap(Lang.T("Pengecualian aplikasi"));
                         var rules = island.ExceptRules();
                         foreach (var rule in rules)

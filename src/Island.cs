@@ -278,6 +278,7 @@ namespace Tyg
             if (!string.IsNullOrEmpty(openAt)) BeginInvoke(new Action(delegate { OpenPrefs(openAt); }));
             InitShelfDrop();
             LoadShelf();
+            SyncCorners();
             EnsureDisc(64);
             var warm = new WinTimer { Interval = 2500 };
             warm.Tick += delegate { warm.Stop(); warm.Dispose(); WarmUp(); WarmTabs(); TrimSoon(); };
@@ -325,6 +326,7 @@ namespace Tyg
             if (touchpad != null) { SafeShut(() => touchpad.Stop(), "touchpad"); touchpad = null; }
             SafeShut(ShutCompanion, "companion");
             SafeShut(CloseUiSounds, "ui sound");
+            SafeShut(StopCorners, "corners");
             SafeShut(Perf.Flush, "perf");
             SafeShut(() => CleanShots(true), "shots");
             SafeShut(CloseMirror, "mirror");

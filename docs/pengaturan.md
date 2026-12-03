@@ -129,6 +129,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `panel.tabs` | semua | Tab yang tampil dan urutannya: `home`, `music`, `agents`, `class`, `messages`, `shelf`, `control`, `remind`, `convert`, `phone`. Kunci lama `tabs` dipindahkan sekali |
 | `panel.first` | kosong | Tab yang terbuka pertama, misalnya `music`; kosong untuk tab pertama di urutan |
 | `panel.open`, `panel.delay` | `hover`, `330` | Panel terbuka saat kursor diam di island (`hover`) atau saat diklik (`click`); jeda hover dalam ms, `150` sampai `800` |
+| `corners.tl`, `corners.tr`, `corners.bl`, `corners.br` | `none` | Pojok layar: kursor diam 250 ms di pojok (tanpa tombol mouse ditekan, bukan di atas aplikasi layar penuh) menjalankan `desktop`, `taskview`, `lock`, `start`, `shelf`, `focus` (fokus 25 menit), atau `screensaver` (layar mati kalau screensaver Windows tidak diatur). Hanya pojok luar; pojok di antara dua monitor dilewati. Pojok atas mengalah pada Bar atas di monitornya dan pada island yang diletakkan di pojok |
 | `island.except` | kosong | Aturan per aplikasi, dipisah koma: `exe:hide:Nama` menyembunyikan island, `exe:quiet:Nama` menahan notifikasi biasa selama jendela aplikasi itu di depan |
 | `tabs.style` | `auto` | `auto` (titik bila lebih dari tujuh tab), `icons`, atau `dots` |
 | `tabs.trigger` | `click` | `hover`: tab terbuka saat kursor diam sebentar di atasnya |

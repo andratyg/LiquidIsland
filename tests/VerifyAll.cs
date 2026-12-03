@@ -87,6 +87,7 @@ static class VerifyAll
             TestGreet(asm);
             TestWeatherFx(asm);
             TestUiSound(asm);
+            TestCorners(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -1379,6 +1380,78 @@ static class VerifyAll
         }
         Check(inside, "WeatherFx: drops stay within the pill width and just past its height");
         Check(moved, "WeatherFx: drops move between frames");
+    }
+
+    static void TestCorners(Assembly asm)
+    {
+        Console.WriteLine("--- Hot corners ---");
+        var t = asm.GetType("Tyg.Island", true);
+        var main = new Rectangle(0, 0, 1920, 1080);
+        var right = new Rectangle(1920, 0, 1920, 1080);
+        var one = new[] { main };
+        var two = new[] { main, right };
+        Func<int, int, Rectangle, Rectangle[], int> at = (x, y, mon, all) => (int)InvokeStatic(t, "CornerAt", new Point(x, y), mon, all, 3);
+
+        // 1. Each corner of a single monitor, inside a 3 px square
+        Check(at(0, 0, main, one) == 0 && at(1919, 0, main, one) == 1 && at(0, 1079, main, one) == 2 && at(1919, 1079, main, one) == 3, "Corners: the four corners of one monitor");
+        Check(at(2, 2, main, one) == 0 && at(3, 0, main, one) == -1 && at(0, 3, main, one) == -1, "Corners: only a few pixels at the corner count");
+        Check(at(960, 0, main, one) == -1 && at(0, 540, main, one) == -1 && at(960, 540, main, one) == -1, "Corners: edges and the middle are not corners");
+
+        // 2. Two side by side: the shared edge has no corners, the outer ones still work
+        Check(at(1919, 0, main, two) == -1 && at(1920, 0, right, two) == -1, "Corners: the inner corners between two monitors are skipped");
+        Check(at(3839, 0, right, two) == 1 && at(3839, 1079, right, two) == 3 && at(0, 1079, main, two) == 2, "Corners: outer corners of a second monitor work");
+        var offset = new Rectangle(1920, 200, 1280, 720);
+        var mixed = new[] { main, offset };
+        Check(at(1920, 200, offset, mixed) == -1 && at(1920, 919, offset, mixed) == -1 && at(3199, 200, offset, mixed) == 1, "Corners: a lower, smaller monitor keeps only its outer corners");
+        Check(at(-5, 0, main, one) == -1, "Corners: a point off the monitor is no corner");
+
+        // 3. Top corners give way to the top bar and to an island in the corner
+        var none = Rectangle.Empty;
+        var island = new Rectangle(760, 0, 400, 60);
+        Check(!(bool)InvokeStatic(t, "CornerYields", 0, new Point(0, 0), main, none, island), "Corners: top corner works without a top bar");
+        Check((bool)InvokeStatic(t, "CornerYields", 1, new Point(1919, 0), main, main, island), "Corners: top corner gives way to the top bar on its monitor");
+        Check(!(bool)InvokeStatic(t, "CornerYields", 1, new Point(3839, 0), right, main, island), "Corners: the top bar on another monitor leaves this one alone");
+        Check(!(bool)InvokeStatic(t, "CornerYields", 2, new Point(0, 1079), main, main, island), "Corners: bottom corners never give way");
+        Check((bool)InvokeStatic(t, "CornerYields", 0, new Point(0, 0), main, none, new Rectangle(0, 0, 300, 60)), "Corners: top corner gives way to an island placed there");
+
+        // 4. Settings values
+        Check((string)InvokeStatic(t, "CornerAct", "lock") == "lock" && (string)InvokeStatic(t, "CornerAct", "rm -rf") == "none" && (string)InvokeStatic(t, "CornerAct", (string)null) == "none", "Corners: unknown actions read as none");
+        var keys = (string[])t.GetField("CornerKeys", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public).GetValue(null);
+        var acts = (string[])t.GetField("CornerActs", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public).GetValue(null);
+        var names = (string[])t.GetField("CornerActNames", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public).GetValue(null);
+        Check(keys.Length == 4 && acts.Length == names.Length && acts[0] == "none", "Corners: four keys, a name for every action, none first");
+
+        // 5. Dwell: 250 ms at rest, once per visit, not while a button is held or fullscreen
+        var dt = asm.GetType("Tyg.CornerDwell", true);
+        Func<object> fresh = () => Activator.CreateInstance(dt, true);
+        Func<object, int, bool, bool, int> step = (d, c, pressed, blocked) => (int)Invoke(d, "Step", c, pressed, blocked, 50);
+        var w = fresh();
+        int fired = -1, firstAt = -1;
+        for (int i = 1; i <= 10 && fired < 0; i++) { fired = step(w, 3, false, false); if (fired >= 0) firstAt = i * 50; }
+        Check(fired == 3 && firstAt == 250, "Corners: runs after 250 ms at rest");
+        bool again = false;
+        for (int i = 0; i < 20; i++) if (step(w, 3, false, false) >= 0) again = true;
+        Check(!again, "Corners: staying in the corner runs it only once");
+        step(w, -1, false, false);
+        int back = -1;
+        for (int i = 0; i < 5; i++) back = Math.Max(back, step(w, 3, false, false));
+        Check(back == 3, "Corners: leaving and coming back runs it again");
+        w = fresh();
+        bool pressedFire = false;
+        for (int i = 0; i < 20; i++) if (step(w, 0, true, false) >= 0) pressedFire = true;
+        Check(!pressedFire, "Corners: nothing runs while a mouse button is held");
+        int afterRelease = 0, got = -1;
+        for (int i = 1; i <= 10 && got < 0; i++) { got = step(w, 0, false, false); afterRelease = i * 50; }
+        Check(got == 0 && afterRelease == 250, "Corners: releasing the button starts the full wait");
+        w = fresh();
+        bool fsFire = false;
+        for (int i = 0; i < 20; i++) if (step(w, 1, false, true) >= 0) fsFire = true;
+        Check(!fsFire, "Corners: nothing runs over a fullscreen app");
+        w = fresh();
+        step(w, 0, false, false); step(w, 0, false, false); step(w, 0, false, false);
+        int moved = step(w, 1, false, false);
+        for (int i = 0; i < 3; i++) moved = Math.Max(moved, step(w, 1, false, false));
+        Check(moved == -1, "Corners: moving to another corner starts the wait over");
     }
 
     static void TestUiSound(Assembly asm)

@@ -85,7 +85,7 @@ $checkFiles = @(
     "src\AccentFx.cs",
     "src\Greet.cs",
     "src\WeatherFx.cs",
-    "src\UiSound.cs",
+    "src\UiSound.cs", "src\HotCorners.cs",
     "src\AltTab.cs",
     "src\AltTabLook.cs",
     "src\Touchpad.cs",

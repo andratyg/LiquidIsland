@@ -112,6 +112,7 @@ namespace Tyg
             int cw, ch;
             float scale = 1;
             Rectangle mon;
+            public Rectangle Monitor { get { return mon; } }
             bool registered, closing, shown = true;
             readonly List<KeyValuePair<RectangleF, string>> hits = new List<KeyValuePair<RectangleF, string>>();
             readonly Dictionary<string, Action> acts = new Dictionary<string, Action>();
