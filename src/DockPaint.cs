@@ -653,6 +653,7 @@ namespace Tyg
                     if (isle.TimerOn) sb.Append(isle.TimerClock()).Append(isle.timerPaused).Append(isle.TimerLabel()).Append((int)(isle.TimerFraction() * 300));
                     if (isle.weather != null) sb.Append(isle.weather.Temp).Append(isle.weather.Code);
                     sb.Append(isle.battery).Append(isle.onAc).Append(cpuPct).Append(ramPct).Append((int)Math.Round(ramUsedGb * 10)).Append(gpuPct).Append(rtssFps).Append((int)Math.Round(frameTimeMs * 10)).Append(displayHz).Append(diskSig).Append((long)netDown).Append((long)netUp);
+                    sb.Append(Thermal.Format(isle.thermal.MainC)).Append(isle.TempLimit);
                     if (isle.PrayCity() != null)
                     {
                         DateTime pat;
@@ -1026,6 +1027,7 @@ namespace Tyg
                     case "battery": open = delegate { isle.OpenFromDock(PageControl); }; break;
                     case "system": open = delegate { Open("taskmgr.exe"); }; break;
                     case "gpu": open = delegate { Open("taskmgr.exe"); }; break;
+                    case "temp": open = delegate { isle.BeginInvoke(new Action(delegate { isle.OpenPrefs("system"); })); }; break;
                     case "fps": open = delegate { Open("ms-settings:display"); }; break;
                     case "disk": open = delegate { Open("shell:MyComputerFolder"); }; break;
                     case "net": open = delegate { Open("ms-settings:network-status"); }; break;
@@ -1064,6 +1066,7 @@ namespace Tyg
                         Meter(r.X + 10, cy + 10, r.Width - 18, "RAM", ramPct, SystemStats.FormatRamPair(ramUsedGb, ramTotalGb, true));
                         break;
                     case "gpu": DrawGpuWidget(r, cy); break;
+                    case "temp": DrawTempWidget(r, cy); break;
                     case "fps": DrawFpsWidget(r, cy); break;
                     case "disk": DrawDisks(r, cy); break;
                     case "net": DrawNet(r, cy); break;
@@ -1262,6 +1265,7 @@ namespace Tyg
                     return "CPU " + c + " · RAM " + r + (gpuPct >= 0 ? " · GPU " + Ink.Percent(gpuPct) : "");
                 }
                 if (id == "w_gpu") return gpuPct >= 0 ? Lang.F("GPU 3D: {0}", Ink.Percent(gpuPct)) : "";
+                if (id == "w_temp") return isle.TempTip();
                 if (id == "w_fps")
                 {
                     string hz = displayW > 0 && displayH > 0
@@ -1292,6 +1296,21 @@ namespace Tyg
                 var track = new RectangleF(x, cy + 7, w, 4.5f);
                 p.FillRound(track, 2.25f, p.T.Line);
                 if (gpuPct > 0) p.FillRound(new RectangleF(track.X, track.Y, Math.Max(4.5f, track.Width * gpuPct / 100f), 4.5f), 2.25f, gpuPct >= 90 ? p.T.Negative : p.T.Progress);
+            }
+
+            // Bar runs 30 to 100 degrees C; amber near the limit, red past it
+            void DrawTempWidget(RectangleF r, float cy)
+            {
+                var th = isle.thermal;
+                double c = th.MainC;
+                float x = r.X + 10, w = r.Width - 20;
+                var col = isle.TempColor(c, p.T);
+                p.Text(th.HasCpu ? Lang.T("Suhu") : "GPU", Ink.SmallSemi(11f), p.T.Sub, x, cy - 7, 48, StringAlignment.Near);
+                p.TextRight(Thermal.Format(c), Ink.SmallSemi(11f), col, x + w, cy - 7);
+                var track = new RectangleF(x, cy + 7, w, 4.5f);
+                p.FillRound(track, 2.25f, p.T.Line);
+                float k = double.IsNaN(c) ? 0 : (float)Math.Max(0, Math.Min(1, (c - 30) / 70));
+                if (k > 0) p.FillRound(new RectangleF(track.X, track.Y, Math.Max(4.5f, track.Width * k), 4.5f), 2.25f, col == p.T.Text ? p.T.Progress : col);
             }
 
             void DrawFpsWidget(RectangleF r, float cy)

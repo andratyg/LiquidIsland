@@ -918,7 +918,7 @@ namespace Tyg
                 var app = AppById(id);
                 var files = e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null;
                 e.Effect = DragDropEffects.None;
-                if (id == "sys:shelf" && files != null) e.Effect = DragDropEffects.Copy;
+                if (id == "sys:shelf" && (files != null || DropIn.Has(e.Data))) e.Effect = DragDropEffects.Copy;
                 else if (id == "sys:trash" && files != null) e.Effect = DragDropEffects.Move;
                 else if (app != null && files != null && OpensFiles(app)) e.Effect = DragDropEffects.Copy;
                 else if (app == null && files != null && Array.TrueForAll(files, Pinnable)) e.Effect = DragDropEffects.Link;
@@ -951,6 +951,7 @@ namespace Tyg
                 dropHover = null;
                 inside = false;
                 hover.Target = 0;
+                if (toShelf && (files == null || files.Length == 0)) files = DropIn.Files(e.Data);
                 if (files == null || files.Length == 0) return;
                 if (toShelf) { isle.AddToShelf(files); Render(); return; }
                 if (toBin) { Recycle(files); return; }
