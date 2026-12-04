@@ -1230,6 +1230,9 @@ namespace Tyg
                         var follow = Switch("island.follow", true, null);
                         follow.Enabled = settings.GetBool("island.eyes", true);
                         add(Row(Lang.T("Ikuti kursor"), follow.Enabled ? Lang.T("Mata melirik ke arah kursor") : Lang.T("Nyalakan Mata dulu"), follow));
+                        var play = Switch("island.eyes.play", true, null);
+                        play.Enabled = follow.Enabled;
+                        add(Row(Lang.T("Main dengan mata"), play.Enabled ? Lang.T("Goyangkan kursor di dekatnya, klik wajah di Ringkasan, atau diamkan kursor di atasnya") : Lang.T("Nyalakan Mata dulu"), play));
                         var face = Seg(new[] { Lang.T("Mata"), Lang.T("Jam") }, settings.Get("idle.face", "eyes") == "clock" ? 1 : 0, i =>
                         {
                             island.SetChoice("idle.face", i == 1 ? "clock" : "eyes");

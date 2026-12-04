@@ -137,6 +137,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `mini` | `auto` | `normal`, `mini`, atau `auto` (Mini saat tepi atas tertutup atau setelah diam semenit) |
 | `mini.notif` | `1` | Notifikasi pesan tetap muncul saat Mini |
 | `island.eyes`, `island.follow` | `1`, `1` | Mata di sliver Mini, dan mata mengikuti kursor |
+| `island.eyes.play` | `1` | Main dengan mata: goyang kursor membuatnya pusing, klik wajah di Ringkasan, kursor diam di atasnya membuatnya senang |
 | `island.eyes.style` | `classic` | Gaya mata saat diam: `classic`, `lens` (iris dan kilau), atau `accent` |
 | `island.greet` | `1` | Sapa saat kembali setelah terkunci 1 jam atau lebih, dan mata bangun saat Tyg mulai |
 | `island.chargefx` | `1` | Kilau dan lingkaran di toast baterai saat charger dicolok, dicabut, atau baterai penuh |

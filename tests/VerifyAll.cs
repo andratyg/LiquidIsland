@@ -1614,6 +1614,30 @@ static class VerifyAll
 
         // 4. Settled well inside half a second
         Check(Math.Abs(1 - progress(0.5f, c("ControlResponse"), c("ControlDamping"))) < 0.02f, "Motion: a switch has settled by half a second");
+
+        // 5. Eyes: a shake is five long strokes that turn around, inside 1.4 s
+        var islandType = asm.GetType("Tyg.Island", true);
+        var eyes = FormatterServices.GetUninitializedObject(islandType);
+        var t0 = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        Func<int, double, bool> shake = (px, s) => (bool)Invoke(eyes, "ShakeStep", px, 1f, t0.AddSeconds(s));
+        bool early = false;
+        for (int i = 0; i < 4; i++) early |= shake(i % 2 == 0 ? 40 : -40, i * 0.1);
+        Check(!early && shake(40, 0.4), "Eyes: the fifth stroke of a shake makes them dizzy");
+        bool jitter = false;
+        for (int i = 0; i < 12; i++) jitter |= shake(i % 2 == 0 ? 10 : -10, 2 + i * 0.1);
+        Check(!jitter, "Eyes: small jitter is not a shake");
+        bool oneWay = false;
+        for (int i = 0; i < 8; i++) oneWay |= shake(40, 4 + i * 0.1);
+        Check(!oneWay, "Eyes: a long sweep one way is not a shake");
+        bool slow = false;
+        for (int i = 0; i < 8; i++) slow |= shake(i % 2 == 0 ? 40 : -40, 6 + i * 0.8);
+        Check(!slow, "Eyes: strokes far apart in time are not a shake");
+
+        // 6. A flinch blinks once, not again mid-blink
+        bool first = (bool)Invoke(eyes, "Flinch", t0);
+        bool again = (bool)Invoke(eyes, "Flinch", t0.AddSeconds(0.1));
+        bool later = (bool)Invoke(eyes, "Flinch", t0.AddSeconds(0.5));
+        Check(first && !again && later, "Eyes: a click nearby blinks once, not twice in a row");
     }
 
     static void TestUiSound(Assembly asm)

@@ -357,6 +357,8 @@ namespace Tyg
             return false;
         }
 
+        Action pokeAct;
+
         // Nothing going on: the eyes, the time, today
         void DrawHomeHero(float w, float top, DateTime now)
         {
@@ -365,6 +367,8 @@ namespace Tyg
             if (EyesOn)
             {
                 DrawEyes(w / 2, top + 30, 1.9f);
+                // Click the face: it reacts
+                if (EyesPlay) AddHit(new RectangleF(w / 2 - 42, top + 8, 84, 44), "eyes.poke", pokeAct ?? (pokeAct = PokeEyes));
                 cy += 32;
             }
             p.TextCenter(Fmt.Clock(local), Ink.Display(34f), p.T.Text, w / 2, cy);

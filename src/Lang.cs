@@ -737,6 +737,8 @@ namespace Tyg
             { "Notifikasi saat mini", "Notifications while mini" },
             { "Mata", "Eyes" },
             { "Ikuti kursor", "Follow the cursor" },
+            { "Main dengan mata", "Play with the eyes" },
+            { "Goyangkan kursor di dekatnya, klik wajah di Ringkasan, atau diamkan kursor di atasnya", "Shake the cursor near them, click the face in Overview, or rest the cursor on it" },
             { "Buka panel", "Open panel" },
             { "Format jam", "Time format" },
             { "Mengikuti mode aplikasi Windows", "Follows the Windows app mode" },
