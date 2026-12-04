@@ -9,6 +9,7 @@ namespace Tyg
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string name);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern bool ChangeWindowMessageFilterEx(IntPtr h, int msg, int action, IntPtr info);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
 
         public static readonly int ShowMsg = RegisterWindowMessage("TygShowSelf");
         // Test copies answer only launches of their own folder
@@ -22,10 +23,18 @@ namespace Tyg
             return h & 0x7fffffff;
         }
 
-        // Called by the launch that lost the mutex
+        // Called by the launch that lost the mutex. A broadcast never reached
+        // the island in testing, so each window titled Tyg gets it directly.
         public static void Wake()
         {
-            if (ShowMsg != 0) PostMessage(new IntPtr(0xFFFF), ShowMsg, Key, IntPtr.Zero);
+            if (ShowMsg == 0) return;
+            IntPtr h = IntPtr.Zero;
+            for (int i = 0; i < 64; i++)
+            {
+                h = FindWindowEx(IntPtr.Zero, h, null, "Tyg");
+                if (h == IntPtr.Zero) break;
+                PostMessage(h, ShowMsg, Key, IntPtr.Zero);
+            }
         }
 
         // An admin island still hears a normal launch
