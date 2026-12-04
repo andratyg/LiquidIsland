@@ -1119,8 +1119,33 @@ namespace Tyg
             StrokeRound(body, 4f, Ink.A(c, 0.55f), 1.4f);
             FillRound(new RectangleF(body.Right + 1.6f, cy - 2.6f, 2.2f, 5.2f), 1f, Ink.A(c, 0.55f));
             float w = Math.Max(2f, (body.Width - 5) * Ease.Clamp01(level));
-            FillRound(new RectangleF(body.X + 2.5f, body.Y + 2.5f, w, body.Height - 5), 2f, c);
-            if (charging) Icon(Ink.IcoBolt, 10f, T.Bg, body.X + body.Width / 2, cy);
+            var bar = new RectangleF(body.X + 2.5f, body.Y + 2.5f, w, body.Height - 5);
+            FillRound(bar, 2f, c);
+            if (charging) Bolt(body.X + body.Width / 2, cy, c, bar);
+        }
+
+        // Solid bolt in the ink over the empty part, cut out of the bar where the bar reaches it:
+        // seen at any charge, not only when the bar runs under it
+        void Bolt(float cx, float cy, Color ink, RectangleF bar)
+        {
+            var pts = BoltPoints(cx, cy);
+            var mode = G.SmoothingMode;
+            G.SmoothingMode = SmoothingMode.AntiAlias;
+            G.FillPolygon(B(ink), pts);
+            var st = G.Save();
+            G.SetClip(bar, CombineMode.Intersect);
+            G.FillPolygon(B(T.Bg), pts);
+            G.Restore(st);
+            G.SmoothingMode = mode;
+        }
+
+        internal static PointF[] BoltPoints(float cx, float cy)
+        {
+            return new[]
+            {
+                new PointF(cx + 1.4f, cy - 5.2f), new PointF(cx - 3.4f, cy + 0.9f), new PointF(cx - 0.3f, cy + 0.9f),
+                new PointF(cx - 1.4f, cy + 5.2f), new PointF(cx + 3.4f, cy - 0.9f), new PointF(cx + 0.3f, cy - 0.9f),
+            };
         }
     }
 
