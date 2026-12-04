@@ -1812,6 +1812,8 @@ namespace Tyg
             { "Letak dan bentuk", "Placement and shape" },
             { "Perilaku", "Behavior" },
             { "Dock dan taskbar", "Dock and taskbar" },
+            { "Pengganti taskbar, bar atas, Alt+Tab, dan gestur", "Taskbar replacement, top bar, Alt+Tab, and gestures" },
+            { "Nyalakan Dock dulu di halaman Dock", "Turn on the Dock first on the Dock page" },
             { "Bahasa dan jam", "Language and clock" },
             { "Bentuk", "Shape" },
             { "Ukuran dan layar", "Size and screen" },

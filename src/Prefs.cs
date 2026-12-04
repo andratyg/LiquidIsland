@@ -272,7 +272,7 @@ namespace Tyg
             static readonly string[][] Categories =
             {
                 new[] { "Umum", "" }, new[] { "Tampilan", "" }, new[] { "Dynamic Island", "" },
-                new[] { "Dock", "" }, new[] { "Fitur", "" }, new[] { "Bantuan", "" },
+                new[] { "Dock dan taskbar", "" }, new[] { "Fitur", "" }, new[] { "Bantuan", "" },
             };
 
             // Under each category title on its page list
@@ -319,7 +319,7 @@ namespace Tyg
                 new[] { "general", "Dasar", "", "0" }, new[] { "siap", "Siapkan suara dan AI", "", "0" }, new[] { "ai", "AI","", "0" }, new[] { "phone", "HP", "", "0" }, new[] { "integrasi", "Integrasi", "", "0" },
                 new[] { "look", "Tema dan warna", "", "1" }, new[] { "packs", "Paket tema", "", "1" },
                 new[] { "island", "Letak dan bentuk", "", "2" }, new[] { "behave", "Perilaku", "", "2" }, new[] { "idle", "Saat diam", "", "2" }, new[] { "home", "Ringkasan", "", "2" }, new[] { "tabs", "Tab panel", "", "2" },
-                new[] { "dock", "Dock dan taskbar", "", "3" },
+                new[] { "dock", "Dock", "", "3" }, new[] { "taskbar", "Taskbar", "", "3" },
                 new[] { "music", "Musik", "", "4" }, new[] { "messages", "Pesan", "", "4" }, new[] { "system", "Sistem", "", "4" }, new[] { "files", "Rak dan berkas", "", "4" },
                 new[] { "agents", "Agen", "", "4" }, new[] { "dikte", "Dikte", "", "4" }, new[] { "remind", "Pengingat", "", "4" },
                 new[] { "access", "Aksesibilitas", "", "5" }, new[] { "keys", "Pintasan", "", "5" }, new[] { "about", "Tentang", "", "5" },
@@ -334,7 +334,8 @@ namespace Tyg
                 { "look", "Tema, material kaca, dan warna aksen" }, { "packs", "Gambar, sapaan, dan suara dari paket tema" },
                 { "island", "Di mana island tinggal dan bagaimana ia menempel" }, { "behave", "Kapan island menyingkir dan bagaimana panel terbuka" },
                 { "idle", "Isi island saat tidak ada aktivitas" }, { "home", "Kartu yang tampil di Ringkasan dan urutannya" },
-                { "tabs", "Tab di panel island dan urutannya" }, { "dock", "Bar aplikasi dan widget, atau pengganti taskbar" },
+                { "tabs", "Tab di panel island dan urutannya" }, { "dock", "Aplikasi, widget, dan jam di tepi bawah layar" },
+                { "taskbar", "Pengganti taskbar, bar atas, Alt+Tab, dan gestur" },
                 { "music", "Lirik dan visualizer" }, { "messages", "Notifikasi pesan dan siapa yang menampilkannya" },
                 { "system", "HUD keyboard, perangkat, dan aktivitas sistem" }, { "files", "Rak, ubah format, clipboard, dan screenshot" },
                 { "agents", "Claude Code, Codex, dan agent lain" }, { "dikte", "Bicara, lalu teksnya ditempel" },
@@ -1360,6 +1361,9 @@ namespace Tyg
                         break;
                     case "dock":
                         DockRows(cap, add);
+                        break;
+                    case "taskbar":
+                        TaskbarRows(cap, add);
                         break;
                     case "home":
                         add(Row(Lang.T("Urutan kartu"), Lang.T("Otomatis: yang sedang berjalan naik ke atas"),

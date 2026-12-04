@@ -18,7 +18,8 @@ namespace Tyg
         // Prefs sections by the words people use
         static readonly string[][] PrefsWords =
         {
-            new[] { "dock", "dock", "taskbar", "bar atas", "top bar" },
+            new[] { "taskbar", "taskbar", "bar atas", "top bar", "alt+tab", "alt tab" },
+            new[] { "dock", "dock" },
             new[] { "music", "musik", "lirik", "lagu", "visualizer", "music", "lyrics" },
             new[] { "look", "tema", "warna", "kaca", "material", "theme", "color" },
             new[] { "packs", "paket tema", "theme pack" },
@@ -131,7 +132,7 @@ namespace Tyg
         bool tygCalled;
 
         // Sections only Tyg has: safe without "tyg"
-        static readonly string[] OwnSections = { "dock", "dikte", "agents", "files", "home", "integrasi", "packs", "siap" };
+        static readonly string[] OwnSections = { "dock", "taskbar", "dikte", "agents", "files", "home", "integrasi", "packs", "siap" };
 
         ChatMsg TryTyg(string raw)
         {
@@ -194,7 +195,8 @@ namespace Tyg
         {
             switch (id)
             {
-                case "dock": return Lang.T("Dock dan taskbar");
+                case "dock": return Lang.T("Dock");
+                case "taskbar": return Lang.T("Taskbar");
                 case "music": return Lang.T("Musik");
                 case "look": return Lang.T("Tema dan warna");
                 case "packs": return Lang.T("Paket tema");
@@ -222,7 +224,7 @@ namespace Tyg
 
         // AI path: the same actions as one tool
         static readonly string[] TygActions = { "open_settings", "open_chat", "lyric_window_open", "lyric_window_close", "top_bar_on", "top_bar_off", "top_bar_autohide_on", "top_bar_autohide_off", "dock_on", "dock_off", "mini_on", "mini_off", "open_tab", "close_panel", "hide_island", "show_island", "open_teleprompter" };
-        static readonly string[] TygSections = { "general", "siap", "ai", "phone", "integrasi", "look", "packs", "island", "behave", "idle", "home", "tabs", "dock", "music", "messages", "system", "files", "agents", "dikte", "remind", "access", "keys", "about" };
+        static readonly string[] TygSections = { "general", "siap", "ai", "phone", "integrasi", "look", "packs", "island", "behave", "idle", "home", "tabs", "dock", "taskbar", "music", "messages", "system", "files", "agents", "dikte", "remind", "access", "keys", "about" };
         static readonly string[] TygTabs = { "home", "music", "agents", "class", "messages", "shelf", "control", "remind", "phone", "convert", "voice" };
 
         ChatAct DoTygTool(string action, string section, string tab)
