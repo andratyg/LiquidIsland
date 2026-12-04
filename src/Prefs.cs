@@ -94,6 +94,8 @@ namespace Tyg
             }
             else if (key == "downloads") ApplyDownloads();
             else if (key == "screentime.on") { SyncScreenTime(); Kick(); }
+            else if (key == "keys.volume") ApplyVolumeKeys();
+            else if (key == "osd.hide") ApplyNativeOsd();
             else if (key == "tidy") ApplyTidy();
             else if (key == "capture.show") ApplyGlass();
             else if (key == "shelf" || key == "convert") InitShelfDrop();
@@ -752,7 +754,7 @@ namespace Tyg
             // Tyg 2.0 big, build digits tiny
             KitRow VersionRow(Control field)
             {
-                var r = Row("Tyg " + AppVersion, Lang.T("Dynamic island untuk Windows · MIT"), field);
+                var r = Row("Tyg " + AppVersion, Lang.T("Dynamic island untuk Windows · GPL-3.0"), field);
                 string[] ver = AppVersion.Split('.');
                 if (ver.Length > 2) { r.Title = "Tyg " + ver[0] + "." + ver[1]; r.Suffix = "." + string.Join(".", ver, 2, ver.Length - 2); }
                 return r;
@@ -1416,6 +1418,8 @@ namespace Tyg
                         add(Row("Caps Lock", Lang.T("HUD saat ditekan, penanda selama nyala"), Switch("keys.caps", true, null)));
                         add(Row("Num Lock, Scroll Lock", Lang.T("HUD saat ditekan"), Switch("keys.num", false, null)));
                         add(Row(Lang.T("Bahasa input"), Lang.T("HUD saat layout keyboard berganti"), Switch("keys.lang", true, null)));
+                        add(Row(Lang.T("Tombol volume"), Lang.T("HUD Tyg menggantikan pop-up volume Windows"), Switch("keys.volume", true, null)));
+                        add(Row(Lang.T("Pop-up kecerahan Windows"), Lang.T("Disembunyikan, HUD Tyg yang tampil"), Switch("osd.hide", true, null)));
                         cap(Lang.T("Perangkat"));
                         int[] unplugAt = { 0, 80, 85, 90 };
                         add(Row(Lang.T("Ingatkan cabut charger"), Lang.T("Menjaga umur baterai"), Popup(new[] { Lang.T("Mati"), "80%", "85%", "90%" }, Math.Max(0, Array.IndexOf(unplugAt, settings.GetInt("battery.unplug", 0))), i => { settings.Set("battery.unplug", unplugAt[i]); settings.Save(); })));
@@ -1627,6 +1631,14 @@ namespace Tyg
                         break;
                     case "about":
                         add(VersionRow(Button("GitHub", false, delegate { OpenUrl("https://github.com/andratyg/LiquidIsland"); })));
+                        KitRow buildRow;
+                        if (BuildMark.Official)
+                            buildRow = Row(Lang.T("Build resmi"), Lang.F("Dibangun GitHub Actions di {0} · commit {1}", BuildMark.Repo, BuildMark.Commit), null);
+                        else
+                            buildRow = Row(Lang.T("Build tidak resmi"), Lang.F("Bukan rilis dari {0}; versi resmi hanya ada di halaman Rilis", BuildMark.Repo),
+                                Button(Lang.T("Rilis resmi"), false, delegate { OpenUrl("https://github.com/andratyg/LiquidIsland/releases"); }));
+                        buildRow.Glyph = BuildMark.Official ? '\uE73E' : '\uE7BA';
+                        add(buildRow);
                         add(UpdateRow());
                         var notes = WhatsNew.For(AppVersion);
                         if (notes != null) add(Row(Lang.T("Apa yang baru"), Lang.F("Ringkasan Tyg {0}", AppVersion), Button(Lang.T("Lihat"), false, delegate { island.ShowWhatsNew(this, new List<WhatsNew.Note> { notes }); })));

@@ -41,7 +41,11 @@ $requiredKeys = @(
     "Kartu per baris", "Animasi Alt+Tab", "Posisi Alt+Tab", "Layar tampil",
     "Kartu", "Grid", "Kotak", "Timbul", "Pudar", "Zoom", "Tengah", "Atas", "Bawah",
     "Jendela aktif", "Kursor", "Layar utama", ("Pratinjau " + [char]0x00B7 + " Esc tutup"),
-    "Kustomisasi tampilan & animasi Alt+Tab", "Perbaikan gestur 3 jari touchpad"
+    "Kustomisasi tampilan & animasi Alt+Tab", "Perbaikan gestur 3 jari touchpad",
+    "Tombol volume", "Pop-up kecerahan Windows", "Disembunyikan, HUD Tyg yang tampil",
+    "Pop-up volume Windows hilang", "Taskbar Windows tetap tersembunyi", "Mulai otomatis lebih awet",
+    "Pintasan Win+X seperti Windows", "Alt+Tab bertingkat", "Ikon mengecas selalu terlihat",
+    "Island lebih mulus", "Pop-up kecerahan Windows hilang", "Lirik tepat waktu"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }
@@ -92,6 +96,8 @@ $checkFiles = @(
     "src\Thermal.cs",
     "src\Temp.cs",
     "src\Kit.cs",
+    "src\VolKeys.cs",
+    "src\MenuKeys.cs",
     "src\Base.cs",
     "src\DictPark.cs",
     "src\Dock.cs",

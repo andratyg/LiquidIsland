@@ -20,6 +20,43 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.12",
+                Items = new[]
+                {
+                    new[] { "Pop-up kecerahan Windows hilang", "Saat kecerahan diubah lewat tombol Fn, pop-up Windows disembunyikan dan HUD Tyg yang tampil. Bisa dimatikan di Pengaturan > Sistem > Pop-up kecerahan Windows.", "" },
+                    new[] { "Lirik tepat waktu", "Lirik tidak lagi telat 1 sampai 3 detik dari lagunya, termasuk saat penghemat baterai menyala.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "2.6.11",
+                Items = new[]
+                {
+                    new[] { "Island lebih mulus", "Saat kursor pergi, island dan panel mengecil kembali tanpa memantul, dan gerakannya tidak lagi tersendat.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "2.6.10",
+                Items = new[]
+                {
+                    new[] { "Pintasan Win+X seperti Windows", "Menu Win+X kini menerima huruf yang sama dengan Windows: U lalu U mematikan, U lalu H hibernasi, U lalu S tidur, I membuka Terminal. Hibernasi muncul di menu daya kalau dinyalakan di Opsi Daya.", "" },
+                    new[] { "Alt+Tab bertingkat", "Lebih dari 6 jendela turun ke baris berikutnya, bukan bergeser ke samping. Panah atas dan bawah pindah satu baris.", "" },
+                    new[] { "Ikon mengecas selalu terlihat", "Petir di ikon baterai kini terlihat di semua level baterai, juga saat baterai hampir habis.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "2.6.9",
+                Items = new[]
+                {
+                    new[] { "Pop-up volume Windows hilang", "Tombol volume di keyboard kini hanya memunculkan HUD Tyg, tanpa pop-up Windows. Bisa dimatikan di Pengaturan > Sistem > Tombol volume.", "" },
+                    new[] { "Taskbar Windows tetap tersembunyi", "Taskbar asli tidak muncul lagi saat Dock menggantikannya, termasuk sesudah Explorer dimulai ulang atau layar berganti.", "" },
+                    new[] { "Mulai otomatis lebih awet", "Tyg tetap terbuka sendiri saat laptop dinyalakan, walau salinan Tyg lain sempat dijalankan dari folder Temp.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.8",
                 Items = new[]
                 {

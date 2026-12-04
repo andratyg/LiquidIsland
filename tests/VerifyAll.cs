@@ -92,6 +92,12 @@ static class VerifyAll
             TestZones(asm);
             TestMotion(asm);
             TestLook(asm);
+            TestBatteryBolt(asm);
+            TestIslandMotion(asm);
+            TestVolumeKeys(asm);
+            TestNativeOsd(asm);
+            TestLyricTiming(asm);
+            TestWinXMenu(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -236,6 +242,34 @@ static class VerifyAll
             Check(moved && !same && (string)InvokeStatic(autoType, "Command", runPath) == "\"D:\\Moved\\Tyg.exe\"",
                 "AutoStart: SyncPath updates moved exe path once");
 
+            Check((string)InvokeStatic(autoType, "ExeOf", @"""C:\A B\Tyg.exe"" --x") == @"C:\A B\Tyg.exe" &&
+                  (string)InvokeStatic(autoType, "ExeOf", @"C:\Apps\Tyg.exe --x") == @"C:\Apps\Tyg.exe",
+                "AutoStart: ExeOf reads quoted and bare Run commands");
+
+            string tempExe = Path.Combine(Path.GetTempPath(), "TygAutoStartTest_" + Guid.NewGuid().ToString("N") + ".exe");
+            string liveExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "notepad.exe");
+            try
+            {
+                File.WriteAllText(tempExe, "");
+                // A test copy in %TEMP% never takes the entry
+                bool tookTemp = (bool)InvokeStatic(autoType, "SyncPath", tempExe, runPath, appPath);
+                Check(!tookTemp && (string)InvokeStatic(autoType, "Command", runPath) == @"""D:\Moved\Tyg.exe""",
+                    "AutoStart: SyncPath ignores a copy running from %TEMP%");
+
+                // The registered exe still exists: a second copy elsewhere leaves it alone
+                InvokeStatic(autoType, "SetEnabled", true, liveExe, runPath, appPath);
+                bool stole = (bool)InvokeStatic(autoType, "SyncPath", @"E:\Copy\Tyg.exe", runPath, appPath);
+                Check(!stole && (string)InvokeStatic(autoType, "Command", runPath) == "\"" + liveExe + "\"",
+                    "AutoStart: SyncPath keeps an entry whose exe still exists");
+
+                // Registered in %TEMP%: the real copy takes it back even though the temp file exists
+                InvokeStatic(autoType, "SetEnabled", true, tempExe, runPath, appPath);
+                bool rescued = (bool)InvokeStatic(autoType, "SyncPath", @"D:\Moved\Tyg.exe", runPath, appPath);
+                Check(rescued && (string)InvokeStatic(autoType, "Command", runPath) == @"""D:\Moved\Tyg.exe""",
+                    "AutoStart: SyncPath moves an entry off %TEMP% to the real copy");
+            }
+            finally { try { File.Delete(tempExe); } catch (Exception) { } }
+
             using (var appKey = Registry.CurrentUser.CreateSubKey(appPath))
                 appKey.SetValue("Tyg", new byte[] { 3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8 }, RegistryValueKind.Binary);
             bool skippedWhenBlocked = !(bool)InvokeStatic(autoType, "SyncPath", @"E:\Other\Tyg.exe", runPath, appPath);
@@ -348,6 +382,185 @@ static class VerifyAll
         Console.WriteLine("  thermal: " + (any ? main.ToString("0.0") + " C via " + Field<string>(thermal, "CpuFrom") + Field<string>(thermal, "GpuFrom") : "no sensor"));
         ((IDisposable)thermal).Dispose();
         ((IDisposable)stats).Dispose();
+    }
+
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, int flags, IntPtr extra);
+
+    static void TestNativeOsd(Assembly asm)
+    {
+        Console.WriteLine("--- Windows brightness pop-up ---");
+        var osd = asm.GetType("Tyg.NativeOsd", true);
+        const string host = "XamlExplorerHostIslandWindow";
+        var screen = new Rectangle(0, 0, 1280, 800);
+        Func<string, int, int, Rectangle, Rectangle, bool> looks = (cls, title, ex, win, scr) => (bool)InvokeStatic(osd, "Looks", cls, title, ex, win, scr);
+        // As measured on Windows 11 at 150%: shown at 169x61, grown to 235x63, centred above the taskbar
+        Check(looks(host, 0, 0x8200088, new Rectangle(555, 691, 169, 61), screen) && looks(host, 0, 0x8200088, new Rectangle(523, 689, 235, 63), screen),
+              "Brightness pop-up: explorer's untitled flyout low in the centre is the pop-up");
+        Check(looks(host, 0, 0x8200088, new Rectangle(1280 + 795, 980, 330, 80), new Rectangle(1280, 0, 1920, 1080)),
+              "Brightness pop-up: found on a second screen too");
+        Check(!looks(host, 14, 0x200088, screen, screen), "Brightness pop-up: Task Switching is left alone");
+        Check(!looks("Shell_TrayWnd", 0, 0x8200088, new Rectangle(523, 689, 235, 63), screen) && !looks(host, 3, 0x8200088, new Rectangle(523, 689, 235, 63), screen),
+              "Brightness pop-up: other classes and titled windows are left alone");
+        Check(!looks(host, 0, 0x200088, new Rectangle(523, 689, 235, 63), screen) && !looks(host, 0, 0x8000080, new Rectangle(523, 689, 235, 63), screen),
+              "Brightness pop-up: windows that take focus or sit below others are left alone");
+        Check(!looks(host, 0, 0x8200088, new Rectangle(523, 40, 235, 63), screen) && !looks(host, 0, 0x8200088, new Rectangle(900, 689, 235, 63), screen)
+              && !looks(host, 0, 0x8200088, new Rectangle(240, 420, 800, 340), screen) && !looks(host, 0, 0x8200088, Rectangle.Empty, screen),
+              "Brightness pop-up: flyouts up top, off centre, large or empty are left alone");
+        // Live: a window of this process is never taken for explorer's
+        using (var f = new Form { ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(523, 689, 235, 63) })
+            Check(!(bool)InvokeStatic(osd, "Is", f.Handle), "Brightness pop-up: windows outside explorer are never hidden");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Check((bool)InvokeStatic(islandType, "IsPortable", "osd.hide"), "Brightness pop-up: setting is portable");
+        Check(islandType.GetMethod("ApplyNativeOsd") != null && islandType.GetMethod("StopNativeOsd", BindingFlags.Instance | BindingFlags.NonPublic) != null,
+              "Brightness pop-up: the hook follows the setting and stops with the island");
+    }
+
+    static void TestLyricTiming(Assembly asm)
+    {
+        Console.WriteLine("--- Lyric timing ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Func<double, bool, double, double> wait = (w, deadline, power) => (double)InvokeStatic(islandType, "PowerWait", w, deadline, power);
+        Check(Math.Abs(wait(4.0, true, 1.5) - 4.0) < 1e-9 && Math.Abs(wait(0.8, true, 1.5) - 0.8) < 1e-9,
+              "Lyric timing: battery saver never pushes a line due in 4 s to 6 s");
+        Check(Math.Abs(wait(1 / 60.0, true, 1.5) - 1.5 / 60) < 1e-9 && Math.Abs(wait(1.0, false, 1.5) - 1.5) < 1e-9,
+              "Lyric timing: battery saver still slows frame rates and periodic ticks");
+        Check(Math.Abs(wait(4.0, true, 1) - 4.0) < 1e-9 && Math.Abs(wait(1 / 60.0, false, 1) - 1 / 60.0) < 1e-9,
+              "Lyric timing: without battery saver waits are untouched");
+
+        var infoType = asm.GetType("Tyg.MediaInfo", true);
+        var media = asm.GetType("Tyg.MediaService", true);
+        var now = DateTime.UtcNow;
+        Func<double, object> at = pos =>
+        {
+            var m = Activator.CreateInstance(infoType);
+            infoType.GetField("Present").SetValue(m, true);
+            infoType.GetField("Playing").SetValue(m, true);
+            infoType.GetField("Key").SetValue(m, "Lagu|Penyanyi|Spotify");
+            infoType.GetField("DurationMs").SetValue(m, 200000.0);
+            infoType.GetField("PositionMs").SetValue(m, pos);
+            infoType.GetField("PositionAtUtc").SetValue(m, now);
+            return m;
+        };
+        Func<object, object, bool> differs = (a, b) => (bool)InvokeStatic(media, "Differs", a, b);
+        Check(differs(at(60000), at(60400)) && differs(at(60000), at(59600)),
+              "Lyric timing: a 0.4 s correction from the player reaches the lyrics");
+        Check(!differs(at(60000), at(60100)), "Lyric timing: tiny jitter does not wake the island");
+    }
+
+    static void TestVolumeKeys(Assembly asm)
+    {
+        Console.WriteLine("--- Volume keys ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Func<uint, int?> step = vk => (int?)InvokeStatic(islandType, "VolumeKeyStep", vk);
+        Check(step(0xAF) == 1 && step(0xAE) == -1 && step(0xAD) == 0 && step(0x41) == null && step(0xB3) == null,
+              "Volume keys: up, down and mute map to a step; other keys and media keys do not");
+        Func<uint, bool, bool, bool> takes = (vk, ready, shown) => (bool)InvokeStatic(islandType, "TakesVolumeKey", vk, ready, shown);
+        Check(takes(0xAF, true, true) && takes(0xAD, true, true), "Volume keys: taken while the island can show the change");
+        Check(!takes(0xAF, false, true) && !takes(0xAE, true, false) && !takes(0x41, true, true),
+              "Volume keys: left to Windows without a speaker or with the island out of sight");
+        Check((bool)InvokeStatic(islandType, "IsPortable", "keys.volume"), "Volume keys: setting is portable");
+        var watcher = asm.GetType("Tyg.VolumeWatcher", true);
+        Check(watcher.GetMethod("Step", new[] { typeof(int) }) != null && watcher.GetProperty("Ready") != null, "Volume keys: watcher steps the speaker and says when it can");
+
+        // Live hook on F24, which nothing uses: a vendor tool's injected key is seen only when asked for
+        var keyThread = asm.GetType("Tyg.KeyThread", true);
+        var filterType = keyThread.GetNestedType("Filter", BindingFlags.Public | BindingFlags.NonPublic);
+        foreach (bool injected in new[] { true, false })
+        {
+            int seen = 0;
+            Func<uint, bool, bool> fn = (vk, up) => { if (vk != 0x87) return false; Interlocked.Increment(ref seen); return true; };
+            var filter = Delegate.CreateDelegate(filterType, fn.Target, fn.Method);
+            var kt = Activator.CreateInstance(keyThread, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { "verify keys", filter, injected }, null);
+            keyThread.GetMethod("Start").Invoke(kt, null);
+            keybd_event(0x87, 0, 0, IntPtr.Zero);
+            keybd_event(0x87, 0, 2, IntPtr.Zero);
+            var until = DateTime.UtcNow.AddSeconds(2);
+            while (seen < 2 && DateTime.UtcNow < until) Thread.Sleep(20);
+            if (!injected) Thread.Sleep(200);
+            keyThread.GetMethod("Stop").Invoke(kt, null);
+            Check(injected ? seen == 2 : seen == 0, injected ? "Volume keys: hook takes injected keys when asked" : "Volume keys: other hooks still skip injected keys");
+        }
+    }
+
+    // Leaving the island: the shrink glides in instead of wobbling past its size
+    static void TestIslandMotion(Assembly asm)
+    {
+        Console.WriteLine("--- Island motion ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Func<bool, bool, float> zeta = (mini, growing) => (float)InvokeStatic(islandType, "ShrinkDamping", mini, growing);
+        // 3.0 grows at the morph token (overshoot under 4%, see Motion); shrinking damps harder
+        Check(zeta(false, true) < zeta(false, false) && zeta(false, false) >= 0.9f && zeta(true, false) >= 0.9f,
+              "Island: grows with a little bounce, shrinks back without one");
+        // Simulated panel collapse 460 -> 200 at the shrink tuning
+        double k = 190, d = 2 * zeta(false, false) * Math.Sqrt(k), x = 460, v = 0, low = 460;
+        for (int i = 0; i < 1000; i++) { double a = k * (200 - x) - d * v; v += a * 0.002; x += v * 0.002; low = Math.Min(low, x); }
+        Check(200 - low < 1.0, "Island: panel collapse overshoots by under a pixel");
+    }
+
+    // The charging bolt was drawn in the background color, so it vanished over an empty battery
+    static void TestBatteryBolt(Assembly asm)
+    {
+        Console.WriteLine("--- Battery bolt ---");
+        var toneT = asm.GetType("Tyg.Tone", true);
+        var painterT = asm.GetType("Tyg.Painter", true);
+        Func<string, float, int> boltLight = (toneName, level) =>
+        {
+            var tone = toneT.GetMethod(toneName, BindingFlags.Public | BindingFlags.Static).Invoke(null, null);
+            var bg = (Color)toneT.GetField("Bg").GetValue(tone);
+            var text = (Color)toneT.GetField("Text").GetValue(tone);
+            using (var bmp = new Bitmap(48, 30))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(bg);
+                var p = Activator.CreateInstance(painterT, true);
+                painterT.GetField("G").SetValue(p, g);
+                painterT.GetField("T").SetValue(p, tone);
+                painterT.GetMethod("Battery").Invoke(p, new object[] { 6f, 15f, level, text, true });
+                // Brightness on the bolt's middle stroke, against the background's
+                int best = -1;
+                int bgL = (int)(bg.GetBrightness() * 255);
+                for (int y = 13; y <= 17; y++)
+                    for (int x = 18; x <= 22; x++)
+                    {
+                        int l = (int)(bmp.GetPixel(x, y).GetBrightness() * 255);
+                        if (best < 0 || Math.Abs(l - bgL) > Math.Abs(best - bgL)) best = l;
+                    }
+                return Math.Abs(best - bgL);
+            }
+        };
+        Check(boltLight("Dark", 0.1f) > 120 && boltLight("Paper", 0.1f) > 120, "Battery: charging bolt stands out over a nearly empty battery, dark and light");
+        Check(boltLight("Dark", 0.95f) > 60 && boltLight("Paper", 0.95f) > 60, "Battery: charging bolt stays cut out of a full bar");
+    }
+
+    static void TestWinXMenu(Assembly asm)
+    {
+        Console.WriteLine("--- Win+X menu ---");
+        var power = asm.GetType("Tyg.SessionPower", true);
+        Func<bool, int?, int?, bool> shows = (allowed, policy, ticked) => (bool)InvokeStatic(power, "ShowsHibernateFor", allowed, policy, ticked);
+        Check(shows(true, null, 1) && shows(true, 1, 0) && !shows(true, null, null) && !shows(true, 0, 1) && !shows(false, 1, 1),
+              "Win+X: Hibernate shows only when hibernation is on and ticked in Power Options (policy wins)");
+        bool live = (bool)power.GetProperty("ShowsHibernate").GetValue(null, null);
+        Check(true, "Win+X: hibernate check reads this PC without error");
+        Console.WriteLine("  hibernate in power menu here: " + live);
+
+        var keys = asm.GetType("Tyg.MenuKeys", true);
+        var menu = (ContextMenuStrip)Activator.CreateInstance(asm.GetType("Tyg.KeyMenu", true), true);
+        string clicked = "";
+        // Set is generic: call it through the closed method
+        var set = keys.GetMethod("Set").MakeGenericMethod(typeof(ToolStripMenuItem));
+        Func<string, char, ToolStripMenuItem> keyed = (text, key) => (ToolStripMenuItem)set.Invoke(null, new object[] { new ToolStripMenuItem(text, null, delegate { clicked += key; }), key });
+        menu.Items.Add(keyed("Terminal", 'i'));
+        var sub = keyed("Matikan atau keluar", 'U');
+        sub.DropDownItems.Add(keyed("Matikan", 'U'));
+        sub.DropDownItems.Add(keyed("Hibernasi", 'H'));
+        menu.Items.Add(sub);
+        Func<Keys, object> find = k => InvokeStatic(keys, "Find", menu.Items, k);
+        Check(find(Keys.I) == menu.Items[0] && find(Keys.U) == sub && sub.ShortcutKeyDisplayString == "U" && menu.Items[0].Tag is char && (char)menu.Items[0].Tag == 'I',
+              "Win+X: letters find their item, case-free, and show at the right");
+        Check(find(Keys.U | Keys.Shift) == null && find(Keys.Q) == null && find(Keys.F24) == null, "Win+X: other keys and Shift+letter stay with the menu");
+        Check((bool)InvokeStatic(keys, "Press", menu, Keys.I) && clicked == "i", "Win+X: a letter runs its item");
+        Check(InvokeStatic(keys, "Find", sub.DropDownItems, Keys.H) == sub.DropDownItems[1], "Win+X: letters work inside the power submenu (U, then H)");
+        menu.Dispose();
     }
 
     static void TestNotes(Assembly asm, string expectedTygDir)
@@ -774,7 +987,7 @@ static class VerifyAll
             Invoke(settings, "Set", "dockbar.alttab.layout", "grid");
             Invoke(settings, "Set", "dockbar.alttab.perrow", "4");
             var grid4 = lay();
-            Check(grid4[0] == 8 && GetProp<int>(card, "Columns") == 4 && grid4[2] > cards[2] && grid4[1] < cards[1],
+            Check(grid4[0] == 4 && GetProp<int>(card, "Columns") == 4 && GetProp<int>(card, "VisibleRows") == 2 && grid4[1] < cards[1],
                 "AltTabLook: Grid wraps 8 windows into 4 columns and 2 rows");
             Invoke(card, "MoveRow", 1);
             Check(GetProp<int>(card, "SelectedIndex") == 5,
@@ -1002,6 +1215,10 @@ static class VerifyAll
               Field<object>(dRight, "Cmd").ToString() == "Next" &&
               Field<object>(dLeft, "Cmd").ToString() == "Prev",
             "AltTab: Shift+Tab and arrows navigate switcher items");
+        object dUp = Invoke(key, "OnKey", WM_SYSKEYDOWN, 0x26, 0x20, false, false, false, true, now.AddMilliseconds(62));
+        object dDown = Invoke(key, "OnKey", WM_SYSKEYDOWN, 0x28, 0x20, false, false, false, true, now.AddMilliseconds(64));
+        Check(Field<object>(dUp, "Cmd").ToString() == "Up" && Field<object>(dDown, "Cmd").ToString() == "Down" && Field<bool>(dUp, "Swallow"),
+            "AltTab: Up and Down arrows move between rows");
 
         object dAltUp = Invoke(key, "OnKey", WM_KEYUP, VkLAlt, 0, false, false, false, false, now.AddMilliseconds(80));
         Check(!Field<bool>(dAltUp, "Swallow") && Field<object>(dAltUp, "Cmd").ToString() == "Commit" && !GetProp<bool>(key, "MenuOpen"),
@@ -1059,9 +1276,41 @@ static class VerifyAll
                   GetProp<int>(card, "SelectedIndex") == 1 &&
                   GetProp<float>(card, "CapsuleWidthDip") > 1200f,
                 "AltTab: AltTabCard caps visible cards cleanly at 6 and renders offscreen");
+            Check(GetProp<int>(card, "VisibleRows") == 2 && GetProp<float>(card, "CapsuleHeightDip") > 2 * 154f,
+                "AltTab: more windows than fit in a row wrap down into a second row");
+            Invoke(card, "MoveRow", 1);
+            bool downOk = GetProp<int>(card, "SelectedIndex") == 7;
+            Invoke(card, "MoveRow", -1);
+            Check(downOk && GetProp<int>(card, "SelectedIndex") == 1, "AltTab: Down and Up move a row in the grid");
             Invoke(card, "MoveSel", 6);
             Check(GetProp<int>(card, "SelectedIndex") == 7,
                 "AltTab: AltTabCard MoveSel updates selection across scrolled overflow cards");
+
+            Func<int, int, int, int, int> rowTarget = (count, cols, cur, dir) => (int)InvokeStatic(cardType, "RowTarget", count, cols, cur, dir);
+            Check(rowTarget(8, 6, 1, 1) == 7 && rowTarget(8, 6, 3, 1) == 7 && rowTarget(8, 6, 7, 1) == 7 && rowTarget(8, 6, 7, -1) == 1 &&
+                  rowTarget(8, 6, 0, -1) == 0 && rowTarget(13, 6, 11, 1) == 12 && rowTarget(12, 6, 5, 1) == 11,
+                "AltTab: row moves land below a gap on the last card, and stop at the top and bottom");
+            // 3.0: cards a row come from the per-row setting (default 6); cards and icons show 4 rows at most
+            Check((int)cardType.GetField("MaxRows", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) == 4,
+                "AltTab: cards and icons show up to 4 rows before scrolling");
+
+            // 30 windows: 5 rows, 4 in view, the rest scroll
+            var many = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(itemType));
+            for (int i = 0; i < 30; i++)
+            {
+                var it = Activator.CreateInstance(itemType);
+                SetField(it, "Win", w1);
+                SetField(it, "Key", "key:" + i);
+                SetField(it, "AppName", "App " + i);
+                SetField(it, "Title", "Window " + i);
+                many.Add(it);
+            }
+            var bigCard = (Form)Activator.CreateInstance(cardType, island, null);
+            Invoke(bigCard, "SetupDryLayout", 1920, 1.0f, many, 0);
+            Invoke(bigCard, "SelectAt", 29);
+            Check(GetProp<int>(bigCard, "VisibleRows") == 4 && GetProp<int>(bigCard, "SelectedIndex") == 29 && GetProp<float>(bigCard, "CapsuleHeightDip") < 1080f,
+                "AltTab: rows past the screen scroll instead of growing the switcher");
+            bigCard.Dispose();
 
             // Stationary cursor during open/rise animation must not overwrite selection
             Point initCursor = Field<Point>(card, "lastCursorScreen");

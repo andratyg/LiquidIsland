@@ -28,12 +28,14 @@ namespace Tyg
 
         readonly Filter filter;
         readonly string name;
+        // Keys a vendor tool sends in place of the hardware, like the volume keys on some laptops
+        readonly bool takeInjected;
         Thread thread;
         uint threadId;
         IntPtr hook;
         HookProc proc;
 
-        public KeyThread(string name, Filter filter) { this.name = name; this.filter = filter; }
+        public KeyThread(string name, Filter filter, bool takeInjected = false) { this.name = name; this.filter = filter; this.takeInjected = takeInjected; }
 
         public bool Running { get { return thread != null; } }
 
@@ -86,7 +88,7 @@ namespace Tyg
                 {
                     var k = (KeyInfo)Marshal.PtrToStructure(info, typeof(KeyInfo));
                     // Our own Ctrl+V and dummy keys
-                    if ((k.Flags & 0x10) == 0)
+                    if (takeInjected || (k.Flags & 0x10) == 0)
                     {
                         int m = msg.ToInt32();
                         if (filter(k.Vk, m == 0x0101 || m == 0x0105)) return (IntPtr)1;

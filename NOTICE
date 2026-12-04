@@ -1,0 +1,41 @@
+Tyg (LiquidIsland)
+Copyright (C) 2026 Nara Andra Tyaga (andratyg)
+Official source: https://github.com/andratyg/LiquidIsland
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, version 3 of the License (see LICENSE).
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+more details.
+
+Earlier releases
+----------------
+Releases up to and including v2.6.10 were published under the MIT License,
+and those copies stay under MIT. Everything after v2.6.10 is GPL-3.0 only.
+
+Additional terms (GPL-3.0, section 7)
+-------------------------------------
+Under section 7(b), every copy or modified version must keep this notice
+and the author attribution "Tyg by Nara Andra Tyaga" with a link to
+https://github.com/andratyg/LiquidIsland, including where the program shows
+its about or credits screen.
+
+Under section 7(c) and 7(e), this license does not grant rights to the name
+"Tyg", the Tyg logo and icon, or the right to present a build as the
+official one. A modified version must:
+
+  1. use a different name and icon from Tyg,
+  2. be marked as changed from the original, with the credit
+     "Based on Tyg by Nara Andra Tyaga", and
+  3. not claim, or imply, that it is made, endorsed, or published by
+     Nara Andra Tyaga.
+
+Official builds
+---------------
+Official releases are built by GitHub Actions in andratyg/LiquidIsland and
+published only at https://github.com/andratyg/LiquidIsland/releases. Each
+release lists the SHA-256 of Tyg.exe. Settings > Tentang shows whether the
+running copy is an official build.

@@ -69,6 +69,8 @@ namespace Tyg
             notifWatcher.Updated += (access, list) => Post(() => ToastsRead(access, list));
             media.Start();
             volume.Start();
+            ApplyVolumeKeys();
+            ApplyNativeOsd();
             net.Start();
             privacy.Start();
             notifWatcher.Enabled = NotifOn;
@@ -84,7 +86,7 @@ namespace Tyg
         }
 
         // Daily release check; never downloads anything
-        public const string AppVersion = "2.6.8";
+        public const string AppVersion = "2.6.12";
         string newVersion, newUrl;
         bool newRebuild, checking, checkFailed;
         DateTime checkedUtc;

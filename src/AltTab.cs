@@ -748,6 +748,7 @@ namespace Tyg
         public DockWin SelectedWindow { get { return sel >= 0 && sel < items.Count ? items[sel].Win : null; } }
         internal int VisibleCount { get { return visibleCount; } }
         internal int Columns { get { return cols; } }
+        internal int VisibleRows { get { return visibleRows; } }
         internal int SelectedIndex { get { return sel; } }
         internal float CapsuleWidthDip { get { return dipW; } }
         internal float CapsuleHeightDip { get { return dipH; } }
@@ -1045,67 +1046,43 @@ namespace Tyg
             int maxFitCols = Math.Max(minCols, (int)Math.Floor((monDipW - 72f - 2f * outerPadX + gap) / (cellW + gap)));
             int capCols = Math.Min(look.PerRow, maxFitCols);
 
-            if (GridMode)
-            {
-                cols = Math.Max(1, Math.Min(Math.Max(1, items.Count), capCols));
-                totalRows = Math.Max(1, (int)Math.Ceiling((double)Math.Max(1, items.Count) / cols));
-                float availGridH = Math.Max(cellH, monDipH - 96f - outerPadTop - outerPadBottom - footerH);
-                int maxFitRows = Math.Max(1, (int)Math.Floor((availGridH + gap) / (cellH + gap)));
-                visibleRows = Math.Max(1, Math.Min(totalRows, maxFitRows));
-                visibleCount = items.Count > 0 ? Math.Min(items.Count, cols * visibleRows) : 1;
-                dipW = outerPadX * 2f + cols * cellW + Math.Max(0, cols - 1) * gap;
-                dipH = outerPadTop + visibleRows * cellH + Math.Max(0, visibleRows - 1) * gap + footerH + outerPadBottom;
-            }
-            else
-            {
-                cols = Math.Max(1, Math.Min(Math.Max(1, items.Count), capCols));
-                totalRows = 1;
-                visibleRows = 1;
-                visibleCount = cols;
-                dipW = outerPadX * 2f + visibleCount * cellW + Math.Max(0, visibleCount - 1) * gap;
-                dipH = outerPadTop + cellH + footerH + outerPadBottom;
-            }
+            // Many windows wrap into rows, as in Windows. Cards and icons show up to
+            // MaxRows rows and scroll past that; Grid fills what fits on screen.
+            cols = Math.Max(1, Math.Min(Math.Max(1, items.Count), capCols));
+            totalRows = Math.Max(1, (int)Math.Ceiling((double)Math.Max(1, items.Count) / cols));
+            float availH = Math.Max(cellH, monDipH - 96f - outerPadTop - outerPadBottom - footerH);
+            int fitRows = Math.Max(1, (int)Math.Floor((availH + gap) / (cellH + gap)));
+            if (!GridMode) fitRows = Math.Min(MaxRows, fitRows);
+            visibleRows = Math.Max(1, Math.Min(totalRows, fitRows));
+            // Cards a row; rows in view are visibleRows
+            visibleCount = cols;
+            dipW = outerPadX * 2f + cols * cellW + Math.Max(0, cols - 1) * gap;
+            dipH = outerPadTop + ViewH + footerH + outerPadBottom;
         }
 
-        float CellX(int i)
-        {
-            int col = GridMode ? (i % Math.Max(1, cols)) : i;
-            return outerPadX + col * (cellW + gap);
-        }
+        // Rows in view for cards and icons before the list scrolls
+        internal const int MaxRows = 4;
 
-        float CellY(int i)
-        {
-            int row = GridMode ? (i / Math.Max(1, cols)) : 0;
-            return outerPadTop + row * (cellH + gap);
-        }
+        float ViewH { get { return visibleRows * cellH + Math.Max(0, visibleRows - 1) * gap; } }
 
-        float MaxScroll()
-        {
-            if (GridMode) return Math.Max(0f, (totalRows - visibleRows) * (cellH + gap));
-            return Math.Max(0f, (items.Count - visibleCount) * (cellW + gap));
-        }
+        // Rows in view, a little wider for the selection ring
+        RectangleF ViewRect { get { return RectangleF.FromLTRB(outerPadX - 2f, outerPadTop - 2f, dipW - outerPadX + 2f, outerPadTop + ViewH + 2f); } }
+
+        float CellX(int i) { return outerPadX + (i % Math.Max(1, cols)) * (cellW + gap); }
+
+        // Before scrolling
+        float CellY(int i) { return outerPadTop + (i / Math.Max(1, cols)) * (cellH + gap); }
+
+        float MaxScroll() { return Math.Max(0f, (totalRows - visibleRows) * (cellH + gap)); }
 
         float DesiredScrollFor(int i)
         {
-            if (GridMode)
-            {
-                if (totalRows <= visibleRows) return 0f;
-                int row = i / Math.Max(1, cols);
-                float top = row * (cellH + gap);
-                float bottom = top + cellH;
-                float viewH = visibleRows * cellH + Math.Max(0, visibleRows - 1) * gap;
-                float curY = scroll.Target;
-                if (top < curY) curY = top;
-                else if (bottom > curY + viewH) curY = bottom - viewH;
-                return Math.Max(0f, Math.Min(MaxScroll(), curY));
-            }
-            if (items.Count <= visibleCount) return 0f;
-            float left = i * (cellW + gap);
-            float right = left + cellW;
-            float viewW = visibleCount * cellW + Math.Max(0, visibleCount - 1) * gap;
+            if (totalRows <= visibleRows) return 0f;
+            float top = (i / Math.Max(1, cols)) * (cellH + gap);
+            float bottom = top + cellH;
             float cur = scroll.Target;
-            if (left < cur) cur = left;
-            else if (right > cur + viewW) cur = right - viewW;
+            if (top < cur) cur = top;
+            else if (bottom > cur + ViewH) cur = bottom - ViewH;
             return Math.Max(0f, Math.Min(MaxScroll(), cur));
         }
 
@@ -1115,16 +1092,23 @@ namespace Tyg
             SelectAt(AltTabHost.StepIndex(items.Count, sel, delta));
         }
 
+        // Up and down by a row; one row only: same as left and right.
+        // Grid wraps within its column; cards and icons stop at the edge.
         public void MoveRow(int dir)
         {
             if (items.Count == 0 || leaving) return;
-            if (!GridMode)
-            {
-                MoveSel(dir);
-                return;
-            }
-            int next = AltTabLook.GridStep(items.Count, cols, sel, dir);
+            if (totalRows <= 1) { MoveSel(dir); return; }
+            int next = GridMode ? AltTabLook.GridStep(items.Count, cols, sel, dir) : RowTarget(items.Count, cols, sel, dir);
             if (next >= 0) SelectAt(next);
+        }
+
+        // Below a gap in the short last row: its last card. Past the top or bottom: stay
+        internal static int RowTarget(int count, int cols, int current, int dir)
+        {
+            int next = current + dir * cols;
+            if (next < 0) return current;
+            if (next >= count) return current / cols < (count - 1) / cols ? count - 1 : current;
+            return next;
         }
 
         public void SelectAt(int index)
@@ -1398,8 +1382,8 @@ namespace Tyg
             }
 
             float sc = scroll.Value;
-            float sx = GridMode ? 0f : sc;
-            float sy = GridMode ? sc : 0f;
+            // Rows scroll up and down in every layout
+            float sx = 0f, sy = sc;
             float viewLeft = outerPadX;
             float viewRight = dipW - outerPadX;
             float viewTop = outerPadTop;
@@ -1517,7 +1501,7 @@ namespace Tyg
             }
 
             p.Text(item.AppName, Ink.SmallSemi(11f * u), isSel ? p.T.Text : p.T.Sub, x + cellW / 2f, y + cellH - 17f * u, cellW - 12f * u, StringAlignment.Center);
-            hits.Insert(0, new KeyValuePair<RectangleF, string>(tileRect, cardHit));
+            hits.Insert(0, new KeyValuePair<RectangleF, string>(RectangleF.Intersect(tileRect, ViewRect), cardHit));
         }
 
         void DrawCard(AltTabItem item, int idx, float x, float y, float viewLeft, float viewTop, float viewRight, float viewBottom, float fade, float zoom, float radius)
@@ -1573,8 +1557,9 @@ namespace Tyg
             float titleCy = thumbBox.Bottom + (y + cellH - thumbBox.Bottom) / 2f;
             p.Text(item.Title, Ink.SmallSemi(11f * u), isSel ? p.T.Text : p.T.Sub, x + cardPadX, titleCy, cellW - cardPadX * 2f, StringAlignment.Near);
 
-            // Card rect first so close button (added above) wins reverse hit-testing
-            hits.Insert(0, new KeyValuePair<RectangleF, string>(cardRect, cardHit));
+            // Card rect first so close button (added above) wins reverse hit-testing.
+            // Only the part in view: a card half under the edge stays out of reach.
+            hits.Insert(0, new KeyValuePair<RectangleF, string>(RectangleF.Intersect(cardRect, ViewRect), cardHit));
         }
 
         void UpdateThumbRect(AltTabItem item, RectangleF box, float viewLeft, float viewTop, float viewRight, float viewBottom, float fade, float zoom)
@@ -1645,10 +1630,12 @@ namespace Tyg
             float u = look.Scale;
             var cur = items[Math.Max(0, Math.Min(items.Count - 1, sel))];
             float cy = viewBottom + footerH / 2f + 2f * u;
-            string countTxt = items.Count > visibleCount ? (sel + 1) + " / " + items.Count : "";
+            // Rows past the view: count and page buttons
+            bool more = totalRows > visibleRows;
+            string countTxt = more ? (sel + 1) + " / " + items.Count : "";
             float rightW = 0f;
 
-            if (items.Count > visibleCount)
+            if (more)
             {
                 float btn = 22f * u;
                 var nextR = new RectangleF(right - btn, cy - btn / 2f, btn, btn);
@@ -1730,8 +1717,8 @@ namespace Tyg
             base.OnMouseUp(e);
             string id = HitAt(e.Location);
             if (id == null) return;
-            if (id == "page:prev") { if (GridMode) MoveRow(-1); else MoveSel(-1); if (previewMode && host != null) host.BumpPreview(); return; }
-            if (id == "page:next") { if (GridMode) MoveRow(1); else MoveSel(1); if (previewMode && host != null) host.BumpPreview(); return; }
+            if (id == "page:prev") { MoveRow(-1); if (previewMode && host != null) host.BumpPreview(); return; }
+            if (id == "page:next") { MoveRow(1); if (previewMode && host != null) host.BumpPreview(); return; }
             if (id.StartsWith("close:", StringComparison.Ordinal))
             {
                 if (previewMode) { if (host != null) host.CancelFromCard(); return; }

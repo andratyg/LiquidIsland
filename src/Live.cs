@@ -82,6 +82,7 @@ namespace Tyg
             if (draw != null) draw(frameNow); else wait = next(frameNow);
             if (wait <= 0) return;
             liveInline++;
+            wait = PowerWait(wait, next != null, livePower);
             wholePeriod = wholePeriod > 0 ? Math.Min(wholePeriod, wait) : wait;
         }
 
@@ -261,7 +262,7 @@ namespace Tyg
             }
             inSlot = false;
             hitsOn = keepHits;
-            wait *= livePower;
+            wait = PowerWait(wait, s.Next != null, livePower);
             s.Wait = wait;
             s.Due = wait > 0 ? t + wait : 0;
             s.Slack = Math.Min(0.012, wait * 0.4);
@@ -392,6 +393,15 @@ namespace Tyg
             restHeap = GC.GetTotalMemory(false);
         }
 
+        // Battery saver slows motion and polling, never a deadline: a lyric line due in 4 s
+        // stays at 4 s, not 6. Short waits are frame rates and may stretch
+        const double DeadlineAbove = 0.1;
+
+        public static double PowerWait(double wait, bool deadline, double power)
+        {
+            return deadline && wait >= DeadlineAbove ? wait : wait * power;
+        }
+
         // Event says redraw: wake that area now
         void LiveWake(Func<DateTime, double> draw)
         {
@@ -439,7 +449,7 @@ namespace Tyg
         {
             double t = clock.Elapsed.TotalSeconds, wait = double.MaxValue;
             if (whole) wait = AmbientMs() / 1000.0;
-            if (wholePeriod > 0) wait = Math.Min(wait, wholePeriod * livePower);
+            if (wholePeriod > 0) wait = Math.Min(wait, wholePeriod);
             if (liveReady)
                 for (int i = 0; i < slotCount; i++)
                     if (slots[i].Due > 0) wait = Math.Min(wait, slots[i].Due - t);
