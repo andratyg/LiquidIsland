@@ -45,7 +45,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 - **Aksesibilitas**: tampil di rekaman layar, umumkan ke pembaca layar, kurangi gerak, gerak (Tenang tanpa pantulan, Bawaan, atau Lincah), Senyap, dan Senyap ikut Jangan ganggu Windows.
 - **Pintasan**: ganti atau kosongkan setiap pintasan, termasuk pintasan teleprompter. Klik pintasannya lalu tekan kombinasi baru (Backspace mengosongkan, Esc batal). Kombinasi yang sudah dipakai aplikasi lain ditolak saat itu juga, dan saat Tyg dibuka island memberi tahu kalau ada pintasan yang direbut aplikasi lain. **Kembalikan** memasang lagi semua pintasan bawaan. Di keyboard yang punya AltGr (misalnya Jerman atau Polandia), AltGr tetap mengetik karakternya walau kombinasinya sama dengan pintasan Ctrl+Alt Tyg.
-- **Tentang**: versi, cek pembaruan, **Apa yang baru**, ulangi **Tur Tyg**, serta info pembuat dan tautan portofolio.
+- **Tentang**: versi, cek pembaruan, **Apa yang baru**, ulangi **Tur Tyg**, info pembuat dan tautan portofolio, serta **Dukung Tyg**: tombol **Tampilkan QRIS** membuka QRIS Andra untuk dipindai dari e-wallet atau m-banking apa saja, dengan tombol **Simpan gambar**.
 
 Island yang ikut terekam tidak bisa memakai efek kaca, karena kaca membaca layar di belakangnya dan akan ikut membaca dirinya sendiri. Selama opsi itu menyala, latarnya polos.
 

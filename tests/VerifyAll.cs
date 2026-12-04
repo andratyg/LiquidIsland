@@ -100,6 +100,7 @@ static class VerifyAll
             TestNativeOsd(asm);
             TestLyricTiming(asm);
             TestWinXMenu(asm);
+            TestSupport(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -447,6 +448,27 @@ static class VerifyAll
         Check(differs(at(60000), at(60400)) && differs(at(60000), at(59600)),
               "Lyric timing: a 0.4 s correction from the player reaches the lyrics");
         Check(!differs(at(60000), at(60100)), "Lyric timing: tiny jitter does not wake the island");
+    }
+
+    static void TestSupport(Assembly asm)
+    {
+        Console.WriteLine("--- Support QRIS ---");
+        var support = asm.GetType("Tyg.Support", true);
+        using (var s = (System.IO.Stream)InvokeStatic(support, "QrisStream"))
+            Check(s != null && s.Length > 50000, "Support: the QRIS image is built into Tyg.exe");
+        using (var img = (Bitmap)InvokeStatic(support, "LoadQris"))
+            Check(img != null && img.Width == 640 && img.Height == 740 && Image.IsAlphaPixelFormat(img.PixelFormat) && img.GetPixel(0, 0).A == 0 && img.GetPixel(320, 370).A == 255,
+                  "Support: the card loads whole, rounded corners clear");
+        var win = (Form)Activator.CreateInstance(asm.GetType("Tyg.QrisWindow", true));
+        try
+        {
+            var h = win.Handle;
+            var pic = (Rectangle)win.GetType().GetField("picture", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(win);
+            var area = Screen.FromHandle(h).WorkingArea;
+            Check(pic.Width > 200 && pic.Bottom < win.ClientSize.Height && win.Height <= area.Height,
+                  "Support: the window shows the QR large and fits the screen (" + pic.Width + "x" + pic.Height + ")");
+        }
+        finally { win.Dispose(); }
     }
 
     static void TestVolumeKeys(Assembly asm)
