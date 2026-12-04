@@ -20,6 +20,16 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.10",
+                Items = new[]
+                {
+                    new[] { "Pintasan Win+X seperti Windows", "Menu Win+X kini menerima huruf yang sama dengan Windows: U lalu U mematikan, U lalu H hibernasi, U lalu S tidur, I membuka Terminal. Hibernasi muncul di menu daya kalau dinyalakan di Opsi Daya.", "" },
+                    new[] { "Alt+Tab bertingkat", "Lebih dari 6 jendela turun ke baris berikutnya, bukan bergeser ke samping. Panah atas dan bawah pindah satu baris.", "" },
+                    new[] { "Ikon mengecas selalu terlihat", "Petir di ikon baterai kini terlihat di semua level baterai, juga saat baterai hampir habis.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.9",
                 Items = new[]
                 {

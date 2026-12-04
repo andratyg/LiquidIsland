@@ -37,7 +37,8 @@ $requiredKeys = @(
     "Stabilitas ikon & kursor Alt+Tab", "Pengelompokan Alt+Tab", "Per jendela", "Per aplikasi",
     "Gestur 3 jari touchpad", "Geser kiri atau kanan untuk ganti jendela, atas untuk semua jendela, bawah untuk desktop",
     "Suhu laptop", "Peringatan panas berlebih", "Tombol volume", "Siklus fokus dan penjaga fokus", "Gambar dari browser",
-    "Pop-up volume Windows hilang", "Taskbar Windows tetap tersembunyi", "Mulai otomatis lebih awet"
+    "Pop-up volume Windows hilang", "Taskbar Windows tetap tersembunyi", "Mulai otomatis lebih awet",
+    "Pintasan Win+X seperti Windows", "Alt+Tab bertingkat", "Ikon mengecas selalu terlihat"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }
