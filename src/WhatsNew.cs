@@ -20,6 +20,15 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.4",
+                Items = new[]
+                {
+                    new[] { "Persentase baterai di samping ikon", "Angka baterai bisa tampil di samping ikon baterai di Dock dan bar atas: selalu, atau hanya saat tidak mengecas. Atur di Pengaturan > Sistem > Persentase baterai.", "" },
+                    new[] { "Tyg di Android", "Pengaturan dan tab HP kini menyebut aplikasi pendamping di HP sebagai Tyg di Android.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.3",
                 Items = new[]
                 {
