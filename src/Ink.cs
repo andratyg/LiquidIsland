@@ -82,16 +82,28 @@ namespace Tyg
             bool dark = t.IsDark;
             t.Quaternary = Ink.A(t.Text, 0.18f);
             t.Hint = Readable(t.Text, t.Bg);
-            t.FillPressed = Ink.A(t.Fill, dark ? 0.57f : 2.2f);
+            // White modules (light glass) press toward the glass; grey ones darken
+            bool whiteFill = !dark && t.Fill.R > 200;
+            t.FillPressed = Ink.A(t.Fill, dark ? 0.57f : whiteFill ? 0.55f : 2.2f);
             t.Highlight = dark ? Color.FromArgb(23, 255, 255, 255) : Color.FromArgb(110, 255, 255, 255);
             t.Lip = dark ? Color.FromArgb(16, 255, 255, 255) : Color.FromArgb(150, 255, 255, 255);
+        }
+
+        // Light glass: white modules over milky glass, the way macOS lays cards on its material
+        public Tone Milky()
+        {
+            Fill = Color.FromArgb(175, 255, 255, 255);
+            FillHover = Color.FromArgb(225, 255, 255, 255);
+            Line = Color.FromArgb(22, 0, 0, 0);
+            Derive(this);
+            return this;
         }
 
         public static Tone Paper()
         {
             return Defaults(new Tone
             {
-                Bg = Color.FromArgb(255, 245, 245, 245),
+                Bg = Color.FromArgb(255, 240, 240, 242),
                 Text = Color.FromArgb(255, 12, 12, 14),
                 Sub = Color.FromArgb(158, 12, 12, 14),
                 Faint = Color.FromArgb(92, 12, 12, 14),
@@ -158,7 +170,7 @@ namespace Tyg
         {
             Epoch++;
             Light = light;
-            Base = light ? Tone.Paper() : Tone.Dark();
+            Base = light ? Tone.Paper().Milky() : Tone.Dark();
             Flip = light ? Tone.Dark() : Tone.Paper();
             foreach (var t in new[] { Base, Flip }) { t.Accent = t.Text; t.OnAccent = t.Bg; t.Progress = t.Sub; }
             if (accent.HasValue)

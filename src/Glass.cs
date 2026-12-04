@@ -67,6 +67,14 @@ namespace Tyg
     {
         const int FrostDiv = 5;
         const float BaseTint = 0.42f, FrostPad = 8;
+        // Light glass reads as milky white only when it hides more of a dark desktop:
+        // at 0.42 a black window behind it turned the panel mid grey
+        const float LightBaseTint = 0.84f;
+
+        static float BaseTintFor(bool light) { return light ? LightBaseTint : BaseTint; }
+
+        // Panel or pill tint: light glass lifts toward white
+        static float GlassTint(float tint, bool light) { return light ? 1 - (1 - tint) * 0.5f : tint; }
         // Static backdrop: captures slow to this
         const int FrostRestMs = 3000;
         volatile bool frostDirty, inMotion, dormant, frostCopy;
@@ -203,7 +211,7 @@ namespace Tyg
                 int bx = PlaceNow == PlaceTop && placeGlide.Settled ? w / 2 - bw / 2 : (int)Math.Round(MidX(PanelW) - PanelW * scale / 2) - job.Left;
                 int by = (int)Math.Round(ShellTop * scale) + TopY(sh.Target) - job.Top;
                 job.Bake = new Rectangle(bx, by, bw, bh);
-                job.Extra = PanelExtra;
+                job.Extra = PanelExtraFor(Ink.Light);
                 job.Sheen = (int)Math.Ceiling((PanelTop - 8) * scale);
                 job.Cover = current == View.Panel && page == PageMusic;
                 // Frost freed its copy: send another
@@ -311,6 +319,7 @@ namespace Tyg
                     sig = next;
                     next = swap != null && swap.Length == len ? swap : null;
                     if (job.Liquid) LiquidPass(tiny, sig, job.Bg, job.Light);
+                    else if (job.Light) MilkTiny(tiny, sig, job.Bg);
                     var pl = Interlocked.Exchange(ref plateSpare, null) ?? new Plate();
                     pl.Job = job;
                     Plate.Ensure(ref pl.Base, w, h);
@@ -322,8 +331,8 @@ namespace Tyg
                         float f = FrostDiv / 2f;
                         fg.DrawImage(tiny, new RectangleF(-f, -f, w + f * 2, h + f * 2));
                         fg.CompositingMode = CompositingMode.SourceOver;
-                        // Liquid tints per pixel already
-                        if (!job.Liquid)
+                        // Liquid and light frost tint per pixel already
+                        if (!job.Liquid && !job.Light)
                             using (var tintBrush = new SolidBrush(Ink.A(job.Bg, BaseTint))) fg.FillRectangle(tintBrush, 0, 0, w, h);
                     }
                     if (job.Panel)
@@ -362,7 +371,10 @@ namespace Tyg
         }
 
         // Panel tint over base; matches live path
-        static readonly float PanelExtra = 1 - (1 - 0.55f) / (1 - BaseTint);
+        static float PanelExtraFor(bool light) { return ExtraOver(GlassTint(0.55f, light), light); }
+
+        // Tint still to add over the frost's own base tint
+        static float ExtraOver(float tint, bool light) { return Math.Max(0, 1 - (1 - tint) / (1 - BaseTintFor(light))); }
 
         static readonly float[] Linear = BuildLinear();
 
@@ -386,8 +398,8 @@ namespace Tyg
             float lt = Luma(bg);
             // Tint colour decides the ink
             light = lt > 0.2f;
-            // Contrast: light text L<=0.09, dark L>=0.62
-            float limit = light ? 0.62f : 0.09f, aMin = light ? 0.3f : 0.26f, aMax = 0.9f;
+            // Contrast: light text L<=0.09; dark text on milky glass L>=0.78, like macOS
+            float limit = light ? 0.78f : 0.09f, aMin = light ? 0.46f : 0.26f, aMax = light ? 0.94f : 0.9f;
             // Copy; raw capture stays the signature
             var src = (byte[])raw.Clone();
             int stride = w * 4;
@@ -422,6 +434,41 @@ namespace Tyg
                         outPx[i + 3] = 255;
                     }
                 Marshal.Copy(outPx, 0, data.Scan0, outPx.Length);
+            }
+            finally { tiny.UnlockBits(data); }
+        }
+
+        // Light frost: a flat veil left dark desktops grey. Lift each pixel toward the
+        // tone's paper until it is at least as bright as macOS's light material.
+        internal static void Milk(byte[] px, int stride, int w, int h, Color bg)
+        {
+            float lt = Luma(bg);
+            const float Floor = 0.8f, AMin = 0.5f, AMax = 0.95f;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int i = y * stride + x * 4;
+                    float b = px[i], gr = px[i + 1], r = px[i + 2];
+                    float lum = 0.2126f * Linear[(int)r] + 0.7152f * Linear[(int)gr] + 0.0722f * Linear[(int)b];
+                    float a = lum < Floor ? (Floor - lum) / Math.Max(0.001f, lt - lum) : 0;
+                    a = a < AMin ? AMin : a > AMax ? AMax : a;
+                    px[i] = (byte)(b + (bg.B - b) * a);
+                    px[i + 1] = (byte)(gr + (bg.G - gr) * a);
+                    px[i + 2] = (byte)(r + (bg.R - r) * a);
+                }
+        }
+
+        static void MilkTiny(Bitmap tiny, byte[] raw, Color bg)
+        {
+            int w = tiny.Width, h = tiny.Height;
+            var data = tiny.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppRgb);
+            try
+            {
+                int len = data.Stride * h;
+                var px = new byte[len];
+                Buffer.BlockCopy(raw, 0, px, 0, Math.Min(len, raw.Length));
+                Milk(px, data.Stride, w, h, bg);
+                Marshal.Copy(px, 0, data.Scan0, len);
             }
             finally { tiny.UnlockBits(data); }
         }
@@ -554,12 +601,13 @@ namespace Tyg
                            fy <= Math.Floor(bounds.Y * scale) && fy + pl.Job.H >= Math.Ceiling(bounds.Bottom * scale);
             bool baseTone = tone.Bg.R < 128 == Ink.Base.Bg.R < 128;
             // Frost has base tint; add the rest
-            float extra = baseTone ? 1 - (1 - tint) / (1 - BaseTint) : tint;
+            tint = GlassTint(tint, light);
+            float extra = baseTone ? ExtraOver(tint, light) : tint;
             if (covered && baseTone && current == View.Panel && SurfaceSteady() && PlateFits(pl, fx, fy, bounds, extra)) DrawPlate(pl, fx, fy);
             else
             {
                 // Translucent base outside the frost
-                if (!covered) g.FillPath(p.B(Ink.A(tone.Bg, 0.62f)), path);
+                if (!covered) g.FillPath(p.B(Ink.A(tone.Bg, light ? 0.86f : 0.62f)), path);
                 if (pl != null)
                 {
                     BlitPart(pl.Base, fx, fy, bounds);
@@ -569,7 +617,7 @@ namespace Tyg
             }
             // Thickness: darker line inside the rim
             if (joined) g.SetClip(bridge, CombineMode.Exclude);
-            g.DrawPath(p.P(Color.FromArgb(light ? 22 : 54, 0, 0, 0), 3f), path);
+            g.DrawPath(p.P(Color.FromArgb(light ? 10 : 54, 0, 0, 0), 3f), path);
             g.Restore(st);
             RimOutside(path, bounds, light, false, joined);
         }
@@ -621,6 +669,9 @@ namespace Tyg
         void DrawRim(GraphicsPath path, RectangleF bounds, bool light, bool solid)
         {
             if (solid && light) { g.DrawPath(p.P(Color.FromArgb(30, 0, 0, 0), 1f), path); return; }
+            // Light glass: a dark hairline keeps the edge on any wallpaper; white only at the top.
+            // A white lip at the bottom read as a halo over dark windows.
+            if (light) g.DrawPath(p.P(Color.FromArgb((int)(38 * p.Alpha), 0, 0, 0), 1.2f), path);
             if (rimBrush == null)
             {
                 rimBrush = Vertical();
@@ -628,7 +679,7 @@ namespace Tyg
                 rimBlend.Positions = new[] { 0f, 0.4f, 0.72f, 1f };
                 rimBlend.Factors = new[] { 0f, 1f, 1f, 0f };
             }
-            int top = solid ? 46 : light ? 190 : 102, side = solid ? 10 : light ? 56 : 20, lip = solid ? 22 : light ? 120 : 41;
+            int top = solid ? 46 : light ? 200 : 102, side = solid ? 10 : light ? 0 : 20, lip = solid ? 22 : light ? 0 : 41;
             float y = bounds.Y - 1, h = bounds.Height + 2;
             rimBlend.Positions[1] = Math.Max(0.05f, Math.Min(0.6f, Math.Min(26f, h * 0.4f) / h));
             rimBlend.Factors[3] = (top - lip) / (float)(top - side);
