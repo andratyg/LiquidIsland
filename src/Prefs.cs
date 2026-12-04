@@ -1527,7 +1527,7 @@ namespace Tyg
                             BeginInvoke(new Action(Relayout));
                         });
                         if (island.phone != null) phoneSw.Checked = true;
-                        add(Row(Lang.T("Hubungkan HP"), Lang.T("Tepi di Android, lewat Wi-Fi yang sama"), phoneSw));
+                        add(Row(Lang.T("Hubungkan HP"), Lang.T("Tyg di Android, lewat Wi-Fi yang sama"), phoneSw));
                         if (island.phone != null)
                         {
                             if (island.phone.Error != null) add(Row(island.phone.Error, null, null));

@@ -270,7 +270,7 @@ namespace Tyg
         {
             if (!PhonePaired)
             {
-                float by = Empty(w, IcoPhone, Lang.T("HP belum tersambung"), Lang.T("Tepi di Android, satu Wi-Fi dengan laptop"));
+                float by = Empty(w, IcoPhone, Lang.T("HP belum tersambung"), Lang.T("Tyg di Android, satu Wi-Fi dengan laptop"));
                 Button(new RectangleF(w / 2 - 70, by, 140, 34), "phoneLink", Lang.T("Hubungkan"), false, delegate { OpenPrefs("phone"); });
                 return;
             }
