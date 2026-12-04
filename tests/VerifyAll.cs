@@ -1842,6 +1842,14 @@ static class VerifyAll
         // Same name, same key in every process; test copies never answer the real one
         Check(real == key(@"Local\TygIsland") && real >= 0, "single copy key is stable");
         Check(real != key(@"Local\TygIsland-12345"), "test copy key differs from the real island");
+
+        // Background JIT: hover and morph path only, helpers whole
+        var island = asm.GetType("Tyg.Island", true);
+        var worth = island.GetMethod("JitWorth", BindingFlags.NonPublic | BindingFlags.Static);
+        Func<Type, string, bool> jit = (ty, n) => (bool)worth.Invoke(null, new object[] { ty, n });
+        Check(jit(island, "Expand") && jit(island, "DrawBubbleShape") && jit(island, "OnMouseUp"), "warm jit keeps the island hover path");
+        Check(!jit(island, "DrawShelfPage") && !jit(island, "TickWeather"), "warm jit skips pages WarmUp already drew");
+        Check(jit(asm.GetType("Tyg.Painter", true), "Text"), "warm jit keeps paint helpers whole");
     }
 
     static void TestLook(Assembly asm)
