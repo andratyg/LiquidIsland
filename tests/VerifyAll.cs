@@ -82,6 +82,7 @@ static class VerifyAll
             TestAltTab(asm);
             TestTouchpad(asm);
             TestVolumeKeys(asm);
+            TestWinXMenu(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -403,6 +404,37 @@ static class VerifyAll
             keyThread.GetMethod("Stop").Invoke(kt, null);
             Check(injected ? seen == 2 : seen == 0, injected ? "Volume keys: hook takes injected keys when asked" : "Volume keys: other hooks still skip injected keys");
         }
+    }
+
+    static void TestWinXMenu(Assembly asm)
+    {
+        Console.WriteLine("--- Win+X menu ---");
+        var power = asm.GetType("Tyg.SessionPower", true);
+        Func<bool, int?, int?, bool> shows = (allowed, policy, ticked) => (bool)InvokeStatic(power, "ShowsHibernateFor", allowed, policy, ticked);
+        Check(shows(true, null, 1) && shows(true, 1, 0) && !shows(true, null, null) && !shows(true, 0, 1) && !shows(false, 1, 1),
+              "Win+X: Hibernate shows only when hibernation is on and ticked in Power Options (policy wins)");
+        bool live = (bool)power.GetProperty("ShowsHibernate").GetValue(null, null);
+        Check(true, "Win+X: hibernate check reads this PC without error");
+        Console.WriteLine("  hibernate in power menu here: " + live);
+
+        var keys = asm.GetType("Tyg.MenuKeys", true);
+        var menu = (ContextMenuStrip)Activator.CreateInstance(asm.GetType("Tyg.KeyMenu", true), true);
+        string clicked = "";
+        // Set is generic: call it through the closed method
+        var set = keys.GetMethod("Set").MakeGenericMethod(typeof(ToolStripMenuItem));
+        Func<string, char, ToolStripMenuItem> keyed = (text, key) => (ToolStripMenuItem)set.Invoke(null, new object[] { new ToolStripMenuItem(text, null, delegate { clicked += key; }), key });
+        menu.Items.Add(keyed("Terminal", 'i'));
+        var sub = keyed("Matikan atau keluar", 'U');
+        sub.DropDownItems.Add(keyed("Matikan", 'U'));
+        sub.DropDownItems.Add(keyed("Hibernasi", 'H'));
+        menu.Items.Add(sub);
+        Func<Keys, object> find = k => InvokeStatic(keys, "Find", menu.Items, k);
+        Check(find(Keys.I) == menu.Items[0] && find(Keys.U) == sub && sub.ShortcutKeyDisplayString == "U" && menu.Items[0].Tag is char && (char)menu.Items[0].Tag == 'I',
+              "Win+X: letters find their item, case-free, and show at the right");
+        Check(find(Keys.U | Keys.Shift) == null && find(Keys.Q) == null && find(Keys.F24) == null, "Win+X: other keys and Shift+letter stay with the menu");
+        Check((bool)InvokeStatic(keys, "Press", menu, Keys.I) && clicked == "i", "Win+X: a letter runs its item");
+        Check(InvokeStatic(keys, "Find", sub.DropDownItems, Keys.H) == sub.DropDownItems[1], "Win+X: letters work inside the power submenu (U, then H)");
+        menu.Dispose();
     }
 
     static void TestNotes(Assembly asm, string expectedTygDir)

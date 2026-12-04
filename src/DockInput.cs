@@ -666,33 +666,82 @@ namespace Tyg
             // Right-click on Start: the places and power actions people reach for
             void QuickMenu() { ShowMenu(QuickItems()); }
 
-            // Win+X: same menu, above Start
+            // Win+X: same menu, above Start, with the keyboard in it as in Windows: U, U shuts down
             void QuickMenuAtStart()
             {
                 var m = QuickItems();
                 CloseCard();
                 if (sheet != null) SheetDone(sheet);
                 MenuLook.Apply(m);
-                m.Closed += delegate { BeginInvoke(new Action(m.Dispose)); };
+                // The letters reach a menu only when Tyg has the keyboard
+                IntPtr prev = GetForegroundWindow();
+                quickPicked = false;
+                SetWindowLong(Handle, -20, Native.GetWindowLong(Handle, -20) & ~Native.WS_EX_NOACTIVATE);
+                ShellApp.Activate(Handle);
+                // Closed comes before the item runs: decide after both
+                m.Closed += delegate
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        if (!keyMode) SetWindowLong(Handle, -20, Native.GetWindowLong(Handle, -20) | Native.WS_EX_NOACTIVATE);
+                        // Esc: the keyboard goes back where it was
+                        if (!quickPicked && prev != IntPtr.Zero && prev != Handle && OursInFront()) ShellApp.Activate(prev);
+                        m.Dispose();
+                    }));
+                };
                 var at = HitScreenRect("sys:start");
                 MenuGuard.Watch(m);
                 m.Show(new Point(at.X, at.Top - (int)(6 * scale)), ToolStripDropDownDirection.AboveRight);
             }
 
+            bool quickPicked;
+
+            bool OursInFront()
+            {
+                int pid;
+                GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+                return pid == ownPid;
+            }
+
+            static string TerminalExe { get { return File.Exists(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe")) ? "wt.exe" : "powershell.exe"; } }
+
+            // Windows asks first; saying no there is fine
+            static void OpenAsAdmin(string what)
+            {
+                try { Process.Start(new ProcessStartInfo(what) { UseShellExecute = true, Verb = "runas" }); }
+                catch (System.ComponentModel.Win32Exception ex) { if (ex.NativeErrorCode != 1223) Log.Write("dock admin " + what + ": " + ex.Message); }
+                catch (Exception ex) { Log.Write("dock admin " + what + ": " + ex.Message); }
+            }
+
+            // The Windows Win+X menu, with its letters
             ContextMenuStrip QuickItems()
             {
-                var m = new ContextMenuStrip();
-                m.Items.Add(Lang.T("Task Manager"), null, delegate { Open("taskmgr.exe"); });
-                m.Items.Add(Lang.T("Pengaturan Windows"), null, delegate { Open("ms-settings:"); });
-                m.Items.Add(Lang.T("File Explorer"), null, delegate { Open("explorer.exe"); });
-                m.Items.Add(Lang.T("Terminal"), null, delegate { Open(File.Exists(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe")) ? "wt.exe" : "powershell.exe"); });
-                m.Items.Add(Lang.T("Pengelola Perangkat"), null, delegate { Open("devmgmt.msc"); });
+                var m = new KeyMenu();
+                Action<ToolStripItemCollection, string, char, Action> add = (items, text, key, act) =>
+                    items.Add(MenuKeys.Set(new ToolStripMenuItem(Lang.T(text), null, delegate { quickPicked = true; act(); }), key));
+                add(m.Items, "Aplikasi terinstal", 'F', () => Open("ms-settings:appsfeatures"));
+                add(m.Items, "Opsi daya", 'O', () => Open("ms-settings:powersleep"));
+                add(m.Items, "Pengelola Perangkat", 'M', () => Open("devmgmt.msc"));
+                add(m.Items, "Manajemen Disk", 'K', () => Open("diskmgmt.msc"));
                 m.Items.Add(new ToolStripSeparator());
-                m.Items.Add(Lang.T("Kunci"), null, delegate { SessionPower.Lock(); });
-                m.Items.Add(Lang.T("Tidur"), null, delegate { SessionPower.Sleep(); });
-                m.Items.Add(Lang.T("Keluar"), null, delegate { SessionPower.SignOut(); });
-                m.Items.Add(Lang.T("Mulai ulang"), null, delegate { SessionPower.Restart(); });
-                m.Items.Add(Lang.T("Matikan"), null, delegate { SessionPower.ShutDown(); });
+                add(m.Items, "Terminal", 'I', () => Open(TerminalExe));
+                add(m.Items, "Terminal (Admin)", 'A', () => OpenAsAdmin(TerminalExe));
+                add(m.Items, "Task Manager", 'T', () => Open("taskmgr.exe"));
+                add(m.Items, "Pengaturan Windows", 'N', () => Open("ms-settings:"));
+                add(m.Items, "File Explorer", 'E', () => Open("explorer.exe"));
+                add(m.Items, "Cari", 'S', () => KeyAction("search"));
+                add(m.Items, "Jalankan", 'R', () => ShellApp.Verb("FileRun"));
+                m.Items.Add(new ToolStripSeparator());
+                var power = MenuKeys.Set(new ToolStripMenuItem(Lang.T("Matikan atau keluar")), 'U');
+                power.DropDown = new KeySubMenu();
+                add(power.DropDownItems, "Kunci", 'L', SessionPower.Lock);
+                add(power.DropDownItems, "Keluar akun", 'I', SessionPower.SignOut);
+                add(power.DropDownItems, "Tidur", 'S', SessionPower.Sleep);
+                if (SessionPower.ShowsHibernate) add(power.DropDownItems, "Hibernasi", 'H', SessionPower.Hibernate);
+                add(power.DropDownItems, "Matikan", 'U', SessionPower.ShutDown);
+                add(power.DropDownItems, "Mulai ulang", 'R', SessionPower.Restart);
+                m.Items.Add(power);
+                add(m.Items, "Desktop", 'D', () => ShellApp.Verb("ToggleDesktop"));
                 return m;
             }
 
