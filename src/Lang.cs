@@ -2118,6 +2118,8 @@ namespace Tyg
             { "Tombol volume di keyboard kini hanya memunculkan HUD Tyg, tanpa pop-up Windows. Bisa dimatikan di Pengaturan > Sistem > Tombol volume.", "The keyboard volume keys now show only Tyg's HUD, without the Windows pop-up. Turn it off in Settings > System > Volume keys." },
             { "Taskbar Windows tetap tersembunyi", "Windows taskbar stays hidden" },
             { "Taskbar asli tidak muncul lagi saat Dock menggantikannya, termasuk sesudah Explorer dimulai ulang atau layar berganti.", "The original taskbar no longer comes back while the Dock replaces it, even after Explorer restarts or the screen changes." },
+            { "Island lebih mulus", "Smoother island" },
+            { "Saat kursor pergi, island dan panel mengecil kembali tanpa memantul, dan gerakannya tidak lagi tersendat.", "When the pointer leaves, the island and panel shrink back without bouncing, and the motion no longer stutters." },
             { "Pintasan Win+X seperti Windows", "Win+X shortcuts as in Windows" },
             { "Menu Win+X kini menerima huruf yang sama dengan Windows: U lalu U mematikan, U lalu H hibernasi, U lalu S tidur, I membuka Terminal. Hibernasi muncul di menu daya kalau dinyalakan di Opsi Daya.", "The Win+X menu now takes the same letters as Windows: U then U shuts down, U then H hibernates, U then S sleeps, I opens Terminal. Hibernate shows in the power menus when it is turned on in Power Options." },
             { "Alt+Tab bertingkat", "Alt+Tab in rows" },
