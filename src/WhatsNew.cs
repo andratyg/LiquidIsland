@@ -20,6 +20,24 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.0",
+                Items = new[]
+                {
+                    new[] { "Gerak lebih mulus", "Animasi island, panel, Dock, dan Alt+Tab kini mengikuti refresh layar dengan pegas bergaya macOS: tumbuh dengan sedikit pantulan, menyusut tanpa goyang, dan tidak tersendat saat pertama dibuka.", "" },
+                    new[] { "Mode terang putih susu", "Tema terang memakai kaca putih susu seperti macOS: tetap terang walau jendela di belakangnya gelap, dengan garis tepi tipis dan ikon Dock tanpa kotak.", "" },
+                    new[] { "Gaya tampilan", "Pilih gaya siap pakai (Bawaan Tyg, Mirip macOS, Kaca bening, Minimal, Klasik hitam), atau atur sendiri sudut, kejernihan kaca, dan kotak ikon Dock di Pengaturan > Tampilan.", "" },
+                    new[] { "Mata yang bisa diajak main", "Goyangkan kursor di dekat mata sampai pusing, klik wajahnya di Ringkasan untuk mencolek, atau diamkan kursor di atasnya. Bisa dimatikan lewat Main dengan mata.", "" },
+                    new[] { "Pojok layar", "Arahkan kursor ke pojok layar untuk menampilkan desktop, Task View, mengunci layar, dan lainnya, dengan riak kaca kecil. Atur di Pengaturan > Perilaku > Pojok layar.", "" },
+                    new[] { "Zona jendela", "Seret jendela sambil menahan Shift lalu lepas di zona kaca untuk menyusunnya. Nyalakan di Pengaturan > Perilaku > Zona jendela.", "" },
+                    new[] { "Waktu layar", "Lama pakai per aplikasi, kartu di Ringkasan, dan laporan 7 hari. Datanya tetap di laptop ini.", "" },
+                    new[] { "Cuaca hidup", "Saat island diam, efek halus sesuai cuaca kotamu tampil di dalamnya: cerah, hujan, salju, sampai badai.", "" },
+                    new[] { "Aksen dari wallpaper", "Warna aksen bisa diambil dari wallpaper dan ikut berganti dengan halus saat wallpaper berganti.", "" },
+                    new[] { "Sapaan dan animasi cas", "Island menyapa dengan cuaca dan kelas berikutnya saat kamu kembali, dan toast baterai berkilau saat charger dicolok.", "" },
+                    new[] { "Suara UI halus", "Bunyi lembut untuk panel, pesan masuk, timer, dan charger. Mati bawaan, dan diam sendiri saat fokus, rapat, atau layar penuh.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.12",
                 Items = new[]
                 {

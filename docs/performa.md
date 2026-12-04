@@ -45,6 +45,19 @@ Yang berubah:
 
 Lonjakan di baris GC dipaksa adalah jeda GC itu sendiri yang jatuh di tengah pembukaan kartu; tanpa paksaan, lonjakan terbesar 21,8 ms. Mode ikon tidak memakai pratinjau. Kalau kartu tampil tanpa animasi (**Kurangi gerakan**, atau gerakan Alt-Tab dimatikan), pratinjau tetap didaftarkan di frame pertama seperti sebelumnya, karena kartu langsung tampil penuh.
 
+## 3.0: Diam
+
+Diukur 4 Desember 2026 di laptop yang sama, saat laptop juga dipakai bekerja. 2.6.8 dan 3.0 dijalankan bergantian dengan pengaturan bawaan, masing-masing terpisah dari Tyg yang terpasang; tiap putaran diukur 30 detik diam setelah tenang, median 3 putaran. CPU dihitung terhadap satu inti; memori adalah private bytes. Dock digambar di luar layar dan tidak mengganti taskbar.
+
+| Kondisi | 2.6.8 | 3.0 |
+|---|---|---|
+| Island diam, CPU | 0,47% | 0,52% |
+| Island dan Dock diam, CPU | 0,52% | 0,62% |
+| Island diam, memori | 46,1 MB | 48,4 MB |
+| Island dan Dock diam, memori | 54,6 MB | 57,9 MB |
+
+Selisih CPU masih di dalam sebaran antar putaran (0,2 sampai 0,9%). Memori naik 2 sampai 3 MB: kode yang dikompilasi lebih awal supaya sentuhan pertama tidak tersendat, ditambah fitur baru 3.0. Dua putaran yang tertimpa layar terkunci dan laptop tidur dibuang dan diulang.
+
 ## 2.6.3
 
 Diukur 27 November 2026 di laptop yang sama, saat laptop juga dipakai bekerja. Tyg uji berjalan terpisah dari Tyg yang terpasang, dengan pengaturan sendiri, lagu dan wallpaper tiruan, dan semua jendelanya di luar layar. Tiap kondisi dibiarkan tenang 4 detik lalu diukur 8 detik.
