@@ -51,9 +51,13 @@ namespace Tyg
                 catch (ArgumentException) { }
             }
             bool created;
-            using (var mutex = new Mutex(true, Settings.MutexName, out created))
+            Mutex claim;
+            try { claim = new Mutex(true, Settings.MutexName, out created); }
+            catch (UnauthorizedAccessException) { SingleCopy.Wake(); return 0; } // an admin copy owns it
+            catch (WaitHandleCannotBeOpenedException) { SingleCopy.Wake(); return 0; }
+            using (var mutex = claim)
             {
-                if (!created && !(after && Take(mutex))) return 0;
+                if (!created && !(after && Take(mutex))) { SingleCopy.Wake(); return 0; }
                 // Full collections must not block a frame
                 System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
                 try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); }

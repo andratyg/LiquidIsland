@@ -734,6 +734,8 @@ namespace Tyg
             { "Selang minum", "Drink every" },
             { "Selang peregangan", "Stretch every" },
             { "Sembunyikan", "Hide" },
+            { "Tyg sudah jalan", "Tyg is already running" },
+            { "Yang baru tidak dibuka", "The new copy was not opened" },
             { "Sembunyi", "Hide" },
             { "Mini", "Mini" },
             { "Mode", "Mode" },

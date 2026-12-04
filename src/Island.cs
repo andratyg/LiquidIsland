@@ -190,6 +190,7 @@ namespace Tyg
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            SingleCopy.Listen(Handle);
             UpdateMonitor();
             AppBar(true);
             winProc = (hook, evt, hwnd, idObject, idChild, thread, time) =>
@@ -351,6 +352,7 @@ namespace Tyg
 
         protected override void WndProc(ref Message m)
         {
+            if (SingleCopy.Is(m.Msg, m.WParam)) { BeginInvoke(new Action(ShowSelf)); return; }
             switch (m.Msg)
             {
                 case Native.WM_MOUSEACTIVATE:
@@ -1818,6 +1820,14 @@ namespace Tyg
                 tray.ShowBalloonTip(5000, Lang.T("Island disembunyikan"), HotkeyText(HideHotkey).Length > 0 ? Lang.F("Klik ikon Tyg di tray atau tekan {0} untuk memunculkannya lagi.", HotkeyText(HideHotkey)) : Lang.T("Klik ikon Tyg di tray untuk memunculkannya lagi."), ToolTipIcon.None);
             }
             Kick();
+        }
+
+        // Tyg opened again: point at the copy already running
+        void ShowSelf()
+        {
+            Log.Write("second launch refused");
+            if (hiddenByUser) ToggleHidden();
+            ShowInfo('\0', Lang.T("Tyg sudah jalan"), Lang.T("Yang baru tidak dibuka"), true);
         }
 
         // Toasts

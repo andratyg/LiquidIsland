@@ -92,6 +92,7 @@ static class VerifyAll
             TestZones(asm);
             TestMotion(asm);
             TestLook(asm);
+            TestSingleCopy(asm);
             TestBatteryBolt(asm);
             TestIslandMotion(asm);
             TestVolumeKeys(asm);
@@ -1829,6 +1830,18 @@ static class VerifyAll
 
         // 5. Move or resize
         Check(!(bool)InvokeStatic(t, "ZoneResizeHit", 2) && (bool)InvokeStatic(t, "ZoneResizeHit", 10) && (bool)InvokeStatic(t, "ZoneResizeHit", 17) && !(bool)InvokeStatic(t, "ZoneResizeHit", 0), "Zones: a grab on a border or corner is a resize, not a move");
+    }
+
+    static void TestSingleCopy(Assembly asm)
+    {
+        Console.WriteLine("--- Single copy ---");
+        var t = asm.GetType("Tyg.SingleCopy", true);
+        var keyOf = t.GetMethod("KeyOf", BindingFlags.NonPublic | BindingFlags.Static);
+        Func<string, int> key = s => (int)keyOf.Invoke(null, new object[] { s });
+        int real = key(@"Local\TygIsland");
+        // Same name, same key in every process; test copies never answer the real one
+        Check(real == key(@"Local\TygIsland") && real >= 0, "single copy key is stable");
+        Check(real != key(@"Local\TygIsland-12345"), "test copy key differs from the real island");
     }
 
     static void TestLook(Assembly asm)
