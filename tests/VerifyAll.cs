@@ -82,6 +82,7 @@ static class VerifyAll
             TestAltTab(asm);
             TestTouchpad(asm);
             TestBatteryBolt(asm);
+            TestIslandMotion(asm);
             TestVolumeKeys(asm);
             TestWinXMenu(asm);
 
@@ -405,6 +406,20 @@ static class VerifyAll
             keyThread.GetMethod("Stop").Invoke(kt, null);
             Check(injected ? seen == 2 : seen == 0, injected ? "Volume keys: hook takes injected keys when asked" : "Volume keys: other hooks still skip injected keys");
         }
+    }
+
+    // Leaving the island: the shrink glides in instead of wobbling past its size
+    static void TestIslandMotion(Assembly asm)
+    {
+        Console.WriteLine("--- Island motion ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Func<bool, bool, float> zeta = (mini, growing) => (float)InvokeStatic(islandType, "ShrinkDamping", mini, growing);
+        Check(zeta(false, true) < 0.8f && zeta(false, false) >= 0.9f && zeta(true, false) >= 0.9f,
+              "Island: grows with a little bounce, shrinks back without one");
+        // Simulated panel collapse 460 -> 200 at the shrink tuning
+        double k = 190, d = 2 * zeta(false, false) * Math.Sqrt(k), x = 460, v = 0, low = 460;
+        for (int i = 0; i < 1000; i++) { double a = k * (200 - x) - d * v; v += a * 0.002; x += v * 0.002; low = Math.Min(low, x); }
+        Check(200 - low < 1.0, "Island: panel collapse overshoots by under a pixel");
     }
 
     // The charging bolt was drawn in the background color, so it vanished over an empty battery
