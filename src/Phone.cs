@@ -73,6 +73,7 @@ namespace Tyg
             {
                 listener = new TcpListener(IPAddress.Any, port) { ExclusiveAddressUse = true };
                 listener.Start();
+                Native.NoInherit(listener);
                 Port = ((IPEndPoint)listener.LocalEndpoint).Port;
             }
             catch (Exception ex)

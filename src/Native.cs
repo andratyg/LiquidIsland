@@ -123,6 +123,16 @@ namespace Tyg
         [DllImport("gdi32.dll")] public static extern int SetStretchBltMode(IntPtr hdc, int mode);
         [DllImport("gdi32.dll")] public static extern bool SetBrushOrgEx(IntPtr hdc, int x, int y, IntPtr prev);
         [DllImport("kernel32.dll")] public static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
+        [DllImport("kernel32.dll")] public static extern bool SetHandleInformation(IntPtr h, uint mask, uint flags);
+        [DllImport("kernel32.dll")] public static extern bool GetHandleInformation(IntPtr h, out uint flags);
+
+        // .NET sockets are inheritable: a Tyg started by this one (update, restart)
+        // would keep the listening port open with nobody accepting on it
+        public static void NoInherit(System.Net.Sockets.TcpListener l)
+        {
+            try { SetHandleInformation(l.Server.Handle, 1, 0); }
+            catch (Exception) { }
+        }
         [DllImport("advapi32.dll")] public static extern int RegNotifyChangeKeyValue(SafeRegistryHandle key, bool watchSubtree, int filter, SafeWaitHandle evt, bool async);
         [DllImport("ntdll.dll")]
         static extern int NtQueryWnfStateData(ref ulong stateName, IntPtr typeId, IntPtr explicitScope, out uint changeStamp, byte[] buffer, ref uint bufferSize);

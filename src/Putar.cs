@@ -89,6 +89,7 @@ namespace Tyg
             try
             {
                 listener.Start();
+                Native.NoInherit(listener);
                 string redirect = "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port + "/callback";
                 string url = Accounts + "/authorize?" + Form(new Dictionary<string, string>
                 {

@@ -763,6 +763,8 @@ namespace Tyg
             { "Sapaan dan animasi cas", "Greeting and charge animation" },
             { "Island menyapa dengan cuaca dan kelas berikutnya saat kamu kembali, dan toast baterai berkilau saat charger dicolok.", "The island greets you with the weather and your next class when you come back, and the battery toast glows when you plug in." },
             { "Suara UI halus", "Soft UI sounds" },
+            { "Agen tetap tersambung sesudah pembaruan", "Agents stay connected after an update" },
+            { "Notifikasi dan persetujuan dari agen, juga HP, tidak lagi macet sesudah Tyg memperbarui diri atau dibuka ulang dari Pengaturan.", "Agent notifications and approvals, and the phone, no longer get stuck after Tyg updates itself or restarts from Settings." },
             { "Bunyi lembut untuk panel, pesan masuk, timer, dan charger. Mati bawaan, dan diam sendiri saat fokus, rapat, atau layar penuh.", "Gentle sounds for the panel, new messages, timers, and the charger. Off by default, and quiet on their own during focus, meetings, or full screen." },
             { "Gaya", "Style" },
             { "Material, sudut, kaca, Dock, dan gerak sekaligus; tema dan warna tetap", "Material, corners, glass, Dock, and motion at once; theme and colours stay" },
