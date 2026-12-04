@@ -17,11 +17,10 @@ namespace Tyg
         OpenPrev,
         Next,
         Prev,
-        First,
-        Last,
-        // A row up or down in the grid
         Up,
         Down,
+        First,
+        Last,
         Commit,
         Cancel
     }
@@ -125,6 +124,7 @@ namespace Tyg
             if (code >= 0)
             {
                 var k = (HookKey)Marshal.PtrToStructure(l, typeof(HookKey));
+                if (Perf.On && k.Vk == VkTab && (w.ToInt32() == WM_KEYDOWN || w.ToInt32() == WM_SYSKEYDOWN)) Perf.Mark("hook.tab");
                 bool otherAlt = k.Vk == VkLAlt ? Held(VkRAlt) : k.Vk == VkRAlt ? Held(VkLAlt) : (Held(VkLAlt) || Held(VkRAlt));
                 var d = OnKey(w.ToInt32(), k.Vk, k.Flags, Held(VkCtrl), Held(VkShift), Held(VkLWin) || Held(VkRWin), otherAlt, DateTime.UtcNow);
                 if (d.Cmd != AltTabCmd.None)
@@ -194,10 +194,10 @@ namespace Tyg
                     return new AltTabDecision { Swallow = true, Cmd = shiftHeld ? AltTabCmd.Prev : AltTabCmd.Next };
                 case VkLeft:
                     return new AltTabDecision { Swallow = true, Cmd = AltTabCmd.Prev };
-                case VkRight:
-                    return new AltTabDecision { Swallow = true, Cmd = AltTabCmd.Next };
                 case VkUp:
                     return new AltTabDecision { Swallow = true, Cmd = AltTabCmd.Up };
+                case VkRight:
+                    return new AltTabDecision { Swallow = true, Cmd = AltTabCmd.Next };
                 case VkDown:
                     return new AltTabDecision { Swallow = true, Cmd = AltTabCmd.Down };
                 case VkHome:
@@ -229,7 +229,8 @@ namespace Tyg
 
         void ApplyAltTab()
         {
-            bool want = !DockWindow.Dry && settings.GetBool("dockbar.alttab", true);
+            // Hybrid: the Rust companion runs it once it has claimed Alt-Tab
+            bool want = !DockWindow.Dry && settings.GetBool("dockbar.alttab", true) && !CompanionOwns(Companion.AltTabCap);
             if (want && altTab == null)
             {
                 altTab = new AltTabHost(this);
@@ -239,6 +240,10 @@ namespace Tyg
             {
                 altTab.Shutdown();
                 altTab = null;
+            }
+            else if (want && altTab != null)
+            {
+                altTab.Changed(false, false);
             }
         }
 
@@ -250,7 +255,25 @@ namespace Tyg
 
         internal void AltTabChanged()
         {
-            if (altTab != null) altTab.Changed();
+            AltTabChanged(false, false);
+        }
+
+        internal void AltTabChanged(bool refreshItems, bool replayAnim)
+        {
+            if (altTab != null) altTab.Changed(refreshItems, replayAnim);
+        }
+
+        internal void PreviewAltTab()
+        {
+            if (altTab != null && !DockWindow.Dry && settings.GetBool("dockbar.alttab", true))
+                altTab.OpenPreview();
+        }
+
+        internal void SetAltTabSetting(string key, object value, bool replayAnim)
+        {
+            settings.Set(key, value);
+            settings.Save();
+            AltTabChanged(string.Equals(key, "dockbar.alttab.group", StringComparison.OrdinalIgnoreCase), replayAnim);
         }
 
         internal Form AltTabCardForm { get { return altTab != null ? altTab.CardForm : null; } }
@@ -269,12 +292,15 @@ namespace Tyg
         readonly Dictionary<string, Bitmap> icons = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
         readonly AltTabKey key = new AltTabKey();
         readonly System.Windows.Forms.Timer altGuard = new System.Windows.Forms.Timer { Interval = 35 };
+        readonly System.Windows.Forms.Timer previewTimer = new System.Windows.Forms.Timer { Interval = 2800 };
 
         AltTabCard card;
+        // The last card, hidden; reused by the next open (see AltTabCard.CloseNow)
+        AltTabCard parked;
         public Form CardForm { get { return card; } }
         public bool TouchActive { get { return touchMode && card != null && !card.IsDisposed && !card.Leaving; } }
         DateTime openUtc = DateTime.MinValue;
-        bool closing, touchMode;
+        bool closing, touchMode, previewMode;
 
         public AltTabHost(Island isle)
         {
@@ -285,6 +311,13 @@ namespace Tyg
                 catch (Exception) { }
             };
             altGuard.Tick += delegate { GuardTick(); };
+            previewTimer.Tick += delegate
+            {
+                previewTimer.Stop();
+                if (!previewMode) return;
+                previewMode = false;
+                if (card != null && !card.IsDisposed && !card.Leaving) card.Dismiss();
+            };
         }
 
         public static int StepIndex(int count, int current, int delta)
@@ -306,6 +339,8 @@ namespace Tyg
 
         public void ResetKeys()
         {
+            previewMode = false;
+            previewTimer.Stop();
             key.ResetState();
             CancelCard();
         }
@@ -314,18 +349,48 @@ namespace Tyg
         {
             closing = true;
             touchMode = false;
+            previewMode = false;
             altGuard.Stop();
             altGuard.Dispose();
+            previewTimer.Stop();
+            previewTimer.Dispose();
             key.Stop();
             if (card != null && !card.IsDisposed) card.CloseNow();
             card = null;
+            if (parked != null && !parked.IsDisposed) parked.Dispose();
+            parked = null;
             foreach (var b in icons.Values) if (b != null) b.Dispose();
             icons.Clear();
         }
 
         public void Changed()
         {
-            if (card != null && !card.IsDisposed) card.Changed();
+            Changed(false, false);
+        }
+
+        public void Changed(bool refreshItems, bool replayAnim)
+        {
+            if (card == null || card.IsDisposed) return;
+            if (refreshItems && card.Visible && !card.Leaving)
+            {
+                IntPtr fg = RootOf(GetForegroundWindow());
+                var w = ActiveWatch();
+                var list = w.SwitchOrder(fg);
+                if (list.Count > 0)
+                {
+                    bool byApp = isle.settings.Get("dockbar.alttab.group", "win") == "app";
+                    card.ReplaceItems(BuildItems(w, list, byApp));
+                }
+            }
+            card.Changed(replayAnim);
+            if (previewMode && card.Visible && !card.Leaving) BumpPreview();
+        }
+
+        internal void BumpPreview()
+        {
+            if (!previewMode) return;
+            previewTimer.Stop();
+            previewTimer.Start();
         }
 
         public void OnForeground(IntPtr hwnd)
@@ -348,7 +413,7 @@ namespace Tyg
 
         void GuardTick()
         {
-            if (card == null || card.IsDisposed || card.Leaving || touchMode) { altGuard.Stop(); return; }
+            if (card == null || card.IsDisposed || card.Leaving || touchMode || previewMode) { altGuard.Stop(); return; }
             if ((DateTime.UtcNow - openUtc).TotalMilliseconds < 90) return;
             if (!AltHeld())
             {
@@ -365,6 +430,7 @@ namespace Tyg
 
         void HandleCmd(AltTabCmd cmd)
         {
+            Perf.Mark("at.ui");
             if (closing) return;
             switch (cmd)
             {
@@ -372,10 +438,10 @@ namespace Tyg
                 case AltTabCmd.OpenPrev: Open(true); break;
                 case AltTabCmd.Next: StepCard(1); break;
                 case AltTabCmd.Prev: StepCard(-1); break;
+                case AltTabCmd.Up: StepRow(-1); break;
+                case AltTabCmd.Down: StepRow(1); break;
                 case AltTabCmd.First: JumpCard(0); break;
                 case AltTabCmd.Last: JumpCard(int.MaxValue); break;
-                case AltTabCmd.Up: RowCard(-1); break;
-                case AltTabCmd.Down: RowCard(1); break;
                 case AltTabCmd.Commit: CommitCard(); break;
                 case AltTabCmd.Cancel: CancelCard(); break;
             }
@@ -390,21 +456,46 @@ namespace Tyg
             return r != IntPtr.Zero ? r : h;
         }
 
-        void Open(bool prev)
+        public void OpenPreview()
+        {
+            if (closing) return;
+            touchMode = false;
+            Open(false, true);
+        }
+
+        void Open(bool prev, bool isPreview = false)
         {
             IntPtr fg = RootOf(GetForegroundWindow());
             var w = ActiveWatch();
             var list = w.SwitchOrder(fg);
-            if (list.Count == 0) { key.CloseMenuState(); return; }
+            Perf.Mark("at.list");
+            if (list.Count == 0) { key.CloseMenuState(); previewMode = false; return; }
 
             bool byApp = isle.settings.Get("dockbar.alttab.group", "win") == "app";
             var items = BuildItems(w, list, byApp);
-            int sel = InitialIndex(items.Count, prev);
+            Perf.Mark("at.items");
+            int sel = isPreview ? Math.Min(items.Count - 1, items.Count > 1 ? 1 : 0) : InitialIndex(items.Count, prev);
             openUtc = DateTime.UtcNow;
+            previewMode = isPreview;
 
-            if (card == null || card.IsDisposed) card = new AltTabCard(isle, this);
-            card.OpenItems(items, sel, fg);
-            altGuard.Start();
+            if (card == null || card.IsDisposed)
+            {
+                card = parked != null && !parked.IsDisposed ? parked : new AltTabCard(isle, this);
+                parked = null;
+            }
+            Perf.Mark("at.card");
+            card.OpenItems(items, sel, fg, isPreview);
+            if (isPreview)
+            {
+                altGuard.Stop();
+                previewTimer.Stop();
+                previewTimer.Start();
+            }
+            else
+            {
+                previewTimer.Stop();
+                altGuard.Start();
+            }
         }
 
         internal List<AltTabItem> BuildItems(AppWatch w, IList<DockWin> list, bool groupByApp)
@@ -473,9 +564,9 @@ namespace Tyg
             card.MoveSel(delta);
         }
 
-        void RowCard(int dir)
+        void StepRow(int dir)
         {
-            if (card == null || card.IsDisposed) return;
+            if (card == null || card.IsDisposed) { Open(dir < 0); return; }
             card.MoveRow(dir);
         }
 
@@ -488,6 +579,8 @@ namespace Tyg
         public void TouchStep(int dir)
         {
             if (closing) return;
+            previewMode = false;
+            previewTimer.Stop();
             if (card == null || card.IsDisposed || card.Leaving)
             {
                 touchMode = true;
@@ -516,7 +609,9 @@ namespace Tyg
         internal void CommitWindow(DockWin win)
         {
             altGuard.Stop();
+            previewTimer.Stop();
             touchMode = false;
+            previewMode = false;
             key.CloseMenuState();
             isle.ClearTouchpadHorizontal();
             if (card != null && !card.IsDisposed) card.Dismiss();
@@ -528,7 +623,9 @@ namespace Tyg
         void CommitCard()
         {
             altGuard.Stop();
+            previewTimer.Stop();
             touchMode = false;
+            previewMode = false;
             if (card == null || card.IsDisposed) return;
             var sel = card.SelectedWindow;
             if ((DateTime.UtcNow - openUtc).TotalMilliseconds < 70) card.CloseNow();
@@ -537,13 +634,16 @@ namespace Tyg
             {
                 ActiveWatch().Activated(sel.H);
                 ShellApp.Activate(sel.H);
+                isle.UiSound(UiCue.Switch);
             }
         }
 
         internal void CancelFromCard()
         {
             altGuard.Stop();
+            previewTimer.Stop();
             touchMode = false;
+            previewMode = false;
             key.CloseMenuState();
             isle.ClearTouchpadHorizontal();
             CancelCard();
@@ -552,7 +652,9 @@ namespace Tyg
         void CancelCard()
         {
             altGuard.Stop();
+            previewTimer.Stop();
             touchMode = false;
+            previewMode = false;
             if (card != null && !card.IsDisposed) card.Dismiss();
         }
 
@@ -564,9 +666,15 @@ namespace Tyg
 
         internal void CardClosed(AltTabCard c)
         {
-            if (card == c) card = null;
+            if (card == c)
+            {
+                card = null;
+                if (!c.IsDisposed) parked = c;
+            }
             altGuard.Stop();
+            previewTimer.Stop();
             touchMode = false;
+            previewMode = false;
             key.CloseMenuState();
             isle.ClearTouchpadHorizontal();
         }
@@ -595,28 +703,39 @@ namespace Tyg
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
         [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr dst, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
 
-        const float OuterPadX = 16f, OuterPadTop = 14f, OuterPadBottom = 10f;
-        const float CardW = 196f, CardH = 154f, CardGap = 10f, FooterH = 32f;
-        const float CardPadX = 9f, HeaderH = 26f, ThumbH = 96f;
-
         readonly Island isle;
         readonly AltTabHost host;
         readonly Painter p = new Painter();
-        readonly System.Windows.Forms.Timer frames = new System.Windows.Forms.Timer { Interval = 16 };
+        // Ticks on the monitor's refresh, not the 15.6 ms timer grid
+        readonly Island.PacedTimer frames = new Island.PacedTimer();
+
+        // The card is hidden, not closed, between opens, and keeps its DWM thumbnails per
+        // window: a new window plus fresh thumbnails cost 10 to 25 ms on every Alt-Tab.
+        // Two idle minutes give the thumbnails and the canvas back.
+        sealed class ThumbRef { public IntPtr Id; public Native.SIZE Size; }
+        readonly Dictionary<IntPtr, ThumbRef> thumbCache = new Dictionary<IntPtr, ThumbRef>();
+        // First frame of an open: no DWM calls. The first one waits for DWM's next frame
+        // (8 to 17 ms); that frame is nearly transparent anyway, so thumbnails come one
+        // message later
+        bool thumbsHeld;
+        readonly System.Windows.Forms.Timer idleRelease = new System.Windows.Forms.Timer { Interval = 120000 };
         readonly Spring open = new Spring(0, 1, 1, 0.002f);
         readonly Spring selX = new Spring(0, 1, 1, 0.15f);
         readonly Spring selY = new Spring(0, 1, 1, 0.15f);
         readonly Spring scroll = new Spring(0, 1, 1, 0.15f);
         readonly List<KeyValuePair<RectangleF, string>> hits = new List<KeyValuePair<RectangleF, string>>();
 
+        AltTabLook look = new AltTabLook();
         List<AltTabItem> items = new List<AltTabItem>();
-        // Cards per row, rows in view, rows in all
-        int sel, visibleCount = 1, visibleRows = 1, rowCount = 1;
+        IntPtr lastFgWindow;
+        int sel, visibleCount = 1, cols = 1, totalRows = 1, visibleRows = 1;
+        float outerPadX = 16f, outerPadTop = 14f, outerPadBottom = 10f;
+        float cellW = 196f, cellH = 154f, gap = 10f, footerH = 32f;
         string hotId;
         float scale = 1f, dipW = 240f, dipH = 200f;
         int cw, ch, baseY;
         long lastStep;
-        bool glassWanted, leaving;
+        bool glassWanted, leaving, previewMode;
         Point lastCursorScreen = new Point(int.MinValue, int.MinValue);
 
         DibCanvas surface;
@@ -628,10 +747,15 @@ namespace Tyg
         public bool Leaving { get { return leaving; } }
         public DockWin SelectedWindow { get { return sel >= 0 && sel < items.Count ? items[sel].Win : null; } }
         internal int VisibleCount { get { return visibleCount; } }
+        internal int Columns { get { return cols; } }
         internal int VisibleRows { get { return visibleRows; } }
         internal int SelectedIndex { get { return sel; } }
         internal float CapsuleWidthDip { get { return dipW; } }
         internal float CapsuleHeightDip { get { return dipH; } }
+
+        bool IconMode { get { return look.Layout == AltTabLook.Icons; } }
+        bool GridMode { get { return look.Layout == AltTabLook.Grid; } }
+        bool InstantMotion { get { return Anim.Reduced || look.Motion == AltTabLook.None; } }
 
         public AltTabCard(Island isle, AltTabHost host)
         {
@@ -644,6 +768,13 @@ namespace Tyg
             Text = "Tyg Alt+Tab";
             TuneMotion();
             frames.Tick += delegate { Step(); };
+            idleRelease.Tick += delegate
+            {
+                idleRelease.Stop();
+                if (Visible) return;
+                ReleaseThumbs();
+                FreeCanvas();
+            };
         }
 
         protected override CreateParams CreateParams
@@ -701,10 +832,32 @@ namespace Tyg
             if (IsHandleCreated) Native.SetWindowDisplayAffinity(Handle, glassWanted ? Native.WDA_EXCLUDEFROMCAPTURE : 0);
         }
 
-        public void Changed()
+        public void ReplaceItems(List<AltTabItem> nextItems)
         {
+            // Thumbnails stay cached per window; RegisterThumbs drops the ones no longer listed
+            items = nextItems ?? new List<AltTabItem>();
+            if (items.Count == 0) { CloseNow(); return; }
+            sel = Math.Max(0, Math.Min(items.Count - 1, sel));
+            hotId = null;
+        }
+
+        public void Changed(bool replayAnim = false)
+        {
+            if (IsDisposed) return;
+            look = isle != null ? AltTabLook.From(isle.settings) : new AltTabLook();
             TuneMotion();
             UpdateAffinity();
+            if (Visible && !leaving && items.Count > 0)
+            {
+                ApplySurfaceLayout(lastFgWindow, true, replayAnim);
+                if (IconMode) foreach (var it in items) HideThumb(it);
+                else RegisterThumbs();
+                lastStep = Stopwatch.GetTimestamp();
+                Render();
+                if (!DockWindow.Dry && (!open.Settled || !selX.Settled || !selY.Settled || !scroll.Settled)) Animate();
+                else frames.Stop();
+                return;
+            }
             if (glassWanted) StartFrost();
             else { StopFrost(); DisposePlate(); }
             if (Visible) Render();
@@ -715,43 +868,119 @@ namespace Tyg
             if (!IsDisposed && Visible) Render();
         }
 
-        public void OpenItems(List<AltTabItem> nextItems, int initialSel, IntPtr fgMonitorSource)
+        public void OpenItems(List<AltTabItem> nextItems, int initialSel, IntPtr fgMonitorSource, bool isPreview = false)
         {
             leaving = false;
-            ClearThumbs();
+            previewMode = isPreview;
+            look = isle != null ? AltTabLook.From(isle.settings) : new AltTabLook();
+            idleRelease.Stop();
             items = nextItems ?? new List<AltTabItem>();
             if (items.Count == 0) { CloseNow(); return; }
             sel = Math.Max(0, Math.Min(items.Count - 1, initialSel));
+            lastFgWindow = fgMonitorSource;
             hotId = null;
             lastCursorScreen = Cursor.Position;
 
-            Rectangle mon = TargetMonitorBounds(fgMonitorSource, out scale);
-            ComputeLayout(mon.Width, mon.Height);
+            if (!IsHandleCreated) CreateHandle();
+            UpdateAffinity();
+            Perf.Mark("at.handle");
+            ApplySurfaceLayout(fgMonitorSource, true, true);
+            Perf.Mark("at.layout");
 
+            thumbsHeld = !IconMode && !InstantMotion && !DockWindow.Dry;
+            if (!IconMode && !thumbsHeld) RegisterThumbs();
+            Perf.Mark("at.thumbs");
+            lastStep = Stopwatch.GetTimestamp();
+            Render();
+            Perf.Mark("at.render");
+            if (!Visible) Show();
+            Perf.Mark("card.shown");
+            if (thumbsHeld) BeginInvoke(new Action(ShowHeldThumbs));
+            if (!DockWindow.Dry && !open.Settled) frames.Start();
+            else frames.Stop();
+        }
+
+        void ApplySurfaceLayout(IntPtr monSource, bool snapSelection, bool resetOpen)
+        {
+            Rectangle work;
+            Rectangle mon = TargetMonitorBounds(monSource, out work, out scale);
+            ComputeLayout(mon.Width, mon.Height);
             int pw = (int)Math.Ceiling(dipW * scale);
             int ph = (int)Math.Ceiling(dipH * scale);
-            int left = mon.Left + (mon.Width - pw) / 2;
-            baseY = mon.Top + (int)Math.Round((mon.Height - ph) * 0.44f);
-            left = Math.Max(mon.Left + (int)(12 * scale), Math.Min(mon.Right - (int)(12 * scale) - pw, left));
-            baseY = Math.Max(mon.Top + (int)(12 * scale), Math.Min(mon.Bottom - (int)(12 * scale) - ph, baseY));
+            int left;
+            ComputePlacement(mon, work, pw, ph, out left);
+            MakeCanvas(pw, ph);
 
+            if (snapSelection || InstantMotion)
+            {
+                scroll.Snap(DesiredScrollFor(sel));
+                selX.Snap(CellX(sel));
+                selY.Snap(CellY(sel));
+            }
+            else
+            {
+                selX.Target = CellX(sel);
+                selY.Target = CellY(sel);
+                scroll.Target = DesiredScrollFor(sel);
+            }
+
+            if (resetOpen)
+            {
+                open.Snap(InstantMotion ? 1f : 0f);
+                open.Target = 1f;
+            }
+            else if (InstantMotion)
+            {
+                open.Snap(1f);
+            }
+
+            Bounds = new Rectangle(left, baseY + Rise(), pw, ph);
+            SyncGlass(left, pw, ph);
+        }
+
+        internal void SetupDryLayout(int monitorWidthPx, float dpiScale, List<AltTabItem> testItems, int initialSel)
+        {
+            SetupDryLayout(monitorWidthPx, Math.Max(720, monitorWidthPx * 9 / 16), dpiScale, testItems, initialSel);
+        }
+
+        internal void SetupDryLayout(int monitorWidthPx, int monitorHeightPx, float dpiScale, List<AltTabItem> testItems, int initialSel)
+        {
+            look = isle != null ? AltTabLook.From(isle.settings) : new AltTabLook();
+            items = testItems ?? new List<AltTabItem>();
+            scale = dpiScale;
+            sel = items.Count > 0 ? Math.Max(0, Math.Min(items.Count - 1, initialSel)) : 0;
+            lastCursorScreen = Cursor.Position;
+            ComputeLayout(monitorWidthPx, monitorHeightPx);
+            scroll.Snap(DesiredScrollFor(sel));
+            selX.Snap(CellX(sel));
+            selY.Snap(CellY(sel));
+            open.Snap(1f);
+            MakeCanvas((int)Math.Ceiling(dipW * scale), (int)Math.Ceiling(dipH * scale));
+            Render();
+        }
+
+        void ComputePlacement(Rectangle mon, Rectangle work, int pw, int ph, out int left)
+        {
+            int margin = (int)Math.Round(12 * scale);
+            left = mon.Left + (mon.Width - pw) / 2;
+            if (look.Place == AltTabLook.Top)
+                baseY = Math.Max(mon.Top + (int)Math.Round(48 * scale), work.Top + (int)Math.Round(18 * scale));
+            else if (look.Place == AltTabLook.Bottom)
+                baseY = Math.Min(mon.Bottom - margin - ph, work.Bottom - (int)Math.Round(18 * scale) - ph);
+            else
+                baseY = mon.Top + (int)Math.Round((mon.Height - ph) * 0.44f);
+
+            left = Math.Max(mon.Left + margin, Math.Min(mon.Right - margin - pw, left));
+            baseY = Math.Max(mon.Top + margin, Math.Min(mon.Bottom - margin - ph, baseY));
             if (DockWindow.Dry)
             {
                 left = -32000;
                 baseY = -32000;
             }
+        }
 
-            if (!IsHandleCreated) CreateHandle();
-            UpdateAffinity();
-            MakeCanvas(pw, ph);
-
-            scroll.Snap(DesiredScrollFor(sel));
-            selX.Snap(CardX(sel));
-            selY.Snap(CardY(sel));
-            open.Snap(Anim.Reduced ? 1f : 0f);
-            open.Target = 1f;
-
-            Bounds = new Rectangle(left, baseY + Rise(), pw, ph);
+        void SyncGlass(int left, int pw, int ph)
+        {
             if (!DockWindow.Dry && glassWanted)
             {
                 StartFrost();
@@ -762,39 +991,29 @@ namespace Tyg
                 StopFrost();
                 DisposePlate();
             }
-
-            RegisterThumbs();
-            lastStep = Stopwatch.GetTimestamp();
-            Render();
-            if (!Visible) Show();
-            if (!DockWindow.Dry && !open.Settled) frames.Start();
-            else frames.Stop();
         }
 
-        internal void SetupDryLayout(int monitorWidthPx, float dpiScale, List<AltTabItem> testItems, int initialSel)
-        {
-            items = testItems ?? new List<AltTabItem>();
-            scale = dpiScale;
-            sel = items.Count > 0 ? Math.Max(0, Math.Min(items.Count - 1, initialSel)) : 0;
-            lastCursorScreen = Cursor.Position;
-            ComputeLayout(monitorWidthPx, monitorWidthPx * 9 / 16);
-            scroll.Snap(DesiredScrollFor(sel));
-            selX.Snap(CardX(sel));
-            selY.Snap(CardY(sel));
-            open.Snap(1f);
-            MakeCanvas((int)Math.Ceiling(dipW * scale), (int)Math.Ceiling(dipH * scale));
-            Render();
-        }
-
-        Rectangle TargetMonitorBounds(IntPtr fgWindow, out float monScale)
+        Rectangle TargetMonitorBounds(IntPtr fgWindow, out Rectangle workBounds, out float monScale)
         {
             IntPtr mon = IntPtr.Zero;
-            if (fgWindow != IntPtr.Zero) mon = Native.MonitorFromWindow(fgWindow, 2);
-            if (mon == IntPtr.Zero && isle != null) mon = isle.ActiveMonitorHandle;
-            if (mon == IntPtr.Zero)
+            if (look.Screen == AltTabLook.OnCursor)
             {
                 var cp = Cursor.Position;
                 mon = Native.MonitorFromPoint(new Native.POINT(cp.X, cp.Y), 2);
+            }
+            else if (look.Screen == AltTabLook.OnPrimary)
+            {
+                mon = Native.MonitorFromPoint(new Native.POINT(0, 0), 1);
+            }
+            else
+            {
+                if (fgWindow != IntPtr.Zero) mon = Native.MonitorFromWindow(fgWindow, 2);
+                if (mon == IntPtr.Zero && isle != null) mon = isle.ActiveMonitorHandle;
+                if (mon == IntPtr.Zero)
+                {
+                    var cp = Cursor.Position;
+                    mon = Native.MonitorFromPoint(new Native.POINT(cp.X, cp.Y), 2);
+                }
             }
 
             var mi = new Native.MONITORINFO { cbSize = Marshal.SizeOf(typeof(Native.MONITORINFO)) };
@@ -806,51 +1025,61 @@ namespace Tyg
                 if (Native.GetDpiForMonitor(mon, 0, out dx, out dy) == 0 && dx > 0) monScale = dx / 96f;
             }
             catch (Exception) { }
+            workBounds = new Rectangle(mi.rcWork.Left, mi.rcWork.Top, mi.rcWork.Right - mi.rcWork.Left, mi.rcWork.Bottom - mi.rcWork.Top);
             return new Rectangle(mi.rcMonitor.Left, mi.rcMonitor.Top, mi.rcMonitor.Right - mi.rcMonitor.Left, mi.rcMonitor.Bottom - mi.rcMonitor.Top);
         }
 
-        // Many windows wrap into rows, as in Windows; past what fits on screen the rows scroll
         void ComputeLayout(int monitorWidthPx, int monitorHeightPx)
         {
+            float u = look.Scale;
+            outerPadX = 16f * u;
+            outerPadTop = 14f * u;
+            outerPadBottom = 10f * u;
+            gap = 10f * u;
+            footerH = 32f * u;
+            cellW = (IconMode ? 92f : 196f) * u;
+            cellH = (IconMode ? 96f : 154f) * u;
+
             float monDipW = monitorWidthPx / Math.Max(1f, scale);
             float monDipH = monitorHeightPx / Math.Max(1f, scale);
-            visibleCount = Math.Max(1, Math.Min(items.Count, ColumnsFor(monDipW)));
-            rowCount = Math.Max(1, (items.Count + visibleCount - 1) / visibleCount);
-            visibleRows = Math.Min(rowCount, RowsFor(monDipH));
-            dipW = OuterPadX * 2f + visibleCount * CardW + Math.Max(0, visibleCount - 1) * CardGap;
-            dipH = OuterPadTop + ViewH + FooterH + OuterPadBottom;
+            int minCols = IconMode ? 3 : 2;
+            int maxFitCols = Math.Max(minCols, (int)Math.Floor((monDipW - 72f - 2f * outerPadX + gap) / (cellW + gap)));
+            int capCols = Math.Min(look.PerRow, maxFitCols);
+
+            // Many windows wrap into rows, as in Windows. Cards and icons show up to
+            // MaxRows rows and scroll past that; Grid fills what fits on screen.
+            cols = Math.Max(1, Math.Min(Math.Max(1, items.Count), capCols));
+            totalRows = Math.Max(1, (int)Math.Ceiling((double)Math.Max(1, items.Count) / cols));
+            float availH = Math.Max(cellH, monDipH - 96f - outerPadTop - outerPadBottom - footerH);
+            int fitRows = Math.Max(1, (int)Math.Floor((availH + gap) / (cellH + gap)));
+            if (!GridMode) fitRows = Math.Min(MaxRows, fitRows);
+            visibleRows = Math.Max(1, Math.Min(totalRows, fitRows));
+            // Cards a row; rows in view are visibleRows
+            visibleCount = cols;
+            dipW = outerPadX * 2f + cols * cellW + Math.Max(0, cols - 1) * gap;
+            dipH = outerPadTop + ViewH + footerH + outerPadBottom;
         }
 
-        internal static int ColumnsFor(float monDipW)
-        {
-            int fit = (int)Math.Floor((monDipW - 72f - 2f * OuterPadX + CardGap) / (CardW + CardGap));
-            return Math.Min(6, Math.Max(2, fit));
-        }
+        // Rows in view for cards and icons before the list scrolls
+        internal const int MaxRows = 4;
 
-        // Up to 4 rows, within most of the screen height
-        internal static int RowsFor(float monDipH)
-        {
-            int fit = (int)Math.Floor((monDipH * 0.8f - OuterPadTop - FooterH - OuterPadBottom + CardGap) / (CardH + CardGap));
-            return Math.Min(4, Math.Max(1, fit));
-        }
+        float ViewH { get { return visibleRows * cellH + Math.Max(0, visibleRows - 1) * gap; } }
 
-        float ViewH { get { return visibleRows * CardH + Math.Max(0, visibleRows - 1) * CardGap; } }
+        // Rows in view, a little wider for the selection ring
+        RectangleF ViewRect { get { return RectangleF.FromLTRB(outerPadX - 2f, outerPadTop - 2f, dipW - outerPadX + 2f, outerPadTop + ViewH + 2f); } }
 
-        float CardX(int i) { return OuterPadX + (i % visibleCount) * (CardW + CardGap); }
+        float CellX(int i) { return outerPadX + (i % Math.Max(1, cols)) * (cellW + gap); }
 
         // Before scrolling
-        float CardY(int i) { return OuterPadTop + (i / visibleCount) * (CardH + CardGap); }
+        float CellY(int i) { return outerPadTop + (i / Math.Max(1, cols)) * (cellH + gap); }
 
-        float MaxScroll()
-        {
-            return Math.Max(0f, (rowCount - visibleRows) * (CardH + CardGap));
-        }
+        float MaxScroll() { return Math.Max(0f, (totalRows - visibleRows) * (cellH + gap)); }
 
         float DesiredScrollFor(int i)
         {
-            if (rowCount <= visibleRows) return 0f;
-            float top = (i / visibleCount) * (CardH + CardGap);
-            float bottom = top + CardH;
+            if (totalRows <= visibleRows) return 0f;
+            float top = (i / Math.Max(1, cols)) * (cellH + gap);
+            float bottom = top + cellH;
             float cur = scroll.Target;
             if (top < cur) cur = top;
             else if (bottom > cur + ViewH) cur = bottom - ViewH;
@@ -863,12 +1092,14 @@ namespace Tyg
             SelectAt(AltTabHost.StepIndex(items.Count, sel, delta));
         }
 
-        // Up and down by a row; one row only: same as left and right
+        // Up and down by a row; one row only: same as left and right.
+        // Grid wraps within its column; cards and icons stop at the edge.
         public void MoveRow(int dir)
         {
             if (items.Count == 0 || leaving) return;
-            if (rowCount <= 1) { MoveSel(dir); return; }
-            SelectAt(RowTarget(items.Count, visibleCount, sel, dir));
+            if (totalRows <= 1) { MoveSel(dir); return; }
+            int next = GridMode ? AltTabLook.GridStep(items.Count, cols, sel, dir) : RowTarget(items.Count, cols, sel, dir);
+            if (next >= 0) SelectAt(next);
         }
 
         // Below a gap in the short last row: its last card. Past the top or bottom: stay
@@ -884,12 +1115,12 @@ namespace Tyg
         {
             if (items.Count == 0 || leaving) return;
             int clamped = index == int.MaxValue ? items.Count - 1 : Math.Max(0, Math.Min(items.Count - 1, index));
-            if (clamped == sel && !Anim.Reduced) return;
+            if (clamped == sel && !InstantMotion) return;
             sel = clamped;
-            selX.Target = CardX(sel);
-            selY.Target = CardY(sel);
+            selX.Target = CellX(sel);
+            selY.Target = CellY(sel);
             scroll.Target = DesiredScrollFor(sel);
-            if (Anim.Reduced)
+            if (InstantMotion)
             {
                 selX.Snap(selX.Target);
                 selY.Snap(selY.Target);
@@ -904,23 +1135,38 @@ namespace Tyg
             if (IsDisposed) return;
             if (leaving) return;
             leaving = true;
-            if (Anim.Reduced || !Visible || DockWindow.Dry) { CloseNow(); return; }
+            if (InstantMotion || !Visible || DockWindow.Dry) { CloseNow(); return; }
             open.Target = 0f;
             Animate();
         }
 
+        // Hidden and kept for the next Alt-Tab; the host disposes it on shutdown
         public void CloseNow()
         {
             frames.Stop();
             StopFrost();
             DisposePlate();
-            ClearThumbs();
-            FreeCanvas();
+            if (!IsDisposed && Visible) Hide();
             if (host != null) host.CardClosed(this);
-            if (!IsDisposed) Close();
+            if (!IsDisposed)
+            {
+                idleRelease.Stop();
+                idleRelease.Start();
+                if (thumbCache.Count > 0 && IsHandleCreated) BeginInvoke(new Action(HideCachedThumbs));
+            }
         }
 
-        int Rise() { return Anim.Reduced ? 0 : (int)Math.Round((1f - open.Value) * 8f * scale); }
+        int Rise()
+        {
+            if (InstantMotion || look.Motion != AltTabLook.Rise) return 0;
+            return (int)Math.Round((1f - open.Value) * 8f * scale * look.Scale);
+        }
+
+        float ZoomFactor(float fade)
+        {
+            if (InstantMotion || look.Motion != AltTabLook.Zoom) return 1f;
+            return 0.88f + 0.12f * fade;
+        }
 
         void Animate()
         {
@@ -937,7 +1183,8 @@ namespace Tyg
             selX.Step(dt);
             selY.Step(dt);
             scroll.Step(dt);
-            Location = new Point(Location.X, baseY + Rise());
+            int wantY = baseY + Rise();
+            if (Location.Y != wantY) Location = new Point(Location.X, wantY);
             Render();
             if (open.Settled && selX.Settled && selY.Settled && scroll.Settled) frames.Stop();
         }
@@ -976,28 +1223,73 @@ namespace Tyg
         void RegisterThumbs()
         {
             if (DockWindow.Dry || !IsHandleCreated) return;
+            var listed = new HashSet<IntPtr>();
             foreach (var it in items)
             {
                 if (it.Win == null || it.Win.H == IntPtr.Zero) continue;
+                listed.Add(it.Win.H);
+                if (it.ThumbId != IntPtr.Zero) continue;
+                ThumbRef t;
+                if (thumbCache.TryGetValue(it.Win.H, out t))
+                {
+                    // A failed size query means the window is gone and its handle reused
+                    if (DwmQueryThumbnailSourceSize(t.Id, out t.Size) == 0)
+                    {
+                        it.ThumbId = t.Id;
+                        it.SrcSize = t.Size;
+                        continue;
+                    }
+                    DwmUnregisterThumbnail(t.Id);
+                    thumbCache.Remove(it.Win.H);
+                }
                 IntPtr id;
                 if (DwmRegisterThumbnail(Handle, it.Win.H, out id) == 0 && id != IntPtr.Zero)
                 {
+                    t = new ThumbRef { Id = id };
+                    DwmQueryThumbnailSourceSize(id, out t.Size);
+                    thumbCache[it.Win.H] = t;
                     it.ThumbId = id;
-                    DwmQueryThumbnailSourceSize(id, out it.SrcSize);
+                    it.SrcSize = t.Size;
                 }
             }
+            // Windows that closed or left the list
+            List<IntPtr> gone = null;
+            foreach (var h in thumbCache.Keys) if (!listed.Contains(h)) (gone ?? (gone = new List<IntPtr>())).Add(h);
+            if (gone != null) foreach (var h in gone) ForgetThumb(h);
         }
 
-        void ClearThumbs()
+        void ShowHeldThumbs()
         {
-            foreach (var it in items)
-            {
-                if (it.ThumbId != IntPtr.Zero)
-                {
-                    DwmUnregisterThumbnail(it.ThumbId);
-                    it.ThumbId = IntPtr.Zero;
-                }
-            }
+            thumbsHeld = false;
+            if (IsDisposed || !Visible || leaving) return;
+            RegisterThumbs();
+            Render();
+            Perf.Mark("at.live");
+        }
+
+        // After the card is hidden, so the window being switched to is not kept waiting
+        void HideCachedThumbs()
+        {
+            if (IsDisposed || Visible || DockWindow.Dry) return;
+            var props = new ThumbProps { Flags = 0x8, Visible = false };
+            foreach (var t in thumbCache.Values) DwmUpdateThumbnailProperties(t.Id, ref props);
+            foreach (var it in items) it.ThumbId = IntPtr.Zero;
+        }
+
+        void ForgetThumb(IntPtr hwnd)
+        {
+            ThumbRef t;
+            if (!thumbCache.TryGetValue(hwnd, out t)) return;
+            DwmUnregisterThumbnail(t.Id);
+            thumbCache.Remove(hwnd);
+            foreach (var it in items) if (it.ThumbId == t.Id) it.ThumbId = IntPtr.Zero;
+        }
+
+        void ReleaseThumbs()
+        {
+            foreach (var t in thumbCache.Values) DwmUnregisterThumbnail(t.Id);
+            thumbCache.Clear();
+            foreach (var it in items) it.ThumbId = IntPtr.Zero;
         }
 
         void MakeCanvas(int w, int h)
@@ -1028,6 +1320,10 @@ namespace Tyg
             p.G = null;
         }
 
+        float CapsuleRadius() { return Math.Min(Math.Min(dipW, dipH) * 0.45f, look.Radius * look.Scale); }
+        float CardRadius() { return Math.Min(cellH * 0.45f, look.Radius * 0.64f * look.Scale); }
+        float ThumbRadius(float thumbH) { return Math.Min(thumbH * 0.4f, look.Radius * 0.45f * look.Scale); }
+
         void Render()
         {
             if (g == null || IsDisposed) return;
@@ -1035,15 +1331,25 @@ namespace Tyg
             bool glass = plate != null && glassWanted;
             p.T = glassWanted ? Ink.Base.OnGlass() : Ink.Base;
             p.HalfPx = 0.5f / scale;
-            float fade = Ease.Clamp01(open.Value);
+            float fade = InstantMotion ? 1f : Ease.Clamp01(open.Value);
+            float zoom = ZoomFactor(fade);
             p.Alpha = fade;
 
             g.ResetTransform();
             g.Clear(Color.Transparent);
             g.ScaleTransform(scale, scale);
 
+            var zoomSave = g.Save();
+            if (zoom < 0.999f)
+            {
+                g.TranslateTransform(dipW / 2f, dipH / 2f);
+                g.ScaleTransform(zoom, zoom);
+                g.TranslateTransform(-dipW / 2f, -dipH / 2f);
+            }
+
+            float u = look.Scale;
             var outer = new RectangleF(0.5f, 0.5f, dipW - 1f, dipH - 1f);
-            using (var path = Ink.Round(outer, 22f))
+            using (var path = Ink.Round(outer, CapsuleRadius()))
             {
                 var st = g.Save();
                 g.SetClip(path, CombineMode.Intersect);
@@ -1064,44 +1370,59 @@ namespace Tyg
                 // Slightly deeper glass wash keeps both dark and light card titles crisp
                 g.FillPath(p.B(Ink.A(Ink.Base.Bg, glass ? 0.46f : 0.96f)), path);
                 using (var lg = new LinearGradientBrush(
-                    new RectangleF(outer.X, outer.Y - 1f, outer.Width, 56f),
+                    new RectangleF(outer.X, outer.Y - 1f, outer.Width, 56f * u),
                     Color.FromArgb((int)(fade * (Ink.Light ? 72 : 24)), 255, 255, 255),
                     Color.FromArgb(0, 255, 255, 255), 90f))
                 {
                     lg.WrapMode = WrapMode.TileFlipXY;
-                    g.FillRectangle(lg, outer.X, outer.Y, outer.Width, 54f);
+                    g.FillRectangle(lg, outer.X, outer.Y, outer.Width, 54f * u);
                 }
                 g.Restore(st);
                 g.DrawPath(p.P(Color.FromArgb((int)(fade * (Ink.Light ? 78 : 48)), 255, 255, 255), 1f), path);
             }
 
             float sc = scroll.Value;
-            var view = new RectangleF(OuterPadX, OuterPadTop, dipW - OuterPadX * 2f, ViewH);
-            var cardClip = RectangleF.Inflate(view, 2f, 2f);
+            // Rows scroll up and down in every layout
+            float sx = 0f, sy = sc;
+            float viewLeft = outerPadX;
+            float viewRight = dipW - outerPadX;
+            float viewTop = outerPadTop;
+            float viewBottom = dipH - footerH - outerPadBottom;
+            var cardClip = new RectangleF(viewLeft - 2f, viewTop - 2f, viewRight - viewLeft + 4f, viewBottom - viewTop + 4f);
             var listSave = g.Save();
             g.SetClip(cardClip, CombineMode.Intersect);
 
-            // Sliding highlight capsule behind selected card
+            float cr = CardRadius();
             if (items.Count > 0)
             {
-                var hl = new RectangleF(selX.Value, selY.Value - sc, CardW, CardH);
-                p.FillRound(hl, 14f, Ink.A(p.T.Text, Ink.Light ? 0.14f : 0.12f));
-                p.StrokeRound(hl, 14f, Ink.A(p.T.Accent, 0.90f), 1.6f);
+                var hl = new RectangleF(selX.Value - sx, selY.Value - sy, cellW, cellH);
+                p.FillRound(hl, cr, Ink.A(p.T.Text, Ink.Light ? 0.14f : 0.12f));
+                p.StrokeRound(hl, cr, Ink.A(p.T.Accent, 0.90f), Math.Max(1.2f, 1.6f * u));
             }
 
             for (int i = 0; i < items.Count; i++)
             {
-                float cy = CardY(i) - sc;
-                if (cy + CardH <= view.Top - 4f || cy >= view.Bottom + 4f)
+                float cx = CellX(i) - sx;
+                float cy = CellY(i) - sy;
+                if (cx + cellW <= viewLeft - 4f || cx >= viewRight + 4f || cy + cellH <= viewTop - 4f || cy >= viewBottom + 4f)
                 {
                     HideThumb(items[i]);
                     continue;
                 }
-                DrawCard(items[i], i, CardX(i), cy, view, fade);
+                if (IconMode)
+                {
+                    HideThumb(items[i]);
+                    DrawIconTile(items[i], i, cx, cy, cr);
+                }
+                else
+                {
+                    DrawCard(items[i], i, cx, cy, viewLeft, viewTop, viewRight, viewBottom, fade, zoom, cr);
+                }
             }
             g.Restore(listSave);
 
-            DrawFooter(view.Left, view.Right, fade);
+            DrawFooter(viewLeft, viewRight, viewBottom);
+            g.Restore(zoomSave);
 
             p.Alpha = 1f;
             g.Flush(FlushIntention.Sync);
@@ -1116,91 +1437,134 @@ namespace Tyg
             }
         }
 
-        void DrawCard(AltTabItem item, int idx, float x, float y, RectangleF view, float fade)
+        RectangleF DrawCellShell(float x, float y, float radius, bool isSel, string cardHit, string closeHit, out bool hot)
         {
-            bool isSel = idx == sel;
-            string cardHit = "card:" + idx;
-            string closeHit = "close:" + idx;
-            bool cardHot = hotId == cardHit || hotId == closeHit;
-            var cardRect = new RectangleF(x, y, CardW, CardH);
-
+            hot = hotId == cardHit || hotId == closeHit;
+            var rect = new RectangleF(x, y, cellW, cellH);
             if (!isSel)
             {
-                p.FillRound(cardRect, 14f, Ink.A(p.T.Text, cardHot ? 0.08f : 0.04f));
-                if (cardHot) p.StrokeRound(cardRect, 14f, Ink.A(p.T.Text, 0.24f), 1f);
+                p.FillRound(rect, radius, Ink.A(p.T.Text, hot ? 0.08f : 0.04f));
+                if (hot) p.StrokeRound(rect, radius, Ink.A(p.T.Text, 0.24f), 1f);
             }
+            return rect;
+        }
 
-            // Header: app icon + app name + hover close button
+        Bitmap DrawItemIcon(AltTabItem item, float iconX, float iconY, float iconSize, float fallbackRadius, float letterPx)
+        {
             Bitmap icon = host != null ? host.IconFor(item.Key) : null;
-            float iconSize = 18f;
-            float iconX = x + CardPadX;
-            float iconY = y + (HeaderH - iconSize) / 2f + 1f;
             if (icon != null)
             {
                 g.DrawImage(icon, new RectangleF(iconX, iconY, iconSize, iconSize));
+                return icon;
             }
-            else
+            p.FillRound(new RectangleF(iconX, iconY, iconSize, iconSize), fallbackRadius, Ink.A(p.T.Accent, 0.25f));
+            string init = item.AppName.Length > 0 ? item.AppName.Substring(0, 1).ToUpperInvariant() : "?";
+            p.Text(init, Ink.SmallSemi(letterPx), p.T.Text, iconX + iconSize / 2f, iconY + iconSize / 2f, iconSize, StringAlignment.Center);
+            return null;
+        }
+
+        void DrawCloseHit(RectangleF cr, string closeHit, float iconPx)
+        {
+            bool closeHot = hotId == closeHit;
+            if (closeHot) p.FillRound(cr, cr.Width / 2f, Ink.A(p.T.Negative, 0.25f));
+            p.Icon('\uE711', iconPx, closeHot ? p.T.Negative : p.T.Sub, cr.X + cr.Width / 2f, cr.Y + cr.Height / 2f);
+            hits.Add(new KeyValuePair<RectangleF, string>(cr, closeHit));
+        }
+
+        void DrawIconTile(AltTabItem item, int idx, float x, float y, float radius)
+        {
+            float u = look.Scale;
+            bool isSel = idx == sel;
+            string cardHit = "card:" + idx, closeHit = "close:" + idx;
+            bool tileHot;
+            var tileRect = DrawCellShell(x, y, radius, isSel, cardHit, closeHit, out tileHot);
+
+            float iconSize = 44f * u;
+            float fallbackR = Math.Min(iconSize * 0.35f, Math.Max(0f, radius * 0.7f));
+            DrawItemIcon(item, x + (cellW - iconSize) / 2f, y + 14f * u, iconSize, fallbackR, 18f * u);
+
+            if (item.WinCount > 1)
             {
-                p.FillRound(new RectangleF(iconX, iconY, iconSize, iconSize), 5f, Ink.A(p.T.Accent, 0.25f));
-                string init = item.AppName.Length > 0 ? item.AppName.Substring(0, 1).ToUpperInvariant() : "?";
-                p.Text(init, Ink.SmallSemi(10f), p.T.Text, iconX + iconSize / 2f, iconY + iconSize / 2f, iconSize, StringAlignment.Center);
+                string cnt = item.WinCount.ToString();
+                float badgeW = Math.Max(16f * u, p.Measure(cnt, Ink.SmallSemi(9.5f * u)) + 8f * u);
+                float badgeH = 16f * u;
+                var br = new RectangleF(x + 6f * u, y + 6f * u, badgeW, badgeH);
+                p.FillRound(br, badgeH / 2f, Ink.A(p.T.Bg, 0.76f));
+                p.StrokeRound(br, badgeH / 2f, Ink.A(p.T.Text, 0.22f), 1f);
+                p.Text(cnt, Ink.SmallSemi(9.5f * u), p.T.Text, br.X + badgeW / 2f, br.Y + badgeH / 2f, badgeW, StringAlignment.Center);
             }
+
+            if (isSel || tileHot)
+            {
+                float cs = 16f * u;
+                DrawCloseHit(new RectangleF(x + cellW - cs - 5f * u, y + 5f * u, cs, cs), closeHit, 8.5f * u);
+            }
+
+            p.Text(item.AppName, Ink.SmallSemi(11f * u), isSel ? p.T.Text : p.T.Sub, x + cellW / 2f, y + cellH - 17f * u, cellW - 12f * u, StringAlignment.Center);
+            hits.Insert(0, new KeyValuePair<RectangleF, string>(RectangleF.Intersect(tileRect, ViewRect), cardHit));
+        }
+
+        void DrawCard(AltTabItem item, int idx, float x, float y, float viewLeft, float viewTop, float viewRight, float viewBottom, float fade, float zoom, float radius)
+        {
+            float u = look.Scale;
+            float cardPadX = 9f * u, headerH = 26f * u, thumbH = 96f * u;
+            bool isSel = idx == sel;
+            string cardHit = "card:" + idx, closeHit = "close:" + idx;
+            bool cardHot;
+            var cardRect = DrawCellShell(x, y, radius, isSel, cardHit, closeHit, out cardHot);
+
+            float iconSize = 18f * u;
+            float iconX = x + cardPadX;
+            float iconY = y + (headerH - iconSize) / 2f + 1f * u;
+            Bitmap icon = DrawItemIcon(item, iconX, iconY, iconSize, Math.Min(5f * u, Math.Max(0f, radius * 0.35f)), 10f * u);
 
             bool showClose = isSel || cardHot;
-            float rightReserve = showClose ? 24f : 4f;
-            float appTextX = iconX + iconSize + 7f;
-            float appTextW = Math.Max(20f, CardW - CardPadX * 2f - iconSize - 7f - rightReserve);
-            Color headInk = isSel ? p.T.Text : p.T.Sub;
+            float closeSize = 18f * u;
+            float rightReserve = showClose ? closeSize + 6f * u : 4f * u;
+            float appTextX = iconX + iconSize + 7f * u;
+            float appTextW = Math.Max(20f * u, cellW - cardPadX * 2f - iconSize - 7f * u - rightReserve);
             string headLabel = item.WinCount > 1 ? item.AppName + " (" + item.WinCount + ")" : item.AppName;
-            p.Text(headLabel, Ink.SmallSemi(11.5f), headInk, appTextX, y + HeaderH / 2f + 1f, appTextW, StringAlignment.Near);
+            p.Text(headLabel, Ink.SmallSemi(11.5f * u), isSel ? p.T.Text : p.T.Sub, appTextX, y + headerH / 2f + 1f * u, appTextW, StringAlignment.Near);
 
             if (showClose)
-            {
-                var cr = new RectangleF(x + CardW - 24f, y + 5f, 18f, 18f);
-                bool closeHot = hotId == closeHit;
-                if (closeHot) p.FillRound(cr, 9f, Ink.A(p.T.Negative, 0.25f));
-                p.Icon('\uE711', 9f, closeHot ? p.T.Negative : p.T.Sub, cr.X + 9f, cr.Y + 9f);
-                hits.Add(new KeyValuePair<RectangleF, string>(cr, closeHit));
-            }
+                DrawCloseHit(new RectangleF(x + cellW - cardPadX - closeSize + 3f * u, y + 5f * u, closeSize, closeSize), closeHit, 9f * u);
 
-            // Center: live DWM preview frame (no overlays covering thumbnail area)
-            var thumbBox = new RectangleF(x + CardPadX, y + HeaderH + 2f, CardW - CardPadX * 2f, ThumbH);
-            p.FillRound(thumbBox, 10f, Ink.A(p.T.Bg, 0.42f));
-            p.StrokeRound(thumbBox, 10f, Ink.A(p.T.Text, isSel ? 0.22f : 0.10f), 1f);
+            var thumbBox = new RectangleF(x + cardPadX, y + headerH + 2f * u, cellW - cardPadX * 2f, thumbH);
+            float tr = ThumbRadius(thumbH);
+            p.FillRound(thumbBox, tr, Ink.A(p.T.Bg, 0.42f));
+            p.StrokeRound(thumbBox, tr, Ink.A(p.T.Text, isSel ? 0.22f : 0.10f), 1f);
 
             bool minimized = item.Win != null && item.Win.H != IntPtr.Zero && IsIconic(item.Win.H);
             bool hasLiveThumb = !DockWindow.Dry && item.ThumbId != IntPtr.Zero && item.SrcSize.CX > 1 && item.SrcSize.CY > 1 && !minimized;
 
             if (hasLiveThumb)
             {
-                UpdateThumbRect(item, thumbBox, view, fade);
+                UpdateThumbRect(item, thumbBox, viewLeft, viewTop, viewRight, viewBottom, fade, zoom);
             }
             else
             {
                 HideThumb(item);
-                float big = 34f;
+                float big = 34f * u;
                 float bx = thumbBox.X + (thumbBox.Width - big) / 2f;
-                float by = thumbBox.Y + (thumbBox.Height - big) / 2f - (minimized ? 7f : 0f);
+                float by = thumbBox.Y + (thumbBox.Height - big) / 2f - (minimized ? 7f * u : 0f);
                 if (icon != null) g.DrawImage(icon, new RectangleF(bx, by, big, big));
-                else p.FillRound(new RectangleF(bx, by, big, big), 9f, Ink.A(p.T.Accent, 0.24f));
+                else p.FillRound(new RectangleF(bx, by, big, big), Math.Min(9f * u, tr), Ink.A(p.T.Accent, 0.24f));
 
                 if (minimized)
-                    p.Text(Lang.T("Diperkecil"), Ink.Small(10f), p.T.Sub, thumbBox.X + thumbBox.Width / 2f, thumbBox.Bottom - 13f, thumbBox.Width - 12f, StringAlignment.Center);
+                    p.Text(Lang.T("Diperkecil"), Ink.Small(10f * u), p.T.Sub, thumbBox.X + thumbBox.Width / 2f, thumbBox.Bottom - 13f * u, thumbBox.Width - 12f * u, StringAlignment.Center);
             }
 
-            // Bottom of card: specific window title
-            float titleCy = thumbBox.Bottom + (y + CardH - thumbBox.Bottom) / 2f;
-            Color titleInk = isSel ? p.T.Text : p.T.Sub;
-            p.Text(item.Title, Ink.SmallSemi(11f), titleInk, x + CardPadX, titleCy, CardW - CardPadX * 2f, StringAlignment.Near);
+            float titleCy = thumbBox.Bottom + (y + cellH - thumbBox.Bottom) / 2f;
+            p.Text(item.Title, Ink.SmallSemi(11f * u), isSel ? p.T.Text : p.T.Sub, x + cardPadX, titleCy, cellW - cardPadX * 2f, StringAlignment.Near);
 
-            // Card click zone (added after close button so hits are checked back-to-front or matched first-in-last-out; let's check top-most hit last!)
-            // Only the part in view: a card half under the edge stays out of reach
-            hits.Insert(0, new KeyValuePair<RectangleF, string>(RectangleF.Intersect(cardRect, view), cardHit));
+            // Card rect first so close button (added above) wins reverse hit-testing.
+            // Only the part in view: a card half under the edge stays out of reach.
+            hits.Insert(0, new KeyValuePair<RectangleF, string>(RectangleF.Intersect(cardRect, ViewRect), cardHit));
         }
 
-        void UpdateThumbRect(AltTabItem item, RectangleF box, RectangleF view, float fade)
+        void UpdateThumbRect(AltTabItem item, RectangleF box, float viewLeft, float viewTop, float viewRight, float viewBottom, float fade, float zoom)
         {
-            float pad = 2f;
+            float pad = 2f * look.Scale;
             float availW = box.Width - pad * 2f;
             float availH = box.Height - pad * 2f;
             float ratio = Math.Min(availW / item.SrcSize.CX, availH / item.SrcSize.CY);
@@ -1209,36 +1573,43 @@ namespace Tyg
             float dx = box.X + (box.Width - dw) / 2f;
             float dy = box.Y + (box.Height - dh) / 2f;
 
-            // DWM draws above our clip: cut the thumbnail at the view's top and bottom by hand
-            float clipT = Math.Max(dy, view.Top);
-            float clipB = Math.Min(dy + dh, view.Bottom);
-            if (clipB - clipT < 4f) { HideThumb(item); return; }
+            float clipL = Math.Max(dx, viewLeft);
+            float clipT = Math.Max(dy, viewTop);
+            float clipR = Math.Min(dx + dw, viewRight);
+            float clipB = Math.Min(dy + dh, viewBottom);
+            if (clipR - clipL < 4f || clipB - clipT < 4f) { HideThumb(item); return; }
+
+            float cx = dipW / 2f, cy = dipH / 2f;
+            float destL = cx + (clipL - cx) * zoom;
+            float destT = cy + (clipT - cy) * zoom;
+            float destR = cx + (clipR - cx) * zoom;
+            float destB = cy + (clipB - cy) * zoom;
 
             var props = new ThumbProps
             {
                 Flags = 0x1 | 0x4 | 0x8 | 0x10,
                 Dest = new Native.RECT
                 {
-                    Left = (int)Math.Round(dx * scale),
-                    Top = (int)Math.Round(clipT * scale),
-                    Right = (int)Math.Round((dx + dw) * scale),
-                    Bottom = (int)Math.Round(clipB * scale)
+                    Left = (int)Math.Round(destL * scale),
+                    Top = (int)Math.Round(destT * scale),
+                    Right = (int)Math.Round(destR * scale),
+                    Bottom = (int)Math.Round(destB * scale)
                 },
                 Opacity = (byte)Math.Max(0, Math.Min(255, (int)(255f * fade))),
                 Visible = true,
                 ClientOnly = false
             };
 
-            if (clipT > dy + 0.5f || clipB < dy + dh - 0.5f)
+            if (clipL > dx + 0.5f || clipR < dx + dw - 0.5f || clipT > dy + 0.5f || clipB < dy + dh - 0.5f)
             {
                 props.Flags |= 0x2;
-                float v0 = (clipT - dy) / dh;
-                float v1 = (clipB - dy) / dh;
+                float u0 = (clipL - dx) / dw, u1 = (clipR - dx) / dw;
+                float v0 = (clipT - dy) / dh, v1 = (clipB - dy) / dh;
                 props.Source = new Native.RECT
                 {
-                    Left = 0,
+                    Left = Math.Max(0, (int)Math.Floor(u0 * item.SrcSize.CX)),
                     Top = Math.Max(0, (int)Math.Floor(v0 * item.SrcSize.CY)),
-                    Right = item.SrcSize.CX,
+                    Right = Math.Min(item.SrcSize.CX, (int)Math.Ceiling(u1 * item.SrcSize.CX)),
                     Bottom = Math.Min(item.SrcSize.CY, (int)Math.Ceiling(v1 * item.SrcSize.CY))
                 };
             }
@@ -1246,56 +1617,60 @@ namespace Tyg
             DwmUpdateThumbnailProperties(item.ThumbId, ref props);
         }
 
-        static void HideThumb(AltTabItem item)
+        void HideThumb(AltTabItem item)
         {
-            if (item == null || item.ThumbId == IntPtr.Zero || DockWindow.Dry) return;
+            if (item == null || item.ThumbId == IntPtr.Zero || DockWindow.Dry || thumbsHeld) return;
             var props = new ThumbProps { Flags = 0x8, Visible = false };
             DwmUpdateThumbnailProperties(item.ThumbId, ref props);
         }
 
-        void DrawFooter(float left, float right, float fade)
+        void DrawFooter(float left, float right, float viewBottom)
         {
             if (items.Count == 0) return;
+            float u = look.Scale;
             var cur = items[Math.Max(0, Math.Min(items.Count - 1, sel))];
-            float cy = OuterPadTop + ViewH + FooterH / 2f + 2f;
-            bool more = rowCount > visibleRows;
+            float cy = viewBottom + footerH / 2f + 2f * u;
+            // Rows past the view: count and page buttons
+            bool more = totalRows > visibleRows;
             string countTxt = more ? (sel + 1) + " / " + items.Count : "";
             float rightW = 0f;
 
             if (more)
             {
-                var nextR = new RectangleF(right - 22f, cy - 11f, 22f, 22f);
-                var prevR = new RectangleF(right - 46f, cy - 11f, 22f, 22f);
+                float btn = 22f * u;
+                var nextR = new RectangleF(right - btn, cy - btn / 2f, btn, btn);
+                var prevR = new RectangleF(right - btn * 2f - 2f * u, cy - btn / 2f, btn, btn);
                 bool prevHot = hotId == "page:prev", nextHot = hotId == "page:next";
-                p.FillRound(prevR, 6f, Ink.A(p.T.Text, prevHot ? 0.14f : 0.06f));
-                p.FillRound(nextR, 6f, Ink.A(p.T.Text, nextHot ? 0.14f : 0.06f));
-                p.Icon('\uE76B', 9.5f, prevHot ? p.T.Text : p.T.Sub, prevR.X + 11f, prevR.Y + 11f);
-                p.Icon('\uE76C', 9.5f, nextHot ? p.T.Text : p.T.Sub, nextR.X + 11f, nextR.Y + 11f);
+                float btnRad = Math.Min(6f * u, CardRadius());
+                p.FillRound(prevR, btnRad, Ink.A(p.T.Text, prevHot ? 0.14f : 0.06f));
+                p.FillRound(nextR, btnRad, Ink.A(p.T.Text, nextHot ? 0.14f : 0.06f));
+                p.Icon('\uE76B', 9.5f * u, prevHot ? p.T.Text : p.T.Sub, prevR.X + btn / 2f, prevR.Y + btn / 2f);
+                p.Icon('\uE76C', 9.5f * u, nextHot ? p.T.Text : p.T.Sub, nextR.X + btn / 2f, nextR.Y + btn / 2f);
                 hits.Add(new KeyValuePair<RectangleF, string>(prevR, "page:prev"));
                 hits.Add(new KeyValuePair<RectangleF, string>(nextR, "page:next"));
-                rightW = 54f;
+                rightW = btn * 2f + 10f * u;
             }
 
             if (countTxt.Length > 0)
             {
-                float cwTxt = p.Measure(countTxt, Ink.SmallSemi(11f));
-                p.Text(countTxt, Ink.SmallSemi(11f), p.T.Sub, right - rightW, cy, cwTxt + 6f, StringAlignment.Far);
-                rightW += cwTxt + 14f;
+                float cwTxt = p.Measure(countTxt, Ink.SmallSemi(11f * u));
+                p.Text(countTxt, Ink.SmallSemi(11f * u), p.T.Sub, right - rightW, cy, cwTxt + 6f * u, StringAlignment.Far);
+                rightW += cwTxt + 14f * u;
             }
             else
             {
-                string hint = Lang.T("Tab pilih · Esc batal");
-                float hw = p.Measure(hint, Ink.Small(10.5f));
-                if (dipW > 460f)
+                string hint = Lang.T(previewMode ? "Pratinjau · Esc tutup" : "Tab pilih · Esc batal");
+                float hw = p.Measure(hint, Ink.Small(10.5f * u));
+                if (dipW > 460f * u && (right - left - rightW - hw - 20f * u) >= 160f * u)
                 {
-                    p.Text(hint, Ink.Small(10.5f), p.T.Sub, right, cy, hw + 4f, StringAlignment.Far);
-                    rightW = hw + 14f;
+                    p.Text(hint, Ink.Small(10.5f * u), p.T.Sub, right, cy, hw + 4f * u, StringAlignment.Far);
+                    rightW = hw + 14f * u;
                 }
             }
 
             string appLabel = cur.WinCount > 1 ? cur.AppName + " (" + cur.WinCount + ")" : cur.AppName;
             string label = cur.AppName == cur.Title ? appLabel : appLabel + "  ·  " + cur.Title;
-            p.Text(label, Ink.SmallSemi(12f), p.T.Text, left + 2f, cy, Math.Max(40f, right - left - rightW - 6f), StringAlignment.Near);
+            p.Text(label, Ink.SmallSemi(12f * u), p.T.Text, left + 2f * u, cy, Math.Max(40f * u, right - left - rightW - 6f * u), StringAlignment.Near);
         }
 
         string HitAt(Point pt)
@@ -1342,10 +1717,11 @@ namespace Tyg
             base.OnMouseUp(e);
             string id = HitAt(e.Location);
             if (id == null) return;
-            if (id == "page:prev") { MoveSel(-1); return; }
-            if (id == "page:next") { MoveSel(1); return; }
+            if (id == "page:prev") { MoveRow(-1); if (previewMode && host != null) host.BumpPreview(); return; }
+            if (id == "page:next") { MoveRow(1); if (previewMode && host != null) host.BumpPreview(); return; }
             if (id.StartsWith("close:", StringComparison.Ordinal))
             {
+                if (previewMode) { if (host != null) host.CancelFromCard(); return; }
                 int idx;
                 if (int.TryParse(id.Substring(6), out idx) && idx >= 0 && idx < items.Count)
                     CloseCardAt(idx);
@@ -1356,6 +1732,11 @@ namespace Tyg
                 int idx;
                 if (int.TryParse(id.Substring(5), out idx) && idx >= 0 && idx < items.Count && host != null)
                 {
+                    if (previewMode)
+                    {
+                        if (e.Button == MouseButtons.Left) { SelectAt(idx); host.BumpPreview(); }
+                        return;
+                    }
                     if (e.Button == MouseButtons.Middle) CloseCardAt(idx);
                     else if (e.Button == MouseButtons.Left) host.CommitWindow(items[idx].Win);
                 }
@@ -1367,17 +1748,14 @@ namespace Tyg
             base.OnMouseWheel(e);
             if (items.Count <= 1) return;
             MoveSel(e.Delta < 0 ? 1 : -1);
+            if (previewMode && host != null) host.BumpPreview();
         }
 
         void CloseCardAt(int idx)
         {
             var gone = items[idx];
             if (host != null) host.CloseWindowItem(gone);
-            if (gone.ThumbId != IntPtr.Zero)
-            {
-                DwmUnregisterThumbnail(gone.ThumbId);
-                gone.ThumbId = IntPtr.Zero;
-            }
+            if (gone.Win != null) ForgetThumb(gone.Win.H);
             items.RemoveAt(idx);
             if (items.Count == 0)
             {
@@ -1386,21 +1764,7 @@ namespace Tyg
             }
             if (sel >= items.Count) sel = items.Count - 1;
             else if (idx < sel) sel--;
-            var monNow = TargetMonitorBounds(IsHandleCreated ? Handle : IntPtr.Zero, out scale);
-            ComputeLayout(monNow.Width, monNow.Height);
-            int pw = (int)Math.Ceiling(dipW * scale);
-            int ph = (int)Math.Ceiling(dipH * scale);
-            MakeCanvas(pw, ph);
-            int left = Bounds.Left + (Bounds.Width - pw) / 2;
-            Bounds = new Rectangle(left, baseY + Rise(), pw, ph);
-            selX.Target = CardX(sel);
-            selY.Target = CardY(sel);
-            scroll.Target = DesiredScrollFor(sel);
-            if (!DockWindow.Dry && glassWanted)
-            {
-                StartFrost();
-                frost.Request(new Rectangle(left, baseY, pw, ph), Ink.Base.Bg, Ink.Light, isle.LiquidOn);
-            }
+            ApplySurfaceLayout(IsHandleCreated ? Handle : IntPtr.Zero, false, false);
             Render();
             if (!DockWindow.Dry) Animate();
         }
@@ -1410,9 +1774,10 @@ namespace Tyg
             if (disposing)
             {
                 frames.Dispose();
+                idleRelease.Dispose();
                 StopFrost();
                 DisposePlate();
-                ClearThumbs();
+                ReleaseThumbs();
                 FreeCanvas();
                 p.Dispose();
             }

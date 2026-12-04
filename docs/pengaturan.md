@@ -16,20 +16,20 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 ### Tampilan
 
-- **Tema dan warna**: tema (gelap, terang, atau otomatis mengikuti mode aplikasi Windows), material (Liquid, Frost, Hitam), aksen (termasuk **Sian Tyg** dan dari sampul album: warna paling mencolok di sampul lagu yang diputar, diterangkan atau digelapkan sampai terbaca di island), preset warna siap pakai, serta warna sendiri (pilih latar, teks, dan aksen dari preset, ambil dari layar, atau warna bebas; warna lain diturunkan dari ketiganya secara otomatis, kontras teks ditampilkan, dan hasilnya bisa disimpan jadi paket tema).
+- **Tema dan warna**: tema (gelap, terang, atau otomatis mengikuti mode aplikasi Windows), material (Liquid, Frost, Hitam), aksen (termasuk **Sian Tyg** dan dari sampul album: warna paling mencolok di sampul lagu yang diputar, diterangkan atau digelapkan sampai terbaca di island; dan dari wallpaper: warna paling mencolok di gambar desktop monitor island, ikut berganti saat wallpaper atau slideshow berganti; setiap pergantian aksen berpindah halus sekitar 0,4 detik di island, Dock, dan Bar atas, atau langsung kalau Kurangi gerak menyala), preset warna siap pakai, serta warna sendiri (pilih latar, teks, dan aksen dari preset, ambil dari layar, atau warna bebas; warna lain diturunkan dari ketiganya secara otomatis, kontras teks ditampilkan, dan hasilnya bisa disimpan jadi paket tema).
 - **Paket tema**: paket, suara sapaan paket, dan folder paket.
 
 ### Dynamic Island
 
 - **Letak dan bentuk**: letak lewat sketsa layar (atas tengah, pojok kiri atas, pojok kanan atas, sisi kiri, sisi kanan; di sisi kiri dan kanan island berdiri tegak dan panelnya mekar ke samping), lalu geser, jarak dari pojok, atau tinggi sesuai letaknya; menempel di tepi layar, garis cahaya, lebar panel, layar, dan sisakan ruang di tepi atas. Panel terbuka sebentar selama diatur supaya hasilnya terlihat.
 - **Perilaku**: mode (Normal, Mini, Otomatis), notifikasi saat Mini, buka panel dengan arahkan kursor atau klik beserta jedanya, dan aplikasi yang membuat island menyingkir atau menahan notifikasi saat jendelanya di depan.
-- **Saat diam**: mata, mata mengikuti kursor, wajah saat diam (mata atau jam), gaya mata (Klasik, Lensa, Aksen), serta isi kiri dan kanan (kosong, jam, tanggal, baterai, cuaca).
+- **Saat diam**: mata, mata mengikuti kursor, wajah saat diam (mata atau jam), gaya mata (Klasik, Lensa, Aksen), sapa saat kembali (setelah terkunci 1 jam atau lebih, mata bangun lalu island menyapa dengan cuaca dan kelas berikutnya, paling sering sekali per 3 jam, ditahan saat layar penuh, Senyap, rapat, atau berbagi layar), animasi cas (kilau dan lingkaran di toast baterai saat charger dicolok, dicabut, atau baterai penuh), suara UI dan volumenya (mati bawaan), serta isi kiri dan kanan (kosong, jam, tanggal, baterai, cuaca).
 - **Ringkasan**: urutan kartu (Otomatis: yang sedang berjalan naik; atau Sesuai daftar) dan kartu yang tampil beserta urutannya: kuota AI, musik, agen, timer, kuliah, pesan, rak, cuaca, baterai, clipboard, sholat, sistem, dan catatan. Klik kanan kartu di Ringkasan untuk menyembunyikannya.
 - **Tab panel**: gaya tab (otomatis, ikon, titik), pindah tab dengan klik atau cukup diarahkan kursor (gulir roda mouse selalu bisa), tab yang terbuka pertama, serta tab yang tampil beserta urutannya (seret pegangan di kiri ikon, atau fokuskan lalu tekan panah atas dan bawah).
 
 ### Dock
 
-- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan tombol jendela macOS, opsi menu aplikasi, disk, kecepatan internet, sistem, GPU, dan FPS / Layar di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, **Pengganti Alt+Tab gaya macOS** & **Pengelompokan Alt+Tab** (Per jendela atau Per aplikasi), **Gestur 3 jari touchpad** (Mati, Otomatis saat mengganti taskbar, atau Selalu), angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (termasuk sakelar tampilkan saat Bar atas: jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM, GPU, FPS / Layar, disk, kecepatan internet, sholat, catatan), dan aplikasi tersemat.
+- **Dock**: tampilan desktop (Biasa atau Bar atas, dengan tombol jendela macOS, opsi menu aplikasi, disk, kecepatan internet, sistem, GPU, dan FPS / Layar di bar), lalu bar aplikasi dan widget di tepi bawah, mati sampai dinyalakan. Ganti taskbar Windows (Start, tray, Quick Settings, dan jam pindah ke dock; taskbar kembali saat dimatikan), bentuk (mengambang atau selebar layar), ukuran ikon, perbesar saat disorot, sembunyikan dock (selalu tampil, otomatis, atau saat tertutup jendela), tetap tampil di desktop kosong, tampil di rekaman layar, sisakan ruang, pratinjau jendela, **Gestur 3 jari touchpad** (Mati, Otomatis saat mengganti taskbar, atau Selalu), bagian **Alt+Tab** (**Pengganti Alt+Tab gaya macOS**, tombol **Pratinjau**, **Pengelompokan Alt+Tab** Per jendela atau Per aplikasi, **Bentuk** Kartu/Ikon/Grid, **Ukuran** 70–140%, **Sudut** 0–32 px, **Kartu per baris** 3–10, **Animasi** Timbul/Pudar/Zoom/Tanpa, **Posisi** Tengah/Atas/Bawah, dan **Layar tampil** Jendela aktif/Kursor/Layar utama), angka notifikasi, tombol cari dan semua jendela, tombol Windows membuka Tyg Start, widget (termasuk sakelar tampilkan saat Bar atas: jam, musik, kuota AI dan agen, timer, cuaca, baterai, CPU dan RAM, GPU, FPS / Layar, disk, kecepatan internet, sholat, catatan), dan aplikasi tersemat.
 
 ### Fitur
 
@@ -39,7 +39,7 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 - **Rak dan berkas**: rak berkas, simpan isi rak, kosongkan rak otomatis; ubah format, riwayat clipboard, preview screenshot.
 - **Agen**: hubungkan atau lepas tiap agent, satu sakelar **Kuota agent** untuk kuota semua agent, suara saat agen minta izin atau selesai dan saat `--run` selesai (suara bawaan Windows, diam saat Senyap atau layar penuh), port server hook (termasuk **Ganti port acak**), dan berapa lama izin ditahan.
 - **Dikte**: nyalakan dikte, tombol yang ditahan (Ctrl kanan atau Alt kanan), bahasa ucapan, mesin dikte (diatur di halaman AI; tombol **Siapkan** muncul kalau belum siap), perintah suara (**Dengarkan terus**, **Perintah bebas setelah Tyg**, **Wajib sebut Tyg**, **Peredam gema**, **Kepekaan panggilan Tyg / Tyaga**; Dengarkan terus baru bisa dinyalakan kalau Windows punya pengenal ucapan Inggris, lewat baris **Pasang pengenal ucapan**), kamus dan snippet, buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik, rekam rapat, ringkasan dan to-do, folder transkrip, serta hitungan kata.
-- **Pengingat**: sholat (kota dan menit sebelum), cuaca dan hujan, minum (selang dan target), istirahat mata, peregangan, lama istirahat fokus, tahan notifikasi saat fokus, siklus fokus otomatis dan istirahat panjang, penjaga fokus beserta daftar aplikasi pengganggu.
+- **Pengingat**: sholat (kota dan menit sebelum), cuaca dan hujan, cuaca hidup di island (efek halus sesuai cuaca kota saat island diam; diam di tempat saat Kurangi gerak, Penghemat baterai, atau kursor di atas island), minum (selang dan target), istirahat mata, peregangan, lama istirahat fokus, tahan notifikasi saat fokus, siklus fokus otomatis dan istirahat panjang, penjaga fokus beserta daftar aplikasi pengganggu.
 
 ### Bantuan
 
@@ -56,6 +56,8 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | Kunci | Bawaan | Fungsi |
 |---|---|---|
 | `material` | `liquid` | `liquid`, `frost`, atau `solid` (hitam pekat). Kunci lama `glass=0` dibaca sebagai `solid` |
+| `look.round` | `bawaan` | Sudut panel, kartu, dan Dock: `tegas`, `bawaan`, atau `bulat`. Pil tetap bulat penuh |
+| `look.clear` | `bawaan` | Kejernihan kaca: `pekat`, `bawaan`, atau `bening`. Batas kontras teks tetap berlaku; tidak berpengaruh pada material `solid` |
 | `theme` | `gelap` | `gelap`, `terang`, atau `otomatis` (mengikuti mode aplikasi Windows) |
 | `lyrics` | `1` | Lirik tersinkron di island |
 | `lyrics.online` | `1` | Cari lirik di LRCLIB dan NetEase |
@@ -74,7 +76,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `agent.wait` | `110` | Detik menahan permintaan izin |
 | `sound.agent` | `0` | Suara saat agen minta izin atau selesai, dan saat `--run` selesai |
 | `update.check` | `1` | Cek versi baru sekali sehari |
-| `accent` | kosong | Warna aksen, misalnya `#4C8DFF`; kosong untuk monokrom; `album` mengambil warna dari sampul lagu yang diputar |
+| `accent` | kosong | Warna aksen, misalnya `#4C8DFF`; kosong untuk monokrom; `album` mengambil warna dari sampul lagu yang diputar; `wallpaper` mengambil warna dari gambar desktop monitor island |
 | `monitor` | kosong | Monitor tempat island tampil; kosong untuk monitor utama |
 | `focus.break` | `5` | Menit istirahat setelah fokus |
 | `focus.cycle` | `0` | Fokus berikutnya mulai sendiri sesudah istirahat |
@@ -102,10 +104,18 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `dockbar.mag` | `150` | Besar ikon saat disorot, persen; `100` sama dengan mati |
 | `dockbar.style` | `float` | `float`: satu kapsul mengambang di tengah; `full`: satu bar selebar layar |
 | `dockbar.size` | `m` | Ukuran ikon dock: `s`, `m`, `l` |
+| `dockbar.tiles` | `1` | Kotak di balik ikon Dock saat diam. Mode terang selalu tanpa kotak, kecuali saat disorot |
 | `dockbar.hide` | `never` | `never`; `auto`: muncul saat kursor menyentuh tepi bawah; `smart`: menyingkir saat jendela menutupinya |
 | `dockbar.previews` | `1` | Pratinjau jendela saat kursor di atas aplikasi yang terbuka |
 | `dockbar.alttab` | `1` | Pengganti `Alt+Tab` bergaya macOS dengan kapsul kaca dan kartu pratinjau langsung per jendela |
 | `dockbar.alttab.group` | `win` | Pengelompokan kartu `Alt+Tab`: `win` (satu kartu per jendela terbuka) atau `app` (satu kartu per aplikasi beserta jumlah jendelanya) |
+| `dockbar.alttab.layout` | `cards` | Bentuk tampilan `Alt+Tab`: `cards` (kartu pratinjau langsung), `icons` (deretan ikon ringkas), atau `grid` (kisi multi-baris) |
+| `dockbar.alttab.size` | `100` | Skala ukuran kapsul, kartu, ikon, dan teks `Alt+Tab`, persen (`70`–`140`) |
+| `dockbar.alttab.radius` | `22` | Kelengkungan sudut kapsul dan kartu `Alt+Tab` dalam px (`0`–`32`; `0` = kotak) |
+| `dockbar.alttab.perrow` | `6` | Batas kartu atau ikon sebaris sebelum digulir atau turun ke baris baru di mode `grid` (`3`–`10`) |
+| `dockbar.alttab.anim` | `rise` | Animasi buka/tutup `Alt+Tab`: `rise` (timbul), `fade` (pudar), `zoom` (membesar), atau `none` (tanpa) |
+| `dockbar.alttab.pos` | `center` | Posisi vertikal `Alt+Tab` di layar: `center`, `top`, atau `bottom` |
+| `dockbar.alttab.monitor` | `window` | Monitor target `Alt+Tab`: `window` (layar jendela aktif), `cursor` (layar kursor), atau `primary` (layar utama) |
 | `dockbar.touchpad` | `auto` | Gestur geser 3 jari touchpad Precision: `auto` (aktif saat mengganti taskbar), `always` (selalu aktif), atau `off` (mati); kiri/kanan membuka pengalih jendela, atas ke semua jendela, bawah ke desktop |
 | `dockbar.clickmin` | `1` | Klik ikon aplikasi yang sedang di depan untuk meminimalkan jendelanya; `0`: pindah ke jendela berikutnya |
 | `dockbar.fly` | `1` | Jendela mengecil masuk ke ikonnya saat diminimalkan lewat Dock, dan tumbuh lagi saat dibuka |
@@ -122,13 +132,20 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `panel.tabs` | semua | Tab yang tampil dan urutannya: `home`, `music`, `agents`, `class`, `messages`, `shelf`, `control`, `remind`, `convert`, `phone`. Kunci lama `tabs` dipindahkan sekali |
 | `panel.first` | kosong | Tab yang terbuka pertama, misalnya `music`; kosong untuk tab pertama di urutan |
 | `panel.open`, `panel.delay` | `hover`, `330` | Panel terbuka saat kursor diam di island (`hover`) atau saat diklik (`click`); jeda hover dalam ms, `150` sampai `800` |
+| `corners.tl`, `corners.tr`, `corners.bl`, `corners.br` | `none` | Pojok layar: kursor diam 250 ms di pojok (tanpa tombol mouse ditekan, bukan di atas aplikasi layar penuh) menjalankan `desktop`, `taskview`, `lock`, `start`, `shelf`, `focus` (fokus 25 menit), atau `screensaver` (layar mati kalau screensaver Windows tidak diatur). Hanya pojok luar; pojok di antara dua monitor dilewati. Pojok atas mengalah pada Bar atas di monitornya dan pada island yang diletakkan di pojok |
+| `zones.on`, `zones.layout` | `0`, `halves` | Zona jendela: seret jendela sambil menahan Shift, lalu lepas di zona. Susunan `halves` (dua bagian), `thirds` (tiga kolom), `grid` (empat kotak), atau `focus` (2/3 dan 1/3). Zona dihitung dari area kerja monitor (tanpa Dock atau Bar atas), dan bingkai tak terlihat jendela ikut diperhitungkan. Jendela yang dimaksimalkan, layar penuh, tidak bisa diubah ukurannya, jendela alat, dan jendela Tyg dilewati. Tanpa Shift, Snap Windows berjalan seperti biasa |
 | `island.except` | kosong | Aturan per aplikasi, dipisah koma: `exe:hide:Nama` menyembunyikan island, `exe:quiet:Nama` menahan notifikasi biasa selama jendela aplikasi itu di depan |
 | `tabs.style` | `auto` | `auto` (titik bila lebih dari tujuh tab), `icons`, atau `dots` |
 | `tabs.trigger` | `click` | `hover`: tab terbuka saat kursor diam sebentar di atasnya |
 | `mini` | `auto` | `normal`, `mini`, atau `auto` (Mini saat tepi atas tertutup atau setelah diam semenit) |
 | `mini.notif` | `1` | Notifikasi pesan tetap muncul saat Mini |
 | `island.eyes`, `island.follow` | `1`, `1` | Mata di sliver Mini, dan mata mengikuti kursor |
+| `island.eyes.play` | `1` | Main dengan mata: goyang kursor membuatnya pusing, klik wajah di Ringkasan, kursor diam di atasnya membuatnya senang |
 | `island.eyes.style` | `classic` | Gaya mata saat diam: `classic`, `lens` (iris dan kilau), atau `accent` |
+| `island.greet` | `1` | Sapa saat kembali setelah terkunci 1 jam atau lebih, dan mata bangun saat Tyg mulai |
+| `island.chargefx` | `1` | Kilau dan lingkaran di toast baterai saat charger dicolok, dicabut, atau baterai penuh |
+| `sound.ui` | `0` | Suara UI halus: panel dibuka, pesan masuk, timer selesai (menggantikan bunyi Windows), charger dicolok, dicabut, atau penuh, dan Alt-Tab. Diam saat Senyap, Jangan Ganggu Windows, fokus (kecuali timer selesai), rapat, berbagi layar, dan layar penuh |
+| `sound.ui.volume` | `40` | Volume suara UI, `5` sampai `100` persen. Bunyinya dibuat oleh Tyg dan disimpan di folder `ui-sounds` |
 | `agent.quota` | `1` | Pasang status line Tyg untuk kuota Claude saat Claude Code dihubungkan; diatur bersama `agent.quota.agents` oleh sakelar **Kuota agent** |
 | `agent.quota.agents` | `1` | Kuota Codex, Antigravity, dan Copilot di tab Agen, termasuk status line Tyg di Antigravity CLI; diatur bersama `agent.quota` |
 | `prompter.wpm` | `140` | Kecepatan teleprompter, kata per menit |
@@ -146,6 +163,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `tidy.layout` | `type` | `type` (per jenis) atau `year` (tahun, lalu jenis) |
 | `tidy.nudge` | `15` | Jumlah berkas lepas sebelum Tyg bertanya; `0` tidak pernah |
 | `clipboard` | `0` | Riwayat clipboard |
+| `screentime.on` | `0` | Waktu layar: detik per aplikasi dari jendela di depan, per hari di `waktu-layar\YYYY-MM-DD.txt`, disimpan 30 hari. Tidak dihitung saat terkunci, layar mati, diam lebih dari 2 menit, atau Tyg di depan. Kartu **Waktu layar** di Ringkasan dan laporan 7 hari memakai data ini |
 | `downloads` | `1` | Progres unduhan |
 | `class.island` | `1` | Kelas yang sedang berjalan tampil di island |
 | `shelf` | `1` | Rak berkas |
@@ -176,6 +194,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `theme.voice` | `1` | Suara sapaan paket tema |
 | `look.custom`, `look.bg`, `look.text`, `look.accent` | `0`, kosong | Warna sendiri dalam `#RRGGBB`, ditimpakan di atas paket tema |
 | `weather` | `0` | Cuaca dan peringatan hujan, memakai kota `pray.city` |
+| `island.weatherfx` | `1` | Cuaca hidup di island saat diam (cerah, berawan, kabut, gerimis, hujan, salju, badai), hanya kalau `weather` menyala |
 | `phone`, `phone.notifs`, `phone.otp` | `0`, `1`, `1` | Sambungan HP, notifikasi pesan dari HP, kode OTP dari HP |
 | `phone.port` | acak | Port sambungan HP, dipilih saat pertama dinyalakan |
 | `key.hide`, `key.nav`, `key.mini`, `key.mic`, `key.note`, `key.mirror`, `key.picker` | `Ctrl+Alt+H`, `I`, `K`, `M`, `N`, `C`, kosong | Pintasan global, misalnya `Ctrl+Shift+F10` atau `Win+Alt+H`; `none` mematikannya |

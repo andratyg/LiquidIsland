@@ -215,9 +215,11 @@ namespace Tyg
             {
                 bool liquid = Glass && isle.LiquidOn;
                 Color top = Color.FromArgb(Ink.Light ? (liquid ? 185 : 170) : (liquid ? 140 : 120), 255, 255, 255);
-                Color mid = Color.FromArgb(Ink.Light ? 50 : 16, 255, 255, 255);
+                Color mid = Color.FromArgb(Ink.Light ? 30 : 16, 255, 255, 255);
                 Color lipBase = liquid && !Ink.Light ? Ink.Mix(Color.White, p.T.Accent, 0.14f) : Color.White;
-                Color bot = Color.FromArgb(Ink.Light ? (liquid ? 120 : 110) : (liquid ? 68 : 52), lipBase);
+                // Light: a white lip glowed like a halo over dark windows; a dark hairline holds the edge instead
+                Color bot = Color.FromArgb(Ink.Light ? 18 : (liquid ? 68 : 52), lipBase);
+                if (Ink.Light) using (var hair = new Pen(Color.FromArgb(40, 0, 0, 0), 1.2f)) g.DrawPath(hair, path);
                 using (var lg = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), Color.White, Color.White, 90f))
                 {
                     var cb = new ColorBlend(3);
@@ -407,7 +409,9 @@ namespace Tyg
                 float a = Ease.Clamp01(alpha);
                 p.Alpha = a;
                 float r = Math.Min(plate.Width, plate.Height) * 0.3f;
-                Color c = Ink.Mix(Ink.Mix(p.T.Fill, p.T.FillHover, hot), p.T.FillPressed, down);
+                // Light, or tiles off: icons sit straight on the glass, a tile only under the pointer
+                Color rest = Ink.Light || !tiles ? Color.FromArgb(0, p.T.FillHover) : p.T.Fill;
+                Color c = Ink.Mix(Ink.Mix(rest, p.T.FillHover, hot), p.T.FillPressed, down);
                 p.FillRound(plate, r, c);
                 if (hot > 0.05f && Glass && isle.LiquidOn)
                     p.StrokeRound(Inset(plate, 0.5f), Math.Max(1f, r - 0.5f), Ink.A(Color.White, (Ink.Light ? 0.24f : 0.14f) * hot * (1 - down * 0.5f)), 1f);

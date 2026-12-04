@@ -50,7 +50,7 @@ namespace Tyg
             float Edge { get { return Full ? 0 : 6; } }
             // Room above the bar: magnified icons, their names, a bounce
             float Lift { get { return IconRest * (Mag - 1) + Hop + 40; } }
-            float Radius { get { return Full ? 0 : Math.Min(BarH / 2, 18f); } }
+            float Radius { get { return Full ? 0 : Math.Min(BarH / 2, 18f * RoundK); } }
 
             readonly List<Slot> slots = new List<Slot>();
             readonly Dictionary<string, Spring> sysGrow = new Dictionary<string, Spring>();

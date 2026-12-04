@@ -59,6 +59,8 @@ namespace Tyg
             bool light = ThemeLight();
             if (light == Ink.Light) return;
             Ink.Apply(light);
+            // The wallpaper accent is lifted against the new background
+            WallAccent(false);
             ResetFrost();
             if (prefs != null && !prefs.IsDisposed) prefs.Relayout();
             if (chatWin != null && !chatWin.IsDisposed) chatWin.Relayout();
@@ -71,11 +73,9 @@ namespace Tyg
         {
             settings.Set("accent", hex);
             settings.Save();
-            Ink.SetAccent(hex);
-            albumAccentFor = null;
-            albumTinted = false;
-            AlbumAccent();
-            Kick();
+            if (hex == AccentAlbum) AlbumAccent(true);
+            else if (hex == AccentWallpaper) WallAccent(true);
+            else FadeAccent(hex);
         }
 
         void SetFlag(string key, bool on)
@@ -93,6 +93,7 @@ namespace Tyg
                 if (on && Array.IndexOf(tabs, PageShelf) < 0) SetLayout("panel.tabs", TabIds(tabs) + ",shelf");
             }
             else if (key == "downloads") ApplyDownloads();
+            else if (key == "screentime.on") { SyncScreenTime(); Kick(); }
             else if (key == "keys.volume") ApplyVolumeKeys();
             else if (key == "osd.hide") ApplyNativeOsd();
             else if (key == "tidy") ApplyTidy();
@@ -113,10 +114,64 @@ namespace Tyg
             settings.Save();
             if (key == "material") { ApplyGlass(); ResetFrost(); if (dockWin != null) dockWin.Changed(); AltTabChanged(); }
             else if (key == "motion.reduce" || key == "motion.feel") { Anim.Read(settings); Retune(); AltTabChanged(); }
+            else if (key == "look.clear" || key == "look.round") { ReadLook(); ResetFrost(); if (dockWin != null) dockWin.Changed(); }
             else if (key == "notif.tint") { AppTint.Mode = value; Kick(); }
             else if (key == "tabs.style") tabSnap = true;
             else if (key == "share.mode") ApplyShare();
             else if (key == "island.eyes.style" && topBar != null) topBar.Changed();
+            Kick();
+        }
+
+        // Corner and glass levels into the statics the paint and frost threads read
+        void ReadLook()
+        {
+            string clear = settings.Get("look.clear", "bawaan");
+            ClearLevel = clear == "pekat" ? 0 : clear == "bening" ? 2 : 1;
+            RoundK = RoundOf(settings.Get("look.round", "bawaan"));
+        }
+
+        // Ready-made looks: name, material, corners, glass, Dock tiles, motion.
+        // Theme and colours stay the user's.
+        internal static readonly string[][] LookStyles =
+        {
+            new[] { "Bawaan Tyg", "liquid", "bawaan", "bawaan", "1", "bawaan" },
+            new[] { "Mirip macOS", "liquid", "bulat", "bawaan", "0", "bawaan" },
+            new[] { "Kaca bening", "liquid", "bulat", "bening", "0", "lincah" },
+            new[] { "Minimal", "frost", "tegas", "pekat", "0", "tenang" },
+            new[] { "Klasik hitam", "solid", "bawaan", "bawaan", "1", "bawaan" },
+        };
+
+        // Style the current settings match, or -1 for a mix of parts
+        int LookStyleAt()
+        {
+            string mat = MaterialName, round = settings.Get("look.round", "bawaan"), clear = settings.Get("look.clear", "bawaan");
+            string tiles = settings.GetBool("dockbar.tiles", true) ? "1" : "0", feel = settings.Get("motion.feel", "bawaan");
+            for (int i = 0; i < LookStyles.Length; i++)
+            {
+                var s = LookStyles[i];
+                if (s[1] == mat && s[2] == round && s[3] == clear && s[4] == tiles && s[5] == feel) return i;
+            }
+            return -1;
+        }
+
+        // One save, one refresh for the whole bundle
+        void SetLookStyle(int i)
+        {
+            if (i < 0 || i >= LookStyles.Length) return;
+            var s = LookStyles[i];
+            settings.Set("material", s[1]);
+            settings.Set("look.round", s[2]);
+            settings.Set("look.clear", s[3]);
+            settings.Set("dockbar.tiles", s[4] == "1");
+            settings.Set("motion.feel", s[5]);
+            settings.Save();
+            Anim.Read(settings);
+            ReadLook();
+            Retune();
+            ApplyGlass();
+            ResetFrost();
+            ApplyDock();
+            AltTabChanged();
             Kick();
         }
 
@@ -184,7 +239,7 @@ namespace Tyg
         {
             new[] { "Monokrom", "" }, new[] { "Sian Tyg", "#38BDF8" }, new[] { "Biru", "#4C8DFF" }, new[] { "Hijau", "#3DD68C" }, new[] { "Kuning", "#FFD24A" },
             new[] { "Oranye", "#FF9F43" }, new[] { "Merah muda", "#FF6B9A" }, new[] { "Ungu", "#A78BFA" }, new[] { "Navy", "#7F8DC6" },
-            new[] { "Dari sampul album", AccentAlbum },
+            new[] { "Dari sampul album", AccentAlbum }, new[] { "Dari wallpaper", AccentWallpaper },
         };
 
         // Built-in theme looks (name, bg, text, accent)
@@ -1046,6 +1101,18 @@ namespace Tyg
                         add(resetRow);
                         break;
                     case "look":
+                        var styleNames = new List<string>();
+                        foreach (var st in LookStyles) styleNames.Add(Lang.T(st[0]));
+                        int styleAt = island.LookStyleAt();
+                        // A mix of parts shows as its own entry; picking it changes nothing
+                        if (styleAt < 0) { styleNames.Add(Lang.T("Racikan sendiri")); styleAt = styleNames.Count - 1; }
+                        add(Row(Lang.T("Gaya"), Lang.T("Material, sudut, kaca, Dock, dan gerak sekaligus; tema dan warna tetap"),
+                            Popup(styleNames.ToArray(), styleAt, i =>
+                            {
+                                if (i >= LookStyles.Length) return;
+                                island.SetLookStyle(i);
+                                BeginInvoke(new Action(Relayout));
+                            })));
                         string themeMode = settings.Get("theme", "gelap");
                         add(Row(Lang.T("Tema"), themeMode == "otomatis" ? Lang.T("Mengikuti mode aplikasi Windows") : null,
                             Seg(new[] { Lang.T("Gelap"), Lang.T("Terang"), Lang.T("Otomatis") }, themeMode == "terang" ? 1 : themeMode == "otomatis" ? 2 : 0, i =>
@@ -1055,7 +1122,22 @@ namespace Tyg
                             })));
                         string mat = island.MaterialName;
                         add(Row(Lang.T("Material"), Lang.T("Hitam paling hemat daya"),
-                            Seg(new[] { "Liquid", "Frost", Lang.T("Hitam") }, mat == "frost" ? 1 : mat == "solid" ? 2 : 0, i => island.SetChoice("material", i == 1 ? "frost" : i == 2 ? "solid" : "liquid"))));
+                            Seg(new[] { "Liquid", "Frost", Lang.T("Hitam") }, mat == "frost" ? 1 : mat == "solid" ? 2 : 0, i => { island.SetChoice("material", i == 1 ? "frost" : i == 2 ? "solid" : "liquid"); BeginInvoke(new Action(Relayout)); })));
+                        string round = settings.Get("look.round", "bawaan");
+                        add(Row(Lang.T("Sudut"), Lang.T("Panel, kartu, dan Dock; pil tetap bulat"),
+                            Seg(new[] { Lang.T("Tegas"), Lang.T("Bawaan"), Lang.T("Bulat") }, round == "tegas" ? 0 : round == "bulat" ? 2 : 1, i =>
+                            {
+                                island.SetChoice("look.round", i == 0 ? "tegas" : i == 2 ? "bulat" : "bawaan");
+                                BeginInvoke(new Action(Relayout));
+                            })));
+                        string clear = settings.Get("look.clear", "bawaan");
+                        var clearSeg = Seg(new[] { Lang.T("Pekat"), Lang.T("Bawaan"), Lang.T("Bening") }, clear == "pekat" ? 0 : clear == "bening" ? 2 : 1, i =>
+                        {
+                            island.SetChoice("look.clear", i == 0 ? "pekat" : i == 2 ? "bening" : "bawaan");
+                            BeginInvoke(new Action(Relayout));
+                        });
+                        clearSeg.Enabled = mat != "solid";
+                        add(Row(Lang.T("Kaca"), mat == "solid" ? Lang.T("Material Hitam tidak tembus pandang") : Lang.T("Seberapa banyak desktop terlihat; teks tetap terbaca"), clearSeg));
                         var names = new List<string>();
                         int at = 0;
                         string accent = settings.Get("accent", "");
@@ -1169,6 +1251,24 @@ namespace Tyg
                             delay.Enabled = i == 0;
                         })));
                         add(Row(Lang.T("Jeda buka"), Lang.T("Sebelum panel terbuka"), delay));
+                        cap(Lang.T("Pojok layar"));
+                        var cornerNames = Array.ConvertAll(Island.CornerActNames, n => Lang.T(n));
+                        var cornerLabels = new[] { Lang.T("Kiri atas"), Lang.T("Kanan atas"), Lang.T("Kiri bawah"), Lang.T("Kanan bawah") };
+                        for (int ci = 0; ci < Island.CornerKeys.Length; ci++)
+                        {
+                            string ck = Island.CornerKeys[ci];
+                            int cat = Math.Max(0, Array.IndexOf(Island.CornerActs, Island.CornerAct(settings.Get(ck, "none"))));
+                            add(Row(cornerLabels[ci], ci == 0 ? Lang.T("Diam sebentar di pojok layar untuk menjalankan aksinya. Pojok atas mengalah pada Bar atas.") : null,
+                                Popup(cornerNames, cat, i => island.SetCorner(ck, Island.CornerActs[i]))));
+                        }
+                        cap(Lang.T("Zona jendela"));
+                        var zoneNames = Array.ConvertAll(Island.ZoneLayoutNames, n => Lang.T(n));
+                        var zoneLayout = Popup(zoneNames, Math.Max(0, Array.IndexOf(Island.ZoneLayouts, Island.ZoneLayout(settings.Get("zones.layout", "halves")))),
+                            i => island.SetZones(settings.GetBool("zones.on", false), Island.ZoneLayouts[i]));
+                        zoneLayout.Enabled = settings.GetBool("zones.on", false);
+                        add(Row(Lang.T("Zona jendela"), Lang.T("Seret jendela sambil menahan Shift, lalu lepas di salah satu zona. Snap Windows tetap jalan seperti biasa."),
+                            Switch("zones.on", false, on => { island.SetZones(on, settings.Get("zones.layout", "halves")); zoneLayout.Enabled = on; })));
+                        add(Row(Lang.T("Susunan zona"), null, zoneLayout));
                         cap(Lang.T("Pengecualian aplikasi"));
                         var rules = island.ExceptRules();
                         foreach (var rule in rules)
@@ -1213,6 +1313,9 @@ namespace Tyg
                         var follow = Switch("island.follow", true, null);
                         follow.Enabled = settings.GetBool("island.eyes", true);
                         add(Row(Lang.T("Ikuti kursor"), follow.Enabled ? Lang.T("Mata melirik ke arah kursor") : Lang.T("Nyalakan Mata dulu"), follow));
+                        var play = Switch("island.eyes.play", true, null);
+                        play.Enabled = follow.Enabled;
+                        add(Row(Lang.T("Main dengan mata"), play.Enabled ? Lang.T("Goyangkan kursor di dekatnya, klik wajah di Ringkasan, atau diamkan kursor di atasnya") : Lang.T("Nyalakan Mata dulu"), play));
                         var face = Seg(new[] { Lang.T("Mata"), Lang.T("Jam") }, settings.Get("idle.face", "eyes") == "clock" ? 1 : 0, i =>
                         {
                             island.SetChoice("idle.face", i == 1 ? "clock" : "eyes");
@@ -1225,6 +1328,10 @@ namespace Tyg
                             i => island.SetChoice("island.eyes.style", i == 1 ? "lens" : i == 2 ? "accent" : "classic"));
                         eyeSeg.Enabled = follow.Enabled && settings.Get("idle.face", "eyes") != "clock";
                         add(Row(Lang.T("Gaya mata"), !follow.Enabled ? Lang.T("Nyalakan Mata dulu") : eyeSeg.Enabled ? Lang.T("Tampilan mata saat island diam") : Lang.T("Dipakai saat wajah diam menampilkan Mata"), eyeSeg));
+                        add(Row(Lang.T("Sapa saat kembali"), Lang.T("Setelah terkunci 1 jam atau lebih: mata bangun, lalu cuaca dan kelas berikutnya"), Switch("island.greet", true, on => island.SetFlag("island.greet", on))));
+                        add(Row(Lang.T("Animasi cas"), Lang.T("Kilau saat charger dicolok, dicabut, atau baterai penuh"), Switch("island.chargefx", true, on => island.SetFlag("island.chargefx", on))));
+                        add(Row(Lang.T("Suara UI"), Lang.T("Bunyi pendek saat panel dibuka, pesan masuk, timer selesai, charger, dan Alt-Tab; diam saat Senyap, fokus, rapat, dan berbagi layar"), Switch("sound.ui", false, on => { island.SetFlag("sound.ui", on); if (on) island.PreviewUiSound(); })));
+                        add(Row(Lang.T("Volume suara UI"), null, Slider(5, 100, 5, settings.GetInt("sound.ui.volume", 40), v => v + "%", v => { settings.Set("sound.ui.volume", v); settings.Save(); island.PreviewUiSound(); })));
                         cap(Lang.T("Isi samping"));
                         var slotNames = Array.ConvertAll(SlotNames, n => Lang.T(n));
                         foreach (var side in new[] { new[] { "idle.left", "Isi kiri" }, new[] { "idle.right", "Isi kanan" } })
@@ -1335,6 +1442,20 @@ namespace Tyg
                         add(Row(Lang.T("Kelas yang berlangsung"), null, Switch("class.island", true, null)));
                         add(Row(Lang.T("Progres unduhan"), null, Switch("downloads", true, null)));
                         add(Row(Lang.T("Mode rapat"), Lang.T("Mikrofon dipakai lebih dari 20 detik: durasi tampil, notifikasi biasa ditahan"), Switch("meeting", true, null)));
+                        cap(Lang.T("Waktu layar"));
+                        add(Row(Lang.T("Catat waktu layar"), Lang.T("Waktu per aplikasi dari jendela di depan, tanpa judul jendela. Disimpan di laptop ini 30 hari."),
+                            Switch("screentime.on", false, on => { island.SetFlag("screentime.on", on); BeginInvoke(new Action(Relayout)); })));
+                        if (settings.GetBool("screentime.on", false))
+                            add(Row(Lang.T("Laporan 7 hari"), null, Button(Lang.T("Buka laporan"), false, delegate { island.OpenScreenTime(); })));
+                        KitButton clearScreen = null;
+                        clearScreen = Button(Lang.T("Hapus riwayat"), false, delegate
+                        {
+                            if (clearScreen.Text != Lang.T("Yakin hapus?")) { clearScreen.Text = Lang.T("Yakin hapus?"); return; }
+                            island.ClearScreenTime();
+                            clearScreen.Text = Lang.T("Terhapus");
+                            clearScreen.Enabled = false;
+                        });
+                        add(Row(Lang.T("Hapus riwayat waktu layar"), Lang.T("Klik dua kali untuk menghapus semua hari yang tersimpan"), clearScreen));
                         break;
                     case "files":
                         cap(Lang.T("Rak"));
@@ -1455,6 +1576,9 @@ namespace Tyg
                         var weatherSw = Switch("weather", false, null);
                         weatherSw.Enabled = island.PrayCity() != null;
                         add(Row(Lang.T("Cuaca dan hujan"), weatherSw.Enabled ? Lang.T("Suhu di Ringkasan dan peringatan hujan, dari Open-Meteo") : Lang.T("Pilih kota dulu"), weatherSw));
+                        var weatherFxSw = Switch("island.weatherfx", true, on => island.SetFlag("island.weatherfx", on));
+                        weatherFxSw.Enabled = weatherSw.Enabled;
+                        add(Row(Lang.T("Cuaca hidup di island"), Lang.T("Hujan, awan, salju, atau cahaya matahari bergerak pelan di island saat diam"), weatherFxSw));
                         add(Row(Lang.T("Ingatkan sebelum"), null, Slider(0, 30, 5, settings.GetInt("pray.before", 10), v => v == 0 ? Lang.T("tidak") : v + Lang.T(" menit"), v => { settings.Set("pray.before", v); settings.Save(); })));
                         // Adzan rows only once Sholat is on
                         if (settings.GetBool("pray", false))

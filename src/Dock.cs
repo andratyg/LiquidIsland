@@ -40,6 +40,7 @@ namespace Tyg
             }
             else if (dockWin != null) dockWin.Changed();
             ApplyTopBar();
+            ApplyCompanion();
             ApplyAltTab();
             ApplyTouchpad();
         }

@@ -12,6 +12,52 @@ Ringan. Island tidak menggambar apa pun selama tidak ada yang bergerak; bagian k
 
 Persen CPU dihitung terhadap satu core; Task Manager membaginya lagi dengan jumlah thread, jadi angka di sana lebih kecil. Sejak 2.2, bagian yang hidup digambar tepat pada refresh layar, tanpa frame kosong di antaranya, jadi musik sekitar sepertiga lebih ringan. Di 2.5, visualizer turun ke 24 kali per detik dan penangkap suaranya hanya bangun sekali per frame. Diukur 2 November 2026 dengan menghitung siklus CPU, 2.5 dan 2.4 berjalan berdampingan: musik dengan visualizer 7% lebih ringan, island diam dengan musik 10% lebih ringan, panel terbuka sama, memori selisih 1 MB. Sambungan HP mati sampai dinyalakan; selama menyala, Tyg hanya menunggu pesan dari HP.
 
+## 3.0: Gerak
+
+Diukur 4 Desember 2026, panel dibuka dan ditutup tiga kali dengan kursor, `TYG_FPS=1` tanpa `TYG_DUMP`, di layar 60 Hz.
+
+| Kondisi | Frame telat (lebih dari 25 ms) | Jeda terburuk |
+|---|---|---|
+| Jam lama (`DwmFlush`) | 1,4 sampai 3,4% | 32 sampai 46 ms |
+| Jam vblank monitor | 0,4% | 25 ms |
+
+`DwmFlush` kadang tidur melewati dua refresh. Island sekarang menunggu vblank monitor lewat driver (`D3DKMTWaitForVerticalBlankEvent`) di thread terpisah, dengan `DwmFlush` sebagai cadangan; `TYG_VSYNC=dwm` mengembalikan jam lama. Dock, Alt-Tab, kontrol Pengaturan, fade jendela, zona, dan pojok layar kini juga berdetak per refresh, bukan dengan timer 15 ms yang jatuh di kisi 15,6 ms dan tersendat.
+
+Kode gambar island dikompilasi di belakang sekitar tiga detik setelah Tyg menyala (2.096 method, sekitar 1,3 detik di satu core). Hover pertama tidak lagi menunggu JIT 15 sampai 20 ms. Hanya island dan pembantu gambarnya yang dipanaskan; seluruh aplikasi menambah memori 10 MB dengan manfaat kecil.
+
+Kurva gerak mengikuti gaya macOS: ukuran island memakai damping 0,84 (sebelumnya 0,75), switch dan segmen 0,9 tanpa pantulan, gelembung 0,78. Peregangan "jelly" saat bergerak tinggal separuh.
+
+## 3.0: Alt-Tab
+
+Diukur 3 Desember 2026 di laptop yang sama dengan `tests/perf-alttab.ps1`: Alt+Tab dikirim dengan SendInput, 30 putaran per kondisi, Tyg uji di `TYG_DIR` terpisah. Waktunya dari tombol ditekan sampai kartu tampil, ujung ke ujung. Sebelum dan sesudah diukur berurutan di sesi yang sama:
+
+| Kondisi | Sebelum (median / p95 / maks) | 3.0 (median / p95 / maks) |
+|---|---|---|
+| Normal | 26,9 / 48,6 / 229 ms | 8,3 / 20,0 / 21,8 ms |
+| GC penuh dipaksa tiap 50 ms | 26,3 / 47,7 / 138 ms | 8,2 / 24,8 / 169 ms |
+
+Yang berubah:
+
+- Kartu tidak ditutup lagi, hanya disembunyikan, lalu dipakai ulang di Alt-Tab berikutnya. Membuat jendela baru tiap kali makan 2 sampai 4 ms.
+- Pratinjau jendela (thumbnail DWM) disimpan per jendela dan dipakai ulang. Yang jendelanya sudah tertutup dilepas.
+- Frame pertama digambar tanpa memanggil DWM sama sekali. Panggilan DWM pertama setelah kartu muncul menunggu frame DWM berikutnya (8 sampai 17 ms), padahal frame pertama kartu hampir transparan. Pratinjau menyusul satu pesan kemudian, rata-rata 16 ms setelah kartu tampil, saat kartu masih memudar masuk.
+- Dua menit setelah Alt-Tab terakhir, pratinjau dan kanvas kartu dilepas lagi.
+
+Lonjakan di baris GC dipaksa adalah jeda GC itu sendiri yang jatuh di tengah pembukaan kartu; tanpa paksaan, lonjakan terbesar 21,8 ms. Mode ikon tidak memakai pratinjau. Kalau kartu tampil tanpa animasi (**Kurangi gerakan**, atau gerakan Alt-Tab dimatikan), pratinjau tetap didaftarkan di frame pertama seperti sebelumnya, karena kartu langsung tampil penuh.
+
+## 3.0: Diam
+
+Diukur 4 Desember 2026 di laptop yang sama, saat laptop juga dipakai bekerja. 2.6.8 dan 3.0 dijalankan bergantian dengan pengaturan bawaan, masing-masing terpisah dari Tyg yang terpasang; tiap putaran dibiarkan tenang 30 detik setelah mulai lalu diukur 30 detik diam, median 3 putaran. CPU dihitung terhadap satu inti; memori adalah private bytes. Dock digambar di luar layar dan tidak mengganti taskbar.
+
+| Kondisi | 2.6.8 | 3.0 |
+|---|---|---|
+| Island diam, CPU | 0,68% | 0,47% |
+| Island dan Dock diam, CPU | 0,94% | 0,94% |
+| Island diam, memori | 45,3 MB | 46,1 MB |
+| Island dan Dock diam, memori | 55,3 MB | 55,1 MB |
+
+Selisih CPU masih di dalam sebaran antar putaran (0,4 sampai 2,1%). Draf pertama 3.0 memakai 2 sampai 3 MB lebih banyak: seluruh kode island (2138 metode) dikompilasi di latar supaya sentuhan pertama tidak tersendat, makan 1 sampai 1,5 detik CPU. Halaman panel sudah digambar di luar layar saat mulai, jadi sekarang hanya jalur hover, morph, dan frame yang dikompilasi: 196 metode dalam 34 ms, hemat sekitar 3 MB. Buka panel pertama tetap sama mulusnya (celah terburuk 18 sampai 21 ms, dengan dan tanpa pemanasan).
+
 ## 2.6.3
 
 Diukur 27 November 2026 di laptop yang sama, saat laptop juga dipakai bekerja. Tyg uji berjalan terpisah dari Tyg yang terpasang, dengan pengaturan sendiri, lagu dan wallpaper tiruan, dan semua jendelanya di luar layar. Tiap kondisi dibiarkan tenang 4 detik lalu diukur 8 detik.

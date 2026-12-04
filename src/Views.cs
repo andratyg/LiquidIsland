@@ -57,9 +57,20 @@ namespace Tyg
             }
         }
 
+        // look.round: corners of cards, panel and Dock; a pill stays a pill
+        internal static volatile float RoundK = 1;
+
+        static float RoundOf(string level) { return level == "tegas" ? 0.55f : level == "bulat" ? 1.3f : 1; }
+
         float ViewRadius(View v, SizeF s)
         {
             if (UprightNow(v)) return s.Width / 2;
+            float r = CardRadius(v);
+            return r > 0 ? Math.Min(r * RoundK, Math.Min(s.Width, s.Height) / 2) : s.Height / 2;
+        }
+
+        static float CardRadius(View v)
+        {
             switch (v)
             {
                 case View.Panel:
@@ -75,7 +86,7 @@ namespace Tyg
                 case View.Mirror: return 28;
                 case View.Convert: return 26;
             }
-            return s.Height / 2;
+            return 0;
         }
 
         void DrawView(View v, float w, float h, DateTime now)
@@ -160,7 +171,7 @@ namespace Tyg
         // Lyric motion runs in live areas
         bool ViewsMoving(DateTime now)
         {
-            return !volBar.Settled || !batteryFill.Settled || volRoller.Moving(now) || taskRoller.Moving(now);
+            return !volBar.Settled || !batteryFill.Settled || volRoller.Moving(now) || taskRoller.Moving(now) || ChargeFxMoving(now);
         }
 
         // Views still redrawn whole at ambient rate
@@ -208,6 +219,7 @@ namespace Tyg
         // Slots flank the usual idle face
         void DrawIdle(float w, float h, DateTime now)
         {
+            DrawWeatherFx(w, h);
             float lw = SlotWidth("idle.left"), rw = SlotWidth("idle.right");
             if (lw + rw <= 0) { DrawIdleCore(w, h, now); return; }
             string l = SlotText("idle.left"), r = SlotText("idle.right");
@@ -860,6 +872,7 @@ namespace Tyg
             var semi = Ink.Semi(13.5f);
             string pct = battery + "%";
             float x = CenterStart(w, 44, title, semi, pct, semi, 60);
+            DrawChargeFx(w, h, x, DateTime.UtcNow);
             p.Battery(x, cy, batteryFill.Value, p.T.Text, onAc);
             p.Text(title, semi, p.T.Text, x + 44, cy, w - x - 60, StringAlignment.Near);
             p.Text(pct, semi, p.T.Sub, x + 44 + p.Measure(title, semi) + 14, cy, 60, StringAlignment.Near);

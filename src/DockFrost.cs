@@ -122,6 +122,8 @@ namespace Tyg
                         else
                         {
                             Buffer.BlockCopy(sig, 0, work, 0, len);
+                            // Light frost: lifted to milky by luminance, then no flat veil
+                            if (j.Light) Milk(work, stride, tw, th, j.Bg);
                             pl.Image = pl.Text = Upscale(tiny, work, j);
                         }
                         last = j;
@@ -138,8 +140,9 @@ namespace Tyg
             {
                 float lt = Luma(bg);
                 bool light = lt > 0.2f;
-                float limit = text ? (light ? 0.62f : 0.09f) : (light ? 0.5f : 0.22f);
-                float aMin = text ? (light ? 0.3f : 0.26f) : 0.08f, aMax = text ? 0.9f : 0.7f, sat = text ? 1.25f : 1.45f;
+                // Light: milky like the panel, so a dark taskbar or window behind turns white, not grey
+                float limit = text ? (light ? 0.78f : 0.09f) : (light ? 0.72f : 0.22f);
+                float aMin = Clear(text ? (light ? 0.46f : 0.26f) : (light ? 0.38f : 0.08f)), aMax = ClearCap(text ? (light ? 0.94f : 0.9f) : (light ? 0.88f : 0.7f)), sat = text ? 1.25f : 1.45f;
                 Buffer.BlockCopy(raw, 0, dst, 0, raw.Length);
                 BoxBlur(dst, stride, w, h, text ? 2 : 1);
                 for (int y = 0; y < h; y++)
@@ -176,7 +179,7 @@ namespace Tyg
                     float f = j.Div / 2f;
                     pg.DrawImage(tiny, new RectangleF(-f, -f, j.Rect.Width + f * 2, j.Rect.Height + f * 2));
                     pg.CompositingMode = CompositingMode.SourceOver;
-                    if (!j.Liquid) using (var tint = new SolidBrush(Ink.A(j.Bg, BaseTint))) pg.FillRectangle(tint, 0, 0, j.Rect.Width, j.Rect.Height);
+                    if (!j.Liquid && !j.Light) using (var tint = new SolidBrush(Ink.A(j.Bg, BaseTintFor(false)))) pg.FillRectangle(tint, 0, 0, j.Rect.Width, j.Rect.Height);
                 }
                 return img;
             }
@@ -206,7 +209,7 @@ namespace Tyg
         }
 
         // Timer look-alike on the vsync pacer
-        sealed class PacedTimer
+        internal sealed class PacedTimer
         {
             static readonly int Msg = Taskbar.RegisterWindowMessage("TygPacedTick");
             static Sink sink;
@@ -273,6 +276,7 @@ namespace Tyg
             readonly AutoResetEvent wake = new AutoResetEvent(false);
             volatile bool run = true, want;
             int posted;
+            readonly VBlank.Port port = new VBlank.Port();
 
             public DockPacer(IntPtr hwnd, int msg)
             {
@@ -309,7 +313,8 @@ namespace Tyg
                 while (run)
                 {
                     if (!want) { wake.WaitOne(); continue; }
-                    if (Native.DwmFlush() != 0) Thread.Sleep(15);
+                    // Kernel vblank first; DwmFlush sleeps through refreshes more often
+                    if (!port.WaitFor(hwnd) && Native.DwmFlush() != 0) Thread.Sleep(15);
                     double now = sw.Elapsed.TotalMilliseconds;
                     if (now - last < 12) continue;
                     if (Interlocked.CompareExchange(ref posted, 1, 0) != 0) continue;

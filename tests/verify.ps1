@@ -36,10 +36,17 @@ $requiredKeys = @(
     "Perbaikan sakelar Bar atas di Pengaturan", "Pembaruan langsung ke rilis terbaru",
     "Stabilitas ikon & kursor Alt+Tab", "Pengelompokan Alt+Tab", "Per jendela", "Per aplikasi",
     "Gestur 3 jari touchpad", "Geser kiri atau kanan untuk ganti jendela, atas untuk semua jendela, bawah untuk desktop",
-    "Suhu laptop", "Peringatan panas berlebih", "Tombol volume", "Pop-up kecerahan Windows", "Disembunyikan, HUD Tyg yang tampil", "Siklus fokus dan penjaga fokus", "Gambar dari browser",
+    "Suhu laptop", "Peringatan panas berlebih", "Siklus fokus dan penjaga fokus", "Gambar dari browser",
+    "Pratinjau", "Pratinjau pengalih jendela", "Bentuk Alt+Tab", "Ukuran Alt+Tab", "Sudut Alt+Tab",
+    "Kartu per baris", "Animasi Alt+Tab", "Posisi Alt+Tab", "Layar tampil",
+    "Kartu", "Grid", "Kotak", "Timbul", "Pudar", "Zoom", "Tengah", "Atas", "Bawah",
+    "Jendela aktif", "Kursor", "Layar utama", ("Pratinjau " + [char]0x00B7 + " Esc tutup"),
+    "Kustomisasi tampilan & animasi Alt+Tab", "Perbaikan gestur 3 jari touchpad",
+    "Tombol volume", "Pop-up kecerahan Windows", "Disembunyikan, HUD Tyg yang tampil",
     "Pop-up volume Windows hilang", "Taskbar Windows tetap tersembunyi", "Mulai otomatis lebih awet",
     "Pintasan Win+X seperti Windows", "Alt+Tab bertingkat", "Ikon mengecas selalu terlihat",
-    "Island lebih mulus", "Pop-up kecerahan Windows hilang", "Lirik tepat waktu"
+    "Island lebih mulus", "Pop-up kecerahan Windows hilang", "Lirik tepat waktu",
+    "Gerak lebih mulus", "Mode terang putih susu", "Gaya tampilan", "Mata yang bisa diajak main", "Pojok layar", "Zona jendela", "Waktu layar", "Cuaca hidup", "Aksen dari wallpaper", "Sapaan dan animasi cas", "Suara UI halus"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }
@@ -80,10 +87,16 @@ $checkFiles = @(
     "docs\fitur.md",
     "docs\pengaturan.md",
     "docs\privasi-keamanan.md",
+    "src\AccentFx.cs",
+    "src\Greet.cs",
+    "src\WeatherFx.cs",
+    "src\UiSound.cs", "src\HotCorners.cs", "src\ScreenTime.cs", "src\WindowZones.cs", "src\VBlank.cs",
     "src\AltTab.cs",
+    "src\AltTabLook.cs",
     "src\Touchpad.cs",
     "src\Thermal.cs",
     "src\Temp.cs",
+    "src\Kit.cs",
     "src\VolKeys.cs",
     "src\MenuKeys.cs",
     "src\Base.cs",

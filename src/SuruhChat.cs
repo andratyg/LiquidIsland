@@ -608,7 +608,7 @@ namespace Tyg
             readonly ChatWindow win;
             readonly List<Item> items = new List<Item>();
             readonly List<Tap> taps = new List<Tap>();
-            readonly Timer glide = new Timer { Interval = 15 };
+            readonly Island.PacedTimer glide = new Island.PacedTimer();
             long glideLast;
             readonly Timer tick = new Timer { Interval = 1200 };
             readonly Timer undoEnd = new Timer { Interval = 8000 };

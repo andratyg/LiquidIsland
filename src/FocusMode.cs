@@ -42,6 +42,7 @@ namespace Tyg
             settings.Set("focus.min", settings.GetInt("focus.min", 0) + (int)Math.Round(focusLen.TotalMinutes));
             settings.Save();
             focusRound++;
+            ScreenFocusDone();
             int rest = Math.Max(1, settings.GetInt("focus.break", 5));
             if (FocusCycle && focusRound % 4 == 0) rest = Math.Max(rest, settings.GetInt("focus.long", 15));
             return rest;

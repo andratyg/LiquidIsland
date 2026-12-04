@@ -167,7 +167,7 @@ namespace Tyg
         const uint RIDI_PREPARSEDDATA = 0x20000005;
         const int RIDEV_REMOVE = 0x00000001, RIDEV_INPUTSINK = 0x00000100;
         const ushort UsagePageGeneric = 0x01, UsageX = 0x30, UsageY = 0x31;
-        const ushort UsagePageDigitizer = 0x0D, UsageTouchPad = 0x05, UsageContactCount = 0x54;
+        const ushort UsagePageDigitizer = 0x0D, UsageTouchPad = 0x05, UsageTipSwitch = 0x42, UsageContactCount = 0x54;
         const uint HIDP_STATUS_SUCCESS = 0x00110000;
 
         [StructLayout(LayoutKind.Sequential)]
@@ -196,7 +196,7 @@ namespace Tyg
             public ushort NumberFeatureButtonCaps, NumberFeatureValueCaps, NumberFeatureDataIndices;
         }
 
-        [StructLayout(LayoutKind.Explicit)]
+        [StructLayout(LayoutKind.Explicit, Size = 72)]
         struct HIDP_VALUE_CAPS
         {
             [FieldOffset(0)] public ushort UsagePage;
@@ -214,10 +214,39 @@ namespace Tyg
             [FieldOffset(17)] public byte Reserved;
             [FieldOffset(18)] public ushort BitSize;
             [FieldOffset(20)] public ushort ReportCount;
-            [FieldOffset(22)] public ushort Res0, Res1, Res2, Res3, Res4;
-            [FieldOffset(32)] public uint UnitsExp, Units;
-            [FieldOffset(40)] public int LogicalMin, LogicalMax, PhysicalMin, PhysicalMax;
-            [FieldOffset(56)] public ushort UsageMin, UsageMax, StringMin, StringMax, DesignatorMin, DesignatorMax, DataIndexMin, DataIndexMax;
+            [FieldOffset(32)] public uint UnitsExp;
+            [FieldOffset(36)] public uint Units;
+            [FieldOffset(40)] public int LogicalMin;
+            [FieldOffset(44)] public int LogicalMax;
+            [FieldOffset(48)] public int PhysicalMin;
+            [FieldOffset(52)] public int PhysicalMax;
+            [FieldOffset(56)] public ushort UsageMin;
+            [FieldOffset(58)] public ushort UsageMax;
+            [FieldOffset(60)] public ushort StringMin;
+            [FieldOffset(62)] public ushort StringMax;
+            [FieldOffset(64)] public ushort DesignatorMin;
+            [FieldOffset(66)] public ushort DesignatorMax;
+            [FieldOffset(68)] public ushort DataIndexMin;
+            [FieldOffset(70)] public ushort DataIndexMax;
+            [FieldOffset(56)] public ushort Usage;
+        }
+
+        [StructLayout(LayoutKind.Explicit, Size = 72)]
+        struct HIDP_BUTTON_CAPS
+        {
+            [FieldOffset(0)] public ushort UsagePage;
+            [FieldOffset(2)] public byte ReportID;
+            [FieldOffset(3)] [MarshalAs(UnmanagedType.I1)] public bool IsAlias;
+            [FieldOffset(4)] public ushort BitField;
+            [FieldOffset(6)] public ushort LinkCollection;
+            [FieldOffset(8)] public ushort LinkUsage;
+            [FieldOffset(10)] public ushort LinkUsagePage;
+            [FieldOffset(12)] [MarshalAs(UnmanagedType.I1)] public bool IsRange;
+            [FieldOffset(13)] [MarshalAs(UnmanagedType.I1)] public bool IsStringRange;
+            [FieldOffset(14)] [MarshalAs(UnmanagedType.I1)] public bool IsDesignatorRange;
+            [FieldOffset(15)] [MarshalAs(UnmanagedType.I1)] public bool IsAbsolute;
+            [FieldOffset(56)] public ushort UsageMin;
+            [FieldOffset(58)] public ushort UsageMax;
             [FieldOffset(56)] public ushort Usage;
         }
 
@@ -253,15 +282,19 @@ namespace Tyg
 
         [DllImport("hid.dll")] static extern uint HidP_GetCaps(IntPtr preparsed, out HIDP_CAPS caps);
         [DllImport("hid.dll")] static extern uint HidP_GetValueCaps(ushort reportType, [Out] HIDP_VALUE_CAPS[] caps, ref ushort len, IntPtr preparsed);
+        [DllImport("hid.dll")] static extern uint HidP_GetButtonCaps(ushort reportType, [Out] HIDP_BUTTON_CAPS[] caps, ref ushort len, IntPtr preparsed);
         [DllImport("hid.dll")]
         static extern uint HidP_GetUsageValue(ushort reportType, ushort usagePage, ushort linkCol, ushort usage, out uint val, IntPtr preparsed, byte[] report, int len);
+        [DllImport("hid.dll")]
+        static extern uint HidP_GetUsages(ushort reportType, ushort usagePage, ushort linkCol, [Out] ushort[] usages, ref uint len, IntPtr preparsed, byte[] report, int lenReport);
 
         sealed class DevCaps : IDisposable
         {
             public IntPtr Preparsed;
-            public bool Valid;
+            public bool Valid, HasTipSwitch;
             public byte ReportId;
             public ushort CountCol, FirstCol;
+            public ushort[] Cols;
             public int MinX, SpanX, MinY, SpanY;
             public ushort BitsX, BitsY;
 
@@ -275,6 +308,7 @@ namespace Tyg
 
         readonly TouchpadTracker tracker = new TouchpadTracker();
         readonly Dictionary<IntPtr, DevCaps> devs = new Dictionary<IntPtr, DevCaps>();
+        readonly ushort[] tipUsages = new ushort[16];
         readonly ManualResetEvent ready = new ManualResetEvent(false);
 
         Thread thread;
@@ -391,8 +425,9 @@ namespace Tyg
                     float nx = 0f, ny = 0f;
                     if (rawCnt == 3)
                     {
-                        if (HidP_GetUsageValue(0, UsagePageGeneric, caps.FirstCol, UsageX, out rawX, caps.Preparsed, report, dwSizeHid) != HIDP_STATUS_SUCCESS) continue;
-                        if (HidP_GetUsageValue(0, UsagePageGeneric, caps.FirstCol, UsageY, out rawY, caps.Preparsed, report, dwSizeHid) != HIDP_STATUS_SUCCESS) continue;
+                        ushort col = ActiveContactCol(caps, report, dwSizeHid);
+                        if (HidP_GetUsageValue(0, UsagePageGeneric, col, UsageX, out rawX, caps.Preparsed, report, dwSizeHid) != HIDP_STATUS_SUCCESS) continue;
+                        if (HidP_GetUsageValue(0, UsagePageGeneric, col, UsageY, out rawY, caps.Preparsed, report, dwSizeHid) != HIDP_STATUS_SUCCESS) continue;
                         int sx = SignExtend(rawX, caps.BitsX, caps.MinX);
                         int sy = SignExtend(rawY, caps.BitsY, caps.MinY);
                         nx = (float)(sx - caps.MinX) / caps.SpanX;
@@ -404,6 +439,21 @@ namespace Tyg
             }
             catch (Exception ex) { Log.Write("touchpad read: " + ex.Message); }
             finally { Marshal.FreeHGlobal(buf); }
+        }
+
+        ushort ActiveContactCol(DevCaps caps, byte[] report, int len)
+        {
+            if (caps.HasTipSwitch && caps.Cols != null)
+            {
+                foreach (ushort col in caps.Cols)
+                {
+                    uint cnt = (uint)tipUsages.Length;
+                    if (HidP_GetUsages(0, UsagePageDigitizer, col, tipUsages, ref cnt, caps.Preparsed, report, len) != HIDP_STATUS_SUCCESS) continue;
+                    for (uint i = 0; i < cnt; i++)
+                        if (tipUsages[i] == UsageTipSwitch) return col;
+                }
+            }
+            return caps.FirstCol;
         }
 
         static int SignExtend(uint raw, ushort bits, int logicalMin)
@@ -457,23 +507,44 @@ namespace Tyg
                     else if (v.UsagePage == UsagePageGeneric && v.Usage == UsageY) yByCol[v.LinkCollection] = v;
                 }
 
-                ushort bestCol = ushort.MaxValue;
+                var cols = new List<ushort>();
                 foreach (var col in xByCol.Keys)
-                    if (col > 0 && yByCol.ContainsKey(col) && col < bestCol) bestCol = col;
-                if (bestCol == ushort.MaxValue && xByCol.ContainsKey(0) && yByCol.ContainsKey(0))
-                    bestCol = 0;
+                    if (col > 0 && yByCol.ContainsKey(col)) cols.Add(col);
+                cols.Sort();
+                if (cols.Count == 0 && xByCol.ContainsKey(0) && yByCol.ContainsKey(0))
+                    cols.Add(0);
 
-                if (!hasCnt || bestCol == ushort.MaxValue) { Marshal.FreeHGlobal(pp); return d; }
+                if (!hasCnt || cols.Count == 0) { Marshal.FreeHGlobal(pp); return d; }
+                ushort bestCol = cols[0];
                 var xc = xByCol[bestCol];
                 var yc = yByCol[bestCol];
                 int spanX = xc.LogicalMax - xc.LogicalMin;
                 int spanY = yc.LogicalMax - yc.LogicalMin;
                 if (spanX <= 0 || spanY <= 0) { Marshal.FreeHGlobal(pp); return d; }
 
+                bool hasTip = false;
+                if (caps.NumberInputButtonCaps > 0)
+                {
+                    ushort bn = caps.NumberInputButtonCaps;
+                    var blist = new HIDP_BUTTON_CAPS[bn];
+                    if (HidP_GetButtonCaps(0, blist, ref bn, pp) == HIDP_STATUS_SUCCESS)
+                    {
+                        for (int i = 0; i < bn; i++)
+                        {
+                            var b = blist[i];
+                            if (repId != 0 && b.ReportID != repId) continue;
+                            bool match = b.IsRange ? (b.UsageMin <= UsageTipSwitch && UsageTipSwitch <= b.UsageMax) : (b.Usage == UsageTipSwitch);
+                            if (b.UsagePage == UsagePageDigitizer && match) { hasTip = true; break; }
+                        }
+                    }
+                }
+
                 d.Preparsed = pp;
                 d.ReportId = repId;
                 d.CountCol = cntCol;
                 d.FirstCol = bestCol;
+                d.Cols = cols.ToArray();
+                d.HasTipSwitch = hasTip;
                 d.MinX = xc.LogicalMin;
                 d.SpanX = spanX;
                 d.BitsX = xc.BitSize;
@@ -503,7 +574,7 @@ namespace Tyg
 
         bool WantsTouchpadGestures()
         {
-            return !DockWindow.Dry && WantsTouchpadSetting();
+            return !DockWindow.Dry && WantsTouchpadSetting() && !CompanionOwns(Companion.TouchpadCap);
         }
 
         internal bool WantsTouchpadSetting()

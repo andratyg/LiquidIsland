@@ -13,15 +13,16 @@ namespace Tyg
         bool albumTinted;
 
         // On media change; a cover is read once
-        void AlbumAccent()
+        void AlbumAccent() { AlbumAccent(false); }
+
+        void AlbumAccent(bool force)
         {
             if (settings.Get("accent", "") != AccentAlbum) return;
             var cover = mediaInfo.Present ? mediaInfo.Cover : null;
-            if (ReferenceEquals(cover, albumAccentFor) && (cover != null) == albumTinted) return;
+            if (!force && ReferenceEquals(cover, albumAccentFor) && (cover != null) == albumTinted) return;
             albumAccentFor = cover;
             albumTinted = cover != null;
-            Ink.SetAccent(cover != null ? CoverAccent(cover, Ink.Base.Bg) : "");
-            Kick();
+            FadeAccent(cover != null ? CoverAccent(cover, Ink.Base.Bg) : "");
         }
 
         // Most colourful hue bucket, lifted to 3:1 on the island
@@ -35,9 +36,13 @@ namespace Tyg
             using (var small = new Bitmap(N, N, PixelFormat.Format32bppArgb))
             {
                 using (var g = Graphics.FromImage(small))
+                using (var edges = new ImageAttributes())
                 {
+                    // Without it the border pixels blend with transparent black, and a
+                    // near-black picture turns their rounding noise into a hue
+                    edges.SetWrapMode(WrapMode.TileFlipXY);
                     g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-                    g.DrawImage(cover, new Rectangle(0, 0, N, N));
+                    g.DrawImage(cover, new Rectangle(0, 0, N, N), 0, 0, cover.Width, cover.Height, GraphicsUnit.Pixel, edges);
                 }
                 for (int y = 0; y < N; y++)
                     for (int x = 0; x < N; x++)

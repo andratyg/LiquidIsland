@@ -80,7 +80,19 @@ static class VerifyAll
             TestTopBarAndSettings(asm);
             TestUpdate(asm);
             TestAltTab(asm);
+            TestAltTabLook(asm);
             TestTouchpad(asm);
+            TestCompanion(asm);
+            TestAccent(asm);
+            TestGreet(asm);
+            TestWeatherFx(asm);
+            TestUiSound(asm);
+            TestCorners(asm);
+            TestScreenTime(asm);
+            TestZones(asm);
+            TestMotion(asm);
+            TestLook(asm);
+            TestSingleCopy(asm);
             TestBatteryBolt(asm);
             TestIslandMotion(asm);
             TestVolumeKeys(asm);
@@ -477,7 +489,8 @@ static class VerifyAll
         Console.WriteLine("--- Island motion ---");
         var islandType = asm.GetType("Tyg.Island", true);
         Func<bool, bool, float> zeta = (mini, growing) => (float)InvokeStatic(islandType, "ShrinkDamping", mini, growing);
-        Check(zeta(false, true) < 0.8f && zeta(false, false) >= 0.9f && zeta(true, false) >= 0.9f,
+        // 3.0 grows at the morph token (overshoot under 4%, see Motion); shrinking damps harder
+        Check(zeta(false, true) < zeta(false, false) && zeta(false, false) >= 0.9f && zeta(true, false) >= 0.9f,
               "Island: grows with a little bounce, shrinks back without one");
         // Simulated panel collapse 460 -> 200 at the shrink tuning
         double k = 190, d = 2 * zeta(false, false) * Math.Sqrt(k), x = 460, v = 0, low = 460;
@@ -886,6 +899,234 @@ static class VerifyAll
         }
     }
 
+    static void TestAltTabLook(Assembly asm)
+    {
+        Console.WriteLine("--- Alt+Tab look ---");
+        var lookType = asm.GetType("Tyg.AltTabLook", true);
+        var settingsType = asm.GetType("Tyg.Settings", true);
+        var islandType = asm.GetType("Tyg.Island", true);
+        var cardType = asm.GetType("Tyg.Island+AltTabCard", true);
+        var itemType = asm.GetType("Tyg.AltTabItem", true);
+        var winType = asm.GetType("Tyg.DockWin", true);
+        var dockType = asm.GetType("Tyg.Island+DockWindow", true);
+        var keyType = asm.GetType("Tyg.AltTabKey", true);
+
+        var settings = Activator.CreateInstance(settingsType);
+        var lookKeys = (string[])lookType.GetField("Keys", BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        foreach (var k in lookKeys) Invoke(settings, "Remove", k);
+
+        var def = InvokeStatic(lookType, "From", settings);
+        Check(Field<string>(def, "Layout") == "cards" && Field<string>(def, "Motion") == "rise" && Field<string>(def, "Place") == "center" &&
+              Field<string>(def, "Screen") == "window" && Field<int>(def, "Size") == 100 && Field<int>(def, "Radius") == 22 && Field<int>(def, "PerRow") == 6,
+            "AltTabLook: defaults match the original switcher");
+
+        Invoke(settings, "Set", "dockbar.alttab.layout", "banana");
+        Invoke(settings, "Set", "dockbar.alttab.size", "500");
+        Invoke(settings, "Set", "dockbar.alttab.radius", "-4");
+        Invoke(settings, "Set", "dockbar.alttab.perrow", "40");
+        Invoke(settings, "Set", "dockbar.alttab.anim", "ZOOM");
+        Invoke(settings, "Set", "dockbar.alttab.pos", "bottom");
+        Invoke(settings, "Set", "dockbar.alttab.monitor", "cursor");
+        var odd = InvokeStatic(lookType, "From", settings);
+        Check(Field<string>(odd, "Layout") == "cards" && Field<int>(odd, "Size") == 140 && Field<int>(odd, "Radius") == 0 &&
+              Field<int>(odd, "PerRow") == 10 && Field<string>(odd, "Motion") == "zoom" && Field<string>(odd, "Place") == "bottom" &&
+              Field<string>(odd, "Screen") == "cursor",
+            "AltTabLook: unknown values fall back, numbers clamp, case is ignored");
+        foreach (var k in lookKeys) Invoke(settings, "Remove", k);
+
+        Func<int, int, int, int, int> grid = (count, cols, cur, dir) => (int)InvokeStatic(lookType, "GridStep", count, cols, cur, dir);
+        Check(grid(8, 3, 1, 1) == 4 && grid(8, 3, 7, 1) == 1 && grid(8, 3, 1, -1) == 7 && grid(8, 3, 2, -1) == 5 &&
+              grid(8, 3, 5, 1) == 2 && grid(4, 6, 3, 1) == 0 && grid(4, 6, 0, -1) == 3,
+            "AltTabLook: GridStep moves by rows and wraps within the column");
+
+        const int WM_SYSKEYDOWN = 0x104, VkTab = 0x09, VkLAlt = 0xA4, VkUp = 0x26, VkDown = 0x28;
+        var key = Activator.CreateInstance(keyType);
+        var now = DateTime.UtcNow;
+        Invoke(key, "OnKey", WM_SYSKEYDOWN, VkLAlt, 0x20, false, false, false, true, now);
+        Invoke(key, "OnKey", WM_SYSKEYDOWN, VkTab, 0x20, false, false, false, true, now.AddMilliseconds(10));
+        object dUp = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkUp, 0x20, false, false, false, true, now.AddMilliseconds(20));
+        object dDown = Invoke(key, "OnKey", WM_SYSKEYDOWN, VkDown, 0x20, false, false, false, true, now.AddMilliseconds(30));
+        Check(Field<bool>(dUp, "Swallow") && Field<object>(dUp, "Cmd").ToString() == "Up" &&
+              Field<bool>(dDown, "Swallow") && Field<object>(dDown, "Cmd").ToString() == "Down",
+            "AltTabLook: Up and Down arrows reach the switcher as row moves");
+
+        var dryField = dockType.GetField("Dry", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        bool prevDry = (bool)dryField.GetValue(null);
+        dryField.SetValue(null, true);
+        try
+        {
+            var island = FormatterServices.GetUninitializedObject(islandType);
+            SetField(island, "settings", settings);
+            var win = Activator.CreateInstance(winType);
+            SetField(win, "H", new IntPtr(201));
+            SetField(win, "Exe", @"C:\Windows\notepad.exe");
+            SetField(win, "Title", "a.txt - Notepad");
+            var items = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(itemType));
+            for (int i = 0; i < 8; i++)
+            {
+                var it = Activator.CreateInstance(itemType);
+                SetField(it, "Win", win);
+                SetField(it, "Key", "key:" + i);
+                SetField(it, "AppName", "Notepad");
+                SetField(it, "Title", "Window " + i);
+                items.Add(it);
+            }
+
+            var card = (Form)Activator.CreateInstance(cardType, island, null);
+            Func<float[]> lay = () =>
+            {
+                Invoke(card, "SetupDryLayout", 1920, 1080, 1.0f, items, 1);
+                return new[] { (float)GetProp<int>(card, "VisibleCount"), GetProp<float>(card, "CapsuleWidthDip"), GetProp<float>(card, "CapsuleHeightDip") };
+            };
+
+            var cards = lay();
+            Invoke(settings, "Set", "dockbar.alttab.layout", "icons");
+            var icons = lay();
+            Check(icons[0] == 6 && icons[1] < cards[1] && icons[2] < cards[2],
+                "AltTabLook: Ikon layout is a smaller strip than Kartu");
+
+            Invoke(settings, "Set", "dockbar.alttab.layout", "grid");
+            Invoke(settings, "Set", "dockbar.alttab.perrow", "4");
+            var grid4 = lay();
+            Check(grid4[0] == 4 && GetProp<int>(card, "Columns") == 4 && GetProp<int>(card, "VisibleRows") == 2 && grid4[1] < cards[1],
+                "AltTabLook: Grid wraps 8 windows into 4 columns and 2 rows");
+            Invoke(card, "MoveRow", 1);
+            Check(GetProp<int>(card, "SelectedIndex") == 5,
+                "AltTabLook: Down in Grid jumps one row");
+
+            Invoke(settings, "Set", "dockbar.alttab.layout", "cards");
+            Invoke(settings, "Set", "dockbar.alttab.perrow", "3");
+            var three = lay();
+            Check(three[0] == 3 && three[1] < cards[1],
+                "AltTabLook: Kartu per baris caps the visible cards");
+
+            Invoke(settings, "Remove", "dockbar.alttab.perrow");
+            Invoke(settings, "Set", "dockbar.alttab.size", "140");
+            var big = lay();
+            Invoke(settings, "Set", "dockbar.alttab.size", "70");
+            var small = lay();
+            Check(big[1] > cards[1] && big[2] > cards[2] && small[1] < cards[1] && small[2] < cards[2],
+                "AltTabLook: Ukuran scales the whole switcher");
+
+            // Radius rendering and animation behavior (rise, fade, zoom, none)
+            Invoke(settings, "Set", "dockbar.alttab.size", "100");
+            Invoke(settings, "Set", "dockbar.alttab.radius", "0");
+            lay();
+            Check((float)Invoke(card, "CapsuleRadius") == 0f && (float)Invoke(card, "CardRadius") == 0f,
+                "AltTabLook: radius 0 produces square corners");
+            Invoke(settings, "Set", "dockbar.alttab.radius", "32");
+            lay();
+            Check((float)Invoke(card, "CapsuleRadius") > 22f,
+                "AltTabLook: radius 32 rounds capsule corners further");
+
+            var openSpring = Field<object>(card, "open");
+            Invoke(openSpring, "Snap", 0.5f);
+            Invoke(settings, "Set", "dockbar.alttab.anim", "rise");
+            lay();
+            Invoke(openSpring, "Snap", 0.5f);
+            int riseMid = (int)Invoke(card, "Rise");
+            Invoke(settings, "Set", "dockbar.alttab.anim", "fade");
+            lay();
+            Invoke(openSpring, "Snap", 0.5f);
+            int fadeMid = (int)Invoke(card, "Rise");
+            Invoke(settings, "Set", "dockbar.alttab.anim", "zoom");
+            lay();
+            float zoomMid = (float)Invoke(card, "ZoomFactor", 0.5f);
+            Invoke(settings, "Set", "dockbar.alttab.anim", "none");
+            lay();
+            Check(riseMid > 0 && fadeMid == 0 && zoomMid < 0.96f && (bool)Invoke(card, "get_InstantMotion"),
+                "AltTabLook: rise, fade, zoom, and none motions diverge cleanly");
+
+            // Position placement ordering: top < center < bottom
+            var monRect = new Rectangle(0, 0, 1920, 1080);
+            var workRect = new Rectangle(0, 34, 1920, 1046);
+            Func<string, int> placeY = pos =>
+            {
+                Invoke(settings, "Set", "dockbar.alttab.pos", pos);
+                lay();
+                int leftOut;
+                var args = new object[] { monRect, workRect, 600, 210, 0 };
+                var mi = cardType.GetMethod("ComputePlacement", BindingFlags.NonPublic | BindingFlags.Instance);
+                dryField.SetValue(null, false);
+                try { mi.Invoke(card, args); } finally { dryField.SetValue(null, true); }
+                leftOut = (int)args[4];
+                return Field<int>(card, "baseY") + (leftOut >= 0 ? 0 : 0);
+            };
+            int topY = placeY("top"), centerY = placeY("center"), bottomY = placeY("bottom");
+            Check(topY >= 48 && topY < centerY && centerY < bottomY && bottomY <= 1080 - 210 - 12,
+                "AltTabLook: top, center, and bottom positions respect work area");
+
+            // PrefsDock controls persist all Alt+Tab settings and disable when turned off
+            var prefsWinType = asm.GetType("Tyg.Island+PrefsWindow", true);
+            var kitRowType = asm.GetType("Tyg.KitRow", true);
+            using (var pw = (Form)Activator.CreateInstance(prefsWinType, island))
+            {
+                Action<string> cap = delegate { };
+                var rowListType = typeof(List<>).MakeGenericType(kitRowType);
+                var typedList = Activator.CreateInstance(rowListType);
+                var typedAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), typedList, rowListType.GetMethod("Add"));
+                SetField(pw, "building", false);
+                Invoke(pw, "DockRows", cap, typedAdd);
+
+                var fields = new Dictionary<string, Control>();
+                foreach (var r in (System.Collections.IEnumerable)typedList)
+                {
+                    string title = Field<string>(r, "Title");
+                    var ctrl = Field<Control>(r, "Field");
+                    if (!string.IsNullOrEmpty(title) && ctrl != null) fields[title] = ctrl;
+                }
+
+                Invoke(fields["Pengelompokan Alt+Tab"], "Pick", 1);
+                Invoke(fields["Bentuk Alt+Tab"], "Pick", 2);
+                Invoke(fields["Ukuran Alt+Tab"], "Set", 130);
+                Invoke(fields["Sudut Alt+Tab"], "Set", 10);
+                Invoke(fields["Kartu per baris"], "Set", 8);
+                Invoke(fields["Animasi Alt+Tab"], "Pick", 2);
+                Invoke(fields["Posisi Alt+Tab"], "Pick", 2);
+                Invoke(fields["Layar tampil"], "Pick", 1);
+
+                Check((string)Invoke(settings, "Get", "dockbar.alttab.group", "") == "app" &&
+                      (string)Invoke(settings, "Get", "dockbar.alttab.layout", "") == "grid" &&
+                      (int)Invoke(settings, "GetInt", "dockbar.alttab.size", 0) == 130 &&
+                      (int)Invoke(settings, "GetInt", "dockbar.alttab.radius", -1) == 10 &&
+                      (int)Invoke(settings, "GetInt", "dockbar.alttab.perrow", 0) == 8 &&
+                      (string)Invoke(settings, "Get", "dockbar.alttab.anim", "") == "zoom" &&
+                      (string)Invoke(settings, "Get", "dockbar.alttab.pos", "") == "bottom" &&
+                      (string)Invoke(settings, "Get", "dockbar.alttab.monitor", "") == "cursor" &&
+                      fields["Pratinjau pengalih jendela"].Enabled,
+                    "AltTabLook: PrefsDock controls persist all Alt+Tab look and grouping settings");
+
+                Invoke(settings, "Set", "dockbar.alttab", (object)false);
+                var offList = Activator.CreateInstance(rowListType);
+                var offAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), offList, rowListType.GetMethod("Add"));
+                Invoke(pw, "DockRows", cap, offAdd);
+                bool allDisabled = true;
+                string[] dependentTitles = { "Pratinjau pengalih jendela", "Pengelompokan Alt+Tab", "Bentuk Alt+Tab", "Ukuran Alt+Tab", "Sudut Alt+Tab", "Kartu per baris", "Animasi Alt+Tab", "Posisi Alt+Tab", "Layar tampil" };
+                var offFields = new Dictionary<string, Control>();
+                foreach (var r in (System.Collections.IEnumerable)offList)
+                {
+                    string title = Field<string>(r, "Title");
+                    var ctrl = Field<Control>(r, "Field");
+                    if (!string.IsNullOrEmpty(title) && ctrl != null) offFields[title] = ctrl;
+                }
+                foreach (var dt in dependentTitles) allDisabled &= !offFields[dt].Enabled;
+                Check(allDisabled, "AltTabLook: turning Alt+Tab off disables all dependent look controls");
+            }
+
+            Invoke(card, "CloseNow");
+            card.Dispose();
+        }
+        finally
+        {
+            dryField.SetValue(null, prevDry);
+            foreach (var k in lookKeys) Invoke(settings, "Remove", k);
+        }
+
+        bool allPortable = true;
+        foreach (var k in lookKeys) allPortable &= (bool)InvokeStatic(islandType, "IsPortable", k);
+        Check(lookKeys.Length == 7 && allPortable, "AltTabLook: all 7 look keys travel with exported settings");
+    }
+
     static void TestAltTab(Assembly asm)
     {
         Console.WriteLine("--- Alt+Tab ---");
@@ -1050,9 +1291,9 @@ static class VerifyAll
             Check(rowTarget(8, 6, 1, 1) == 7 && rowTarget(8, 6, 3, 1) == 7 && rowTarget(8, 6, 7, 1) == 7 && rowTarget(8, 6, 7, -1) == 1 &&
                   rowTarget(8, 6, 0, -1) == 0 && rowTarget(13, 6, 11, 1) == 12 && rowTarget(12, 6, 5, 1) == 11,
                 "AltTab: row moves land below a gap on the last card, and stop at the top and bottom");
-            Check((int)InvokeStatic(cardType, "ColumnsFor", 1536f) == 6 && (int)InvokeStatic(cardType, "ColumnsFor", 600f) == 2 &&
-                  (int)InvokeStatic(cardType, "RowsFor", 1080f) == 4 && (int)InvokeStatic(cardType, "RowsFor", 720f) == 3 && (int)InvokeStatic(cardType, "RowsFor", 200f) == 1,
-                "AltTab: up to 6 cards a row and 4 rows, fewer on small screens");
+            // 3.0: cards a row come from the per-row setting (default 6); cards and icons show 4 rows at most
+            Check((int)cardType.GetField("MaxRows", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null) == 4,
+                "AltTab: cards and icons show up to 4 rows before scrolling");
 
             // 30 windows: 5 rows, 4 in view, the rest scroll
             var many = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(itemType));
@@ -1214,5 +1455,618 @@ static class VerifyAll
         Check(!autoWithoutReplace, "Touchpad: WantsTouchpadSetting auto returns false when dockbar.replace=0");
         Check(alwaysWhenDockOff, "Touchpad: WantsTouchpadSetting always returns true even with Dock off");
         Check(!offEvenWhenReplaced, "Touchpad: WantsTouchpadSetting off returns false even when replacing taskbar");
+
+        // 7. HIDP_VALUE_CAPS must match the 72-byte Windows hidpi.h ABI so GetCaps succeeds on real hardware
+        var hostType = asm.GetType("Tyg.TouchpadHost", true);
+        var valCapsType = hostType.GetNestedType("HIDP_VALUE_CAPS", BindingFlags.NonPublic | BindingFlags.Public);
+        int capSize = Marshal.SizeOf(valCapsType);
+        int offMin = Marshal.OffsetOf(valCapsType, "LogicalMin").ToInt32();
+        int offMax = Marshal.OffsetOf(valCapsType, "LogicalMax").ToInt32();
+        int offUsage = Marshal.OffsetOf(valCapsType, "Usage").ToInt32();
+        int offDataMax = Marshal.OffsetOf(valCapsType, "DataIndexMax").ToInt32();
+        Check(capSize == 72 && offMin == 40 && offMax == 44 && offUsage == 56 && offDataMax == 70,
+            "Touchpad: HIDP_VALUE_CAPS matches 72-byte Windows hidpi.h layout");
+
+        var host = Activator.CreateInstance(hostType);
+        uint devCount = 0;
+        uint devItemSize = (uint)(IntPtr.Size * 2);
+        if (GetRawInputDeviceList(IntPtr.Zero, ref devCount, devItemSize) == 0 && devCount > 0)
+        {
+            IntPtr devBuf = Marshal.AllocHGlobal((int)(devCount * devItemSize));
+            try
+            {
+                if (GetRawInputDeviceList(devBuf, ref devCount, devItemSize) != uint.MaxValue)
+                {
+                    for (uint i = 0; i < devCount; i++)
+                    {
+                        IntPtr hDev = Marshal.ReadIntPtr(devBuf, (int)(i * devItemSize));
+                        int dwType = Marshal.ReadInt32(devBuf, (int)(i * devItemSize + IntPtr.Size));
+                        if (dwType != 2) continue;
+                        uint ridSz = 32;
+                        IntPtr ridInfo = Marshal.AllocHGlobal(32);
+                        try
+                        {
+                            Marshal.WriteInt32(ridInfo, 0, 32);
+                            if (GetRawInputDeviceInfo(hDev, 0x2000000B, ridInfo, ref ridSz) != uint.MaxValue)
+                            {
+                                ushort usagePage = (ushort)Marshal.ReadInt16(ridInfo, 20);
+                                ushort usage = (ushort)Marshal.ReadInt16(ridInfo, 22);
+                                if (usagePage == 0x0D && usage == 0x05)
+                                {
+                                    object devCaps = Invoke(host, "GetCaps", hDev);
+                                    Check(Field<bool>(devCaps, "Valid") && Field<int>(devCaps, "SpanX") > 0 && Field<int>(devCaps, "SpanY") > 0,
+                                        "Touchpad: GetCaps succeeds on system Precision Touchpad device");
+                                }
+                            }
+                        }
+                        finally { Marshal.FreeHGlobal(ridInfo); }
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(devBuf);
+                var devsDict = Field<System.Collections.IDictionary>(host, "devs");
+                foreach (IDisposable dc in devsDict.Values) dc.Dispose();
+                devsDict.Clear();
+            }
+        }
+    }
+
+    [DllImport("user32.dll")] static extern uint GetRawInputDeviceList(IntPtr list, ref uint numDevices, uint size);
+    [DllImport("user32.dll")] static extern uint GetRawInputDeviceInfo(IntPtr dev, uint cmd, IntPtr data, ref uint size);
+
+    static Bitmap Swatch(Color c)
+    {
+        var b = new Bitmap(32, 18);
+        using (var g = Graphics.FromImage(b)) g.Clear(c);
+        return b;
+    }
+
+    static void TestAccent(Assembly asm)
+    {
+        Console.WriteLine("--- Wallpaper accent ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Color black = Color.FromArgb(255, 0, 0, 0), paper = Color.FromArgb(255, 245, 245, 245), text = Color.FromArgb(255, 245, 245, 247);
+        Func<Color, Color, string> pick = (img, bg) => { using (var b = Swatch(img)) return (string)InvokeStatic(islandType, "CoverAccent", b, bg); };
+        Func<string, Color> parse = hex => ColorTranslator.FromHtml(hex);
+        Func<Color, Color, double> contrast = (a, b) => (double)InvokeStatic(islandType, "Contrast", a, b);
+
+        // 1. A coloured picture gives an accent that reads on the island
+        string navy = pick(Color.FromArgb(255, 20, 40, 120), black);
+        Check(navy.Length == 7 && contrast(parse(navy), black) >= 3, "Accent: dark navy wallpaper is lifted to 3:1 on a dark island (" + navy + ")");
+        string sun = pick(Color.FromArgb(255, 250, 220, 60), paper);
+        Check(sun.Length == 7 && contrast(parse(sun), paper) >= 3, "Accent: yellow wallpaper is darkened to 3:1 on a light island (" + sun + ")");
+        var hue = parse(pick(Color.FromArgb(255, 220, 60, 60), black));
+        Check(hue.R > hue.G && hue.R > hue.B, "Accent: a red wallpaper keeps a red accent");
+
+        // 2. Grey or black pictures carry no hue: monochrome
+        Check(pick(Color.FromArgb(255, 128, 128, 128), black) == "", "Accent: grey wallpaper stays monochrome");
+        Check(pick(Color.FromArgb(255, 4, 4, 6), black) == "", "Accent: near-black wallpaper stays monochrome");
+
+        // 3. Monochrome and the album/wallpaper markers fade to the text colour
+        Check(((Color)InvokeStatic(islandType, "AccentShown", "", text)).ToArgb() == text.ToArgb(), "Accent: monochrome fades toward the text colour");
+        Check(((Color)InvokeStatic(islandType, "AccentShown", "wallpaper", text)).ToArgb() == text.ToArgb(), "Accent: the wallpaper marker is not read as a colour");
+        Check(((Color)InvokeStatic(islandType, "AccentShown", "#38BDF8", text)).ToArgb() == Color.FromArgb(255, 0x38, 0xBD, 0xF8).ToArgb(), "Accent: hex accents parse");
+
+        // 4. The fade starts at the old colour, ends at the new one, and moves between
+        Color from = Color.FromArgb(255, 0, 0, 0), to = Color.FromArgb(255, 200, 100, 0);
+        var s0 = (Color)InvokeStatic(islandType, "AccentStep", from, to, 0f);
+        var s1 = (Color)InvokeStatic(islandType, "AccentStep", from, to, 1f);
+        var sMid = (Color)InvokeStatic(islandType, "AccentStep", from, to, 0.5f);
+        Check(s0.ToArgb() == from.ToArgb() && s1.ToArgb() == to.ToArgb(), "Accent: fade starts at the old accent and ends at the new one");
+        Check(sMid.R > 100 && sMid.R < 200, "Accent: halfway the fade is past the middle (ease out) but not done");
+
+        // 5. The picker offers it
+        var accents = (string[][])islandType.GetField("Accents", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        bool listed = false;
+        foreach (var row in accents) if (row[1] == "wallpaper") listed = true;
+        Check(listed, "Accent: Pengaturan offers Dari wallpaper");
+    }
+
+    static void TestGreet(Assembly asm)
+    {
+        Console.WriteLine("--- Charge glow and greeting ---");
+        var t = asm.GetType("Tyg.Island", true);
+        Func<double, bool, float> sweep = (s, rev) => (float)InvokeStatic(t, "ChargeSweep", s, rev);
+        Func<double, int, float> ring = (s, n) => (float)InvokeStatic(t, "ChargeRing", s, n);
+
+        // 1. Sweep runs left to right on plug, right to left on unplug, then stops
+        Check(sweep(0, false) == 0 && sweep(0.45, false) > 0.3f && sweep(0.45, false) < 0.7f, "Charge: plug sweep starts left and is mid-way halfway");
+        Check(sweep(0, true) == 1 && sweep(0.89, true) < 0.05f, "Charge: unplug sweep runs right to left");
+        Check(sweep(0.9, false) < 0 && sweep(-0.1, false) < 0, "Charge: sweep is over after 0.9 s");
+
+        // 2. One ring when plugged, two when full
+        Check(ring(0.35, 1) > 0.4f && ring(0.35, 1) < 0.6f, "Charge: ring is halfway at 0.35 s");
+        Check(ring(0.8, 1) < 0, "Charge: one ring is over after 0.7 s");
+        Check(ring(0.8, 2) >= 0 && ring(0.8, 2) < 0.2f && ring(1.4, 2) < 0, "Charge: a full battery gets a second ring");
+
+        // 3. Day parts match the greeting voice folders
+        Func<int, string> word = h => (string)InvokeStatic(t, "DayWord", h);
+        Check(word(3) == "Malam" && word(4) == "Pagi" && word(10) == "Pagi" && word(11) == "Siang", "Greet: malam until 4, pagi until 11");
+        Check(word(14) == "Siang" && word(15) == "Sore" && word(17) == "Sore" && word(18) == "Malam" && word(23) == "Malam", "Greet: siang until 15, sore until 18, then malam");
+
+        // 4. Unlock greeting: away an hour or more, at most once per 3 hours, off when switched off
+        var now = new DateTime(2026, 12, 3, 8, 0, 0, DateTimeKind.Utc);
+        var never = DateTime.MinValue;
+        Func<bool, bool, DateTime, DateTime, bool> due = (on, unlock, last, locked) => (bool)InvokeStatic(t, "GreetDue", on, unlock, now, last, locked);
+        Check(due(true, true, never, now.AddHours(-2)), "Greet: unlock after 2 h away greets");
+        Check(!due(true, true, never, now.AddMinutes(-20)), "Greet: unlock after 20 min away stays quiet");
+        Check(!due(true, true, never, never), "Greet: unlock with no lock seen stays quiet");
+        Check(!due(true, true, now.AddHours(-1), now.AddHours(-2)), "Greet: no second greeting within 3 h");
+        Check(due(true, true, now.AddHours(-4), now.AddHours(-2)), "Greet: greets again after 3 h");
+        Check(!due(false, true, never, now.AddHours(-2)), "Greet: island.greet=0 turns it off");
+    }
+
+    static void TestWeatherFx(Assembly asm)
+    {
+        Console.WriteLine("--- Live weather ---");
+        var t = asm.GetType("Tyg.Island", true);
+        var kindType = asm.GetType("Tyg.WeatherKind", true);
+        Func<int, string> kind = code => InvokeStatic(t, "WeatherKindOf", code).ToString();
+
+        // 1. Open-Meteo codes map to the effect a person expects
+        Check(kind(0) == "Clear" && kind(2) == "Cloudy" && kind(3) == "Cloudy", "WeatherFx: clear and cloudy codes");
+        Check(kind(45) == "Fog" && kind(48) == "Fog", "WeatherFx: fog codes");
+        Check(kind(53) == "Drizzle" && kind(63) == "Rain" && kind(81) == "Rain", "WeatherFx: drizzle and rain showers");
+        Check(kind(73) == "Snow" && kind(86) == "Snow", "WeatherFx: snow and snow showers");
+        Check(kind(95) == "Storm" && kind(99) == "Storm", "WeatherFx: thunderstorm");
+        Check(kind(-1) == "None", "WeatherFx: no reading draws nothing");
+
+        // 2. Moves only when it may; held still otherwise
+        Func<string, bool, bool, bool, bool, float> fps = (k, reduced, saver, pointer, hidden) =>
+            (float)InvokeStatic(t, "WeatherFxFps", Enum.Parse(kindType, k), reduced, saver, pointer, hidden);
+        Check(fps("Rain", false, false, false, false) > 0 && fps("Rain", false, false, false, false) <= 20, "WeatherFx: rain moves at 20 fps or less");
+        Check(fps("Clear", false, false, false, false) < fps("Rain", false, false, false, false), "WeatherFx: drifting light runs slower than rain");
+        Check(fps("Rain", true, false, false, false) == 0, "WeatherFx: reduced motion holds it still");
+        Check(fps("Rain", false, true, false, false) == 0, "WeatherFx: battery saver holds it still");
+        Check(fps("Rain", false, false, true, false) == 0, "WeatherFx: pointer on the island holds it still");
+        Check(fps("Rain", false, false, false, true) == 0, "WeatherFx: fullscreen, hidden or locked holds it still");
+
+        // 3. Particles stay over the pill and move with time
+        bool inside = true, moved = true;
+        for (int i = 0; i < 16; i++)
+        {
+            var a = (PointF)InvokeStatic(t, "Fall", i, 12.5, 200f, 36f, 70f, -0.25f);
+            var b = (PointF)InvokeStatic(t, "Fall", i, 12.6, 200f, 36f, 70f, -0.25f);
+            if (a.X < 0 || a.X >= 200 || a.Y < -6 || a.Y > 42) inside = false;
+            if (a == b) moved = false;
+        }
+        Check(inside, "WeatherFx: drops stay within the pill width and just past its height");
+        Check(moved, "WeatherFx: drops move between frames");
+    }
+
+    static void TestCorners(Assembly asm)
+    {
+        Console.WriteLine("--- Hot corners ---");
+        var t = asm.GetType("Tyg.Island", true);
+        var main = new Rectangle(0, 0, 1920, 1080);
+        var right = new Rectangle(1920, 0, 1920, 1080);
+        var one = new[] { main };
+        var two = new[] { main, right };
+        Func<int, int, Rectangle, Rectangle[], int> at = (x, y, mon, all) => (int)InvokeStatic(t, "CornerAt", new Point(x, y), mon, all, 3);
+
+        // 1. Each corner of a single monitor, inside a 3 px square
+        Check(at(0, 0, main, one) == 0 && at(1919, 0, main, one) == 1 && at(0, 1079, main, one) == 2 && at(1919, 1079, main, one) == 3, "Corners: the four corners of one monitor");
+        Check(at(2, 2, main, one) == 0 && at(3, 0, main, one) == -1 && at(0, 3, main, one) == -1, "Corners: only a few pixels at the corner count");
+        Check(at(960, 0, main, one) == -1 && at(0, 540, main, one) == -1 && at(960, 540, main, one) == -1, "Corners: edges and the middle are not corners");
+
+        // 2. Two side by side: the shared edge has no corners, the outer ones still work
+        Check(at(1919, 0, main, two) == -1 && at(1920, 0, right, two) == -1, "Corners: the inner corners between two monitors are skipped");
+        Check(at(3839, 0, right, two) == 1 && at(3839, 1079, right, two) == 3 && at(0, 1079, main, two) == 2, "Corners: outer corners of a second monitor work");
+        var offset = new Rectangle(1920, 200, 1280, 720);
+        var mixed = new[] { main, offset };
+        Check(at(1920, 200, offset, mixed) == -1 && at(1920, 919, offset, mixed) == -1 && at(3199, 200, offset, mixed) == 1, "Corners: a lower, smaller monitor keeps only its outer corners");
+        Check(at(-5, 0, main, one) == -1, "Corners: a point off the monitor is no corner");
+
+        // 3. Top corners give way to the top bar and to an island in the corner
+        var none = Rectangle.Empty;
+        var island = new Rectangle(760, 0, 400, 60);
+        Check(!(bool)InvokeStatic(t, "CornerYields", 0, new Point(0, 0), main, none, island), "Corners: top corner works without a top bar");
+        Check((bool)InvokeStatic(t, "CornerYields", 1, new Point(1919, 0), main, main, island), "Corners: top corner gives way to the top bar on its monitor");
+        Check(!(bool)InvokeStatic(t, "CornerYields", 1, new Point(3839, 0), right, main, island), "Corners: the top bar on another monitor leaves this one alone");
+        Check(!(bool)InvokeStatic(t, "CornerYields", 2, new Point(0, 1079), main, main, island), "Corners: bottom corners never give way");
+        Check((bool)InvokeStatic(t, "CornerYields", 0, new Point(0, 0), main, none, new Rectangle(0, 0, 300, 60)), "Corners: top corner gives way to an island placed there");
+
+        // 4. Settings values
+        Check((string)InvokeStatic(t, "CornerAct", "lock") == "lock" && (string)InvokeStatic(t, "CornerAct", "rm -rf") == "none" && (string)InvokeStatic(t, "CornerAct", (string)null) == "none", "Corners: unknown actions read as none");
+        var keys = (string[])t.GetField("CornerKeys", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public).GetValue(null);
+        var acts = (string[])t.GetField("CornerActs", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public).GetValue(null);
+        var names = (string[])t.GetField("CornerActNames", BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public).GetValue(null);
+        Check(keys.Length == 4 && acts.Length == names.Length && acts[0] == "none", "Corners: four keys, a name for every action, none first");
+
+        // 5. Dwell: 250 ms at rest, once per visit, not while a button is held or fullscreen
+        var dt = asm.GetType("Tyg.CornerDwell", true);
+        Func<object> fresh = () => Activator.CreateInstance(dt, true);
+        Func<object, int, bool, bool, int> step = (d, c, pressed, blocked) => (int)Invoke(d, "Step", c, pressed, blocked, 50);
+        var w = fresh();
+        int fired = -1, firstAt = -1;
+        for (int i = 1; i <= 10 && fired < 0; i++) { fired = step(w, 3, false, false); if (fired >= 0) firstAt = i * 50; }
+        Check(fired == 3 && firstAt == 250, "Corners: runs after 250 ms at rest");
+        bool again = false;
+        for (int i = 0; i < 20; i++) if (step(w, 3, false, false) >= 0) again = true;
+        Check(!again, "Corners: staying in the corner runs it only once");
+        step(w, -1, false, false);
+        int back = -1;
+        for (int i = 0; i < 5; i++) back = Math.Max(back, step(w, 3, false, false));
+        Check(back == 3, "Corners: leaving and coming back runs it again");
+        w = fresh();
+        bool pressedFire = false;
+        for (int i = 0; i < 20; i++) if (step(w, 0, true, false) >= 0) pressedFire = true;
+        Check(!pressedFire, "Corners: nothing runs while a mouse button is held");
+        int afterRelease = 0, got = -1;
+        for (int i = 1; i <= 10 && got < 0; i++) { got = step(w, 0, false, false); afterRelease = i * 50; }
+        Check(got == 0 && afterRelease == 250, "Corners: releasing the button starts the full wait");
+        w = fresh();
+        bool fsFire = false;
+        for (int i = 0; i < 20; i++) if (step(w, 1, false, true) >= 0) fsFire = true;
+        Check(!fsFire, "Corners: nothing runs over a fullscreen app");
+        w = fresh();
+        step(w, 0, false, false); step(w, 0, false, false); step(w, 0, false, false);
+        int moved = step(w, 1, false, false);
+        for (int i = 0; i < 3; i++) moved = Math.Max(moved, step(w, 1, false, false));
+        Check(moved == -1, "Corners: moving to another corner starts the wait over");
+    }
+
+    static void TestScreenTime(Assembly asm)
+    {
+        Console.WriteLine("--- Screen time ---");
+        var t = asm.GetType("Tyg.Island", true);
+        var tt = asm.GetType("Tyg.ScreenTally", true);
+        Func<double, double, bool, double> credit = (dt, idle, away) => (double)InvokeStatic(t, "ScreenCredit", dt, idle, away);
+
+        // 1. Idle and away
+        Check(credit(5, 1, false) == 5, "ScreenTime: active time counts in full");
+        Check(credit(5, 118, false) == 5 && credit(5, 121, false) == 4 && credit(5, 200, false) == 0, "ScreenTime: counting stops two minutes after the last input");
+        Check(credit(5, 0, true) == 0, "ScreenTime: locked, Tyg in front, or no window counts nothing");
+        Check(credit(600, 0, false) == 0, "ScreenTime: a long gap (sleep) counts nothing");
+
+        // 2. Adding up, and midnight
+        var saved = new Dictionary<string, string>();
+        Func<string, string> read = k => saved.ContainsKey(k) ? saved[k] : null;
+        var tally = Activator.CreateInstance(tt, read);
+        var days = (System.Collections.IDictionary)tt.GetField("Days").GetValue(tally);
+        Invoke(tally, "Add", "code.exe", new DateTime(2026, 12, 3, 10, 0, 5), 5.0);
+        Invoke(tally, "Add", "code.exe", new DateTime(2026, 12, 3, 10, 0, 10), 5.0);
+        Invoke(tally, "Add", "chrome.exe", new DateTime(2026, 12, 3, 10, 0, 15), 5.0);
+        var d3 = (Dictionary<string, double>)days["2026-12-03"];
+        Check(d3["code.exe"] == 10 && d3["chrome.exe"] == 5 && (double)InvokeStatic(tt, "Total", d3) == 15, "ScreenTime: seconds add up per app and per day");
+        Invoke(tally, "Add", "code.exe", new DateTime(2026, 12, 4, 0, 0, 2), 5.0);
+        var d4 = (Dictionary<string, double>)days["2026-12-04"];
+        Check(Math.Abs(d3["code.exe"] - 13) < 1e-6 && Math.Abs(d4["code.exe"] - 2) < 1e-6, "ScreenTime: an interval across midnight is split between the two days");
+        Invoke(tally, "Add", ":focus", new DateTime(2026, 12, 4, 1, 0, 0), 5.0);
+        Check(!d4.ContainsKey(":focus"), "ScreenTime: an app cannot pose as a counter");
+        Invoke(tally, "Count", "2026-12-04", ":focus");
+        Check((int)InvokeStatic(tt, "Counter", d4, ":focus") == 1 && (double)InvokeStatic(tt, "Total", d4) == 2, "ScreenTime: focus count is kept apart from app time");
+
+        // 3. A saved day is read before more is added to it
+        saved["2026-11-30"] = "word.exe\t100\tMicrosoft Word\r\n";
+        Invoke(tally, "Add", "word.exe", new DateTime(2026, 11, 30, 9, 0, 0), 5.0);
+        var d30 = (Dictionary<string, double>)days["2026-11-30"];
+        var names = (Dictionary<string, string>)tt.GetField("Names").GetValue(tally);
+        Check(d30["word.exe"] == 105 && names["word.exe"] == "Microsoft Word", "ScreenTime: an old day's file is read before adding, names too");
+
+        // 4. File text round trip, damaged lines skipped
+        names["code.exe"] = "Visual Studio Code";
+        string text = (string)InvokeStatic(tt, "Format", d3, names);
+        Check(text.StartsWith("code.exe\t13\tVisual Studio Code\r\n") && text.Contains("chrome.exe\t5\r\n"), "ScreenTime: file lists exe, seconds and name, most used first");
+        var back = (Dictionary<string, double>)InvokeStatic(tt, "Parse", text + "junk\r\nbad\tx\r\nneg.exe\t-4\r\nbig.exe\t999999\r\n", new Dictionary<string, string>());
+        Check(back.Count == 3 && back["code.exe"] == 13 && back["chrome.exe"] == 5 && back["big.exe"] == 86400, "ScreenTime: reading skips damaged lines and caps a day at 24 hours");
+        var tabbed = new Dictionary<string, double> { { "a\tb.exe", 7 } };
+        Check(!((string)InvokeStatic(tt, "Format", tabbed, null)).Contains("a\tb"), "ScreenTime: tabs in a name cannot break a line");
+
+        // 5. Top apps over several days
+        var top = (List<KeyValuePair<string, double>>)InvokeStatic(tt, "Top", new[] { d3, d4, d30 }, 2);
+        Check(top.Count == 2 && top[0].Key == "word.exe" && top[1].Key == "code.exe" && Math.Abs(top[1].Value - 15) < 1e-6, "ScreenTime: top apps add up across days");
+
+        // 6. Thirty days kept, other files left alone
+        var files = new[] { "2026-11-03.txt", "2026-11-04.txt", "2026-12-03.txt", "notes.txt", "2026-13-01.txt", "2026-11-01.txt.tmp" };
+        var old = (List<string>)InvokeStatic(tt, "Expired", files, new DateTime(2026, 12, 3, 23, 0, 0), 30);
+        Check(old.Count == 1 && old[0] == "2026-11-03.txt", "ScreenTime: days 30 or more days old are removed, nothing else");
+
+        // 7. Forget keeps today and unsaved days
+        var dirty = (HashSet<string>)tt.GetField("Dirty").GetValue(tally);
+        dirty.Clear();
+        dirty.Add("2026-11-30");
+        Invoke(tally, "Forget", "2026-12-04");
+        Check(days.Contains("2026-12-04") && days.Contains("2026-11-30") && !days.Contains("2026-12-03"), "ScreenTime: only today and unsaved days stay in memory");
+
+        // 8. Durations and the yesterday line
+        Check((string)InvokeStatic(t, "ScreenDuration", 30.0) == "<1m" && (string)InvokeStatic(t, "ScreenDuration", 45 * 60.0) == "45m", "ScreenTime: short durations in minutes");
+        string longText = (string)InvokeStatic(t, "ScreenDuration", 3 * 3600 + 12 * 60.0);
+        Check(longText == "3j 12m" || longText == "3h 12m", "ScreenTime: hours and minutes");
+        Check(((string)InvokeStatic(t, "ScreenVsYesterday", 3600.0, 0.0)).Length > 0 && (string)InvokeStatic(t, "ScreenVsYesterday", 3600.0, 3000.0) != (string)InvokeStatic(t, "ScreenVsYesterday", 1000.0, 3000.0), "ScreenTime: more or less than yesterday read differently");
+    }
+
+    static void TestZones(Assembly asm)
+    {
+        Console.WriteLine("--- Window zones ---");
+        var t = asm.GetType("Tyg.Island", true);
+        Func<string, Rectangle, int, Rectangle[]> zones = (l, w, gap) => (Rectangle[])InvokeStatic(t, "ZoneRects", l, w, gap);
+        var work = new Rectangle(0, 0, 1920, 1040);
+
+        // 1. Each layout, no gap
+        var h = zones("halves", work, 0);
+        Check(h.Length == 2 && h[0] == new Rectangle(0, 0, 960, 1040) && h[1] == new Rectangle(960, 0, 960, 1040), "Zones: halves split the work area in two");
+        var th = zones("thirds", work, 0);
+        Check(th.Length == 3 && th[0].Width == 640 && th[1].X == 640 && th[2].Right == 1920, "Zones: thirds are three equal columns");
+        var gr = zones("grid", work, 0);
+        Check(gr.Length == 4 && gr[0] == new Rectangle(0, 0, 960, 520) && gr[3] == new Rectangle(960, 520, 960, 520), "Zones: grid is four quarters");
+        var fo = zones("focus", work, 0);
+        Check(fo.Length == 2 && fo[0].Width == 1280 && fo[1] == new Rectangle(1280, 0, 640, 1040), "Zones: focus is two thirds and one third");
+        Check(zones("bogus", work, 0).Length == 2 && (string)InvokeStatic(t, "ZoneLayout", "grid") == "grid" && (string)InvokeStatic(t, "ZoneLayout", (string)null) == "halves", "Zones: unknown layout reads as halves");
+
+        // 2. Gaps, odd sizes, and a work area below the top bar on a second monitor
+        bool tidy = true;
+        foreach (var layout in new[] { "halves", "thirds", "grid", "focus" })
+            foreach (var area in new[] { new Rectangle(0, 0, 1366, 728), new Rectangle(1920, 36, 2560, 1404), new Rectangle(-1280, 100, 1279, 951) })
+            {
+                var z = zones(layout, area, 12);
+                for (int i = 0; i < z.Length; i++)
+                {
+                    if (!area.Contains(z[i]) || z[i].Width <= 0 || z[i].Height <= 0) tidy = false;
+                    for (int j = i + 1; j < z.Length; j++) if (z[i].IntersectsWith(z[j])) tidy = false;
+                }
+                int minX = int.MaxValue, maxR = int.MinValue, minY = int.MaxValue, maxB = int.MinValue;
+                foreach (var r in z) { minX = Math.Min(minX, r.Left); maxR = Math.Max(maxR, r.Right); minY = Math.Min(minY, r.Top); maxB = Math.Max(maxB, r.Bottom); }
+                if (minX != area.Left + 12 || maxR != area.Right - 12 || minY != area.Top + 12 || maxB != area.Bottom - 12) tidy = false;
+            }
+        Check(tidy, "Zones: inside the work area, apart by the gap, nothing lost to rounding");
+        var below = zones("halves", new Rectangle(0, 32, 1920, 1008), 0);
+        Check(below[0].Top == 32 && below[0].Bottom == 1040, "Zones: start under the top bar's reserved strip");
+
+        // 3. The zone under the pointer
+        var hg = zones("halves", work, 10);
+        Func<int, int, int> at = (x, y) => (int)InvokeStatic(t, "ZoneAt", new Point(x, y), work, hg);
+        Check(at(300, 500) == 0 && at(1500, 500) == 1, "Zones: the zone under the pointer is picked");
+        Check(at(963, 500) == 1 && at(957, 500) == 0 && at(2, 2) == 0, "Zones: in a gap, the nearest zone is picked");
+        Check(at(2000, 500) == -1 && at(300, 1100) == -1, "Zones: off the work area, none is picked");
+
+        // 4. Invisible frame: the drawn frame fills the zone
+        var fit = (Rectangle)InvokeStatic(t, "FrameFit", new Rectangle(0, 0, 960, 1040), Rectangle.FromLTRB(100, 100, 900, 700), Rectangle.FromLTRB(107, 100, 893, 693));
+        Check(fit == Rectangle.FromLTRB(-7, 0, 967, 1047), "Zones: invisible borders are added outside the zone");
+        var plain = (Rectangle)InvokeStatic(t, "FrameFit", new Rectangle(10, 10, 100, 100), new Rectangle(0, 0, 50, 50), Rectangle.Empty);
+        Check(plain == new Rectangle(10, 10, 100, 100), "Zones: without DWM's frame the window fills the zone as is");
+
+        // 5. Move or resize
+        Check(!(bool)InvokeStatic(t, "ZoneResizeHit", 2) && (bool)InvokeStatic(t, "ZoneResizeHit", 10) && (bool)InvokeStatic(t, "ZoneResizeHit", 17) && !(bool)InvokeStatic(t, "ZoneResizeHit", 0), "Zones: a grab on a border or corner is a resize, not a move");
+    }
+
+    static void TestSingleCopy(Assembly asm)
+    {
+        Console.WriteLine("--- Single copy ---");
+        var t = asm.GetType("Tyg.SingleCopy", true);
+        var keyOf = t.GetMethod("KeyOf", BindingFlags.NonPublic | BindingFlags.Static);
+        Func<string, int> key = s => (int)keyOf.Invoke(null, new object[] { s });
+        int real = key(@"Local\TygIsland");
+        // Same name, same key in every process; test copies never answer the real one
+        Check(real == key(@"Local\TygIsland") && real >= 0, "single copy key is stable");
+        Check(real != key(@"Local\TygIsland-12345"), "test copy key differs from the real island");
+
+        // Background JIT: hover and morph path only, helpers whole
+        var island = asm.GetType("Tyg.Island", true);
+        var worth = island.GetMethod("JitWorth", BindingFlags.NonPublic | BindingFlags.Static);
+        Func<Type, string, bool> jit = (ty, n) => (bool)worth.Invoke(null, new object[] { ty, n });
+        Check(jit(island, "Expand") && jit(island, "DrawBubbleShape") && jit(island, "OnMouseUp"), "warm jit keeps the island hover path");
+        Check(!jit(island, "DrawShelfPage") && !jit(island, "TickWeather"), "warm jit skips pages WarmUp already drew");
+        Check(jit(asm.GetType("Tyg.Painter", true), "Text"), "warm jit keeps paint helpers whole");
+    }
+
+    static void TestLook(Assembly asm)
+    {
+        Console.WriteLine("--- Look ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var viewType = asm.GetType("Tyg.View", true);
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        var settings = Activator.CreateInstance(asm.GetType("Tyg.Settings", true));
+        SetField(island, "settings", settings);
+        var roundK = islandType.GetField("RoundK", BindingFlags.NonPublic | BindingFlags.Static);
+        var clearLevel = islandType.GetField("ClearLevel", BindingFlags.NonPublic | BindingFlags.Static);
+        Func<string, SizeF, float> radius = (v, s) => (float)Invoke(island, "ViewRadius", Enum.Parse(viewType, v), s);
+        try
+        {
+            // 1. Corners scale cards and the panel, never the pill
+            var panel = new SizeF(400, 300);
+            roundK.SetValue(null, 1f);
+            float plain = radius("Panel", panel);
+            roundK.SetValue(null, 1.3f);
+            Check(radius("Panel", panel) > plain && radius("Idle", new SizeF(200, 36)) == 18, "Look: round corners grow the panel, the pill stays a pill");
+            roundK.SetValue(null, 0.55f);
+            Check(radius("Panel", panel) < plain, "Look: sharp corners shrink the panel radius");
+            roundK.SetValue(null, 9f);
+            Check(radius("Notif", new SizeF(300, 40)) <= 20, "Look: a corner never passes half the short side");
+
+            // 2. Clearer glass veils less, denser more, default unchanged
+            Func<float, float> clear = a => (float)InvokeStatic(islandType, "Clear", a);
+            clearLevel.SetValue(null, 1);
+            float mid = clear(0.42f);
+            clearLevel.SetValue(null, 2);
+            float thin = clear(0.42f), cap = (float)InvokeStatic(islandType, "ClearCap", 0.9f);
+            clearLevel.SetValue(null, 0);
+            float thick = clear(0.42f);
+            Check(Math.Abs(mid - 0.42f) < 1e-5f && thin < mid && thick > mid && thick < 1, "Look: glass clarity orders clear, default, dense");
+            Check(cap >= 0.9f, "Look: clearer glass keeps the contrast cap");
+
+            // 3. Every style is valid, and applying one reads back as that style
+            var styles = (string[][])islandType.GetField("LookStyles", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            bool valid = styles.Length >= 4;
+            var seen = new HashSet<string>();
+            foreach (var s in styles)
+            {
+                valid &= s.Length == 6 && Array.IndexOf(new[] { "liquid", "frost", "solid" }, s[1]) >= 0 &&
+                         Array.IndexOf(new[] { "tegas", "bawaan", "bulat" }, s[2]) >= 0 && Array.IndexOf(new[] { "pekat", "bawaan", "bening" }, s[3]) >= 0 &&
+                         (s[4] == "0" || s[4] == "1") && Array.IndexOf(new[] { "tenang", "bawaan", "lincah" }, s[5]) >= 0;
+                valid &= seen.Add(string.Join("|", s, 1, 5));
+            }
+            Check(valid, "Look: styles use known values and no two are the same");
+            bool roundTrip = true;
+            for (int i = 0; i < styles.Length; i++)
+            {
+                var s = styles[i];
+                Invoke(settings, "Set", "material", s[1]);
+                Invoke(settings, "Set", "look.round", s[2]);
+                Invoke(settings, "Set", "look.clear", s[3]);
+                Invoke(settings, "Set", "dockbar.tiles", s[4] == "1");
+                Invoke(settings, "Set", "motion.feel", s[5]);
+                roundTrip &= (int)Invoke(island, "LookStyleAt") == i;
+            }
+            Invoke(settings, "Set", "look.round", "tegas");
+            Invoke(settings, "Set", "look.clear", "bening");
+            Check(roundTrip && (int)Invoke(island, "LookStyleAt") == -1, "Look: a style reads back, a mix of parts reads as your own");
+        }
+        finally
+        {
+            roundK.SetValue(null, 1f);
+            clearLevel.SetValue(null, 1);
+        }
+    }
+
+    static void TestMotion(Assembly asm)
+    {
+        Console.WriteLine("--- Motion ---");
+        var springs = asm.GetType("Tyg.Springs", true);
+        Func<string, float> c = n => (float)springs.GetField(n, BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        Func<float, float, float, float> progress = (t, r, d) => (float)InvokeStatic(springs, "Progress", t, r, d);
+        // Default feel, motion not reduced, whatever this machine says
+        var anim = asm.GetType("Tyg.Anim", true);
+        anim.GetField("Reduced").SetValue(null, false);
+        anim.GetField("Pace").SetValue(null, 1f);
+        anim.GetField("Bounce").SetValue(null, 1f);
+
+        // 1. No token wobbles like jelly
+        string[] damp = { "MorphDamping", "PopDamping", "SettleDamping", "ControlDamping" };
+        bool calm = true;
+        foreach (var n in damp) if (c(n) < 0.78f || c(n) > 1f) calm = false;
+        Check(calm, "Motion: every token damps between 0.78 and 1");
+
+        // 2. Overshoot stays a hint: under 4% for a morph, none past 1% for a control
+        float peakMorph = 0, peakControl = 0;
+        for (float t = 0; t < 1.5f; t += 0.005f)
+        {
+            peakMorph = Math.Max(peakMorph, progress(t, c("MorphLead"), c("MorphDamping")));
+            peakControl = Math.Max(peakControl, progress(t, c("ControlResponse"), c("ControlDamping")));
+        }
+        Check(peakMorph > 1.001f && peakMorph < 1.04f, "Motion: a morph overshoots a little, under 4%");
+        Check(peakControl < 1.01f, "Motion: a switch does not visibly overshoot");
+
+        // 3. The leading axis lands before the trailing one
+        Check(progress(0.2f, c("MorphLead"), c("MorphDamping")) > progress(0.2f, c("MorphTrail"), c("MorphDamping")), "Motion: the leading axis of a morph moves first");
+
+        // 4. Settled well inside half a second
+        Check(Math.Abs(1 - progress(0.5f, c("ControlResponse"), c("ControlDamping"))) < 0.02f, "Motion: a switch has settled by half a second");
+
+        // 5. Eyes: a shake is five long strokes that turn around, inside 1.4 s
+        var islandType = asm.GetType("Tyg.Island", true);
+        var eyes = FormatterServices.GetUninitializedObject(islandType);
+        var t0 = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        Func<int, double, bool> shake = (px, s) => (bool)Invoke(eyes, "ShakeStep", px, 1f, t0.AddSeconds(s));
+        bool early = false;
+        for (int i = 0; i < 4; i++) early |= shake(i % 2 == 0 ? 40 : -40, i * 0.1);
+        Check(!early && shake(40, 0.4), "Eyes: the fifth stroke of a shake makes them dizzy");
+        bool jitter = false;
+        for (int i = 0; i < 12; i++) jitter |= shake(i % 2 == 0 ? 10 : -10, 2 + i * 0.1);
+        Check(!jitter, "Eyes: small jitter is not a shake");
+        bool oneWay = false;
+        for (int i = 0; i < 8; i++) oneWay |= shake(40, 4 + i * 0.1);
+        Check(!oneWay, "Eyes: a long sweep one way is not a shake");
+        bool slow = false;
+        for (int i = 0; i < 8; i++) slow |= shake(i % 2 == 0 ? 40 : -40, 6 + i * 0.8);
+        Check(!slow, "Eyes: strokes far apart in time are not a shake");
+
+        // 6. A flinch blinks once, not again mid-blink
+        bool first = (bool)Invoke(eyes, "Flinch", t0);
+        bool again = (bool)Invoke(eyes, "Flinch", t0.AddSeconds(0.1));
+        bool later = (bool)Invoke(eyes, "Flinch", t0.AddSeconds(0.5));
+        Check(first && !again && later, "Eyes: a click nearby blinks once, not twice in a row");
+    }
+
+    static void TestUiSound(Assembly asm)
+    {
+        Console.WriteLine("--- UI sounds ---");
+        var t = asm.GetType("Tyg.Island", true);
+        var cueType = asm.GetType("Tyg.UiCue", true);
+        Func<string, object> cue = n => Enum.Parse(cueType, n);
+
+        // 1. Every cue is short, soft at the edges, and never louder than asked
+        bool shortAll = true, quietEdges = true, underVolume = true;
+        foreach (var name in Enum.GetNames(cueType))
+        {
+            var s = (short[])InvokeStatic(t, "Synth", cue(name), 0.4f);
+            if (s.Length == 0 || s.Length > 44100 * 0.8) shortAll = false;
+            if (Math.Abs((int)s[0]) > 200 || Math.Abs((int)s[s.Length - 1]) > 200) quietEdges = false;
+            int peak = 0;
+            foreach (var v in s) peak = Math.Max(peak, Math.Abs((int)v));
+            if (peak > 0.4 * 32767 * 0.9 + 2 || peak < 1000) underVolume = false;
+        }
+        Check(shortAll, "UiSound: every cue lasts under 0.8 s");
+        Check(quietEdges, "UiSound: every cue starts and ends near silence (no click)");
+        Check(underVolume, "UiSound: loudest sample stays within the chosen volume");
+        var loud = (short[])InvokeStatic(t, "Synth", cue("Full"), 1f);
+        int loudPeak = 0;
+        foreach (var v in loud) loudPeak = Math.Max(loudPeak, Math.Abs((int)v));
+        Check(loudPeak <= 32767 * 0.9 + 2, "UiSound: a chord at full volume does not clip");
+
+        // 2. A valid 16-bit mono WAV
+        var wav = (byte[])InvokeStatic(t, "WavBytes", new short[] { 0, 1000, -1000, 0 }, 44100);
+        Check(wav.Length == 52 && Encoding.ASCII.GetString(wav, 0, 4) == "RIFF" && Encoding.ASCII.GetString(wav, 8, 4) == "WAVE"
+            && BitConverter.ToInt32(wav, 24) == 44100 && BitConverter.ToInt16(wav, 34) == 16 && BitConverter.ToInt32(wav, 40) == 8, "UiSound: WAV header is 16-bit mono PCM with the right sizes");
+
+        // 3. Silent when switched off or when the moment is wrong; the timer still ends a focus session
+        Func<string, bool, bool, bool, bool, bool, bool, bool, bool> ok = (c, on, quiet, focus, meeting, sharing, full, dnd) =>
+            (bool)InvokeStatic(t, "UiSoundAllowed", cue(c), on, quiet, focus, meeting, sharing, full, dnd);
+        Check(ok("Open", true, false, false, false, false, false, false), "UiSound: plays when on and nothing holds it");
+        Check(!ok("Open", false, false, false, false, false, false, false), "UiSound: off by default setting plays nothing");
+        Check(!ok("Message", true, true, false, false, false, false, false) && !ok("Message", true, false, false, false, false, false, true), "UiSound: Senyap and Windows Do Not Disturb silence it");
+        Check(!ok("Message", true, false, false, true, false, false, false) && !ok("Message", true, false, false, false, true, false, false), "UiSound: meetings and screen sharing silence it");
+        Check(!ok("Switch", true, false, false, false, false, true, false), "UiSound: fullscreen silences it");
+        Check(!ok("Message", true, false, true, false, false, false, false) && ok("TimerDone", true, false, true, false, false, false, false), "UiSound: focus silences all but the timer ending");
+    }
+
+    static void TestCompanion(Assembly asm)
+    {
+        Console.WriteLine("--- Hybrid Rust companion ---");
+        var compType = asm.GetType("Tyg.Companion", true);
+        var islandType = asm.GetType("Tyg.Island", true);
+        var settingsType = asm.GetType("Tyg.Settings", true);
+
+        // 1. Hello reply: protocol 1 in the high word; anything else claims nothing
+        Check((int)InvokeStatic(compType, "ClaimsFrom", (object)0x10000L) == 0, "Companion: protocol 1 with no claims keeps every C# hook");
+        Check((int)InvokeStatic(compType, "ClaimsFrom", (object)0x10003L) == 3, "Companion: protocol 1 claims touchpad and Alt-Tab bits");
+        Check((int)InvokeStatic(compType, "ClaimsFrom", (object)0x20003L) == 0, "Companion: another protocol version claims nothing");
+        Check((int)InvokeStatic(compType, "ClaimsFrom", (object)0L) == 0, "Companion: no answer claims nothing");
+
+        // 2. tyg-rs.exe beside Tyg.exe wins over the cargo build folder
+        string dir = Path.Combine(Path.GetTempPath(), "tyg_verify_companion_" + Process.GetCurrentProcess().Id);
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        Directory.CreateDirectory(Path.Combine(dir, "rust", "target", "release"));
+        bool none = InvokeStatic(compType, "FindExe", dir) == null;
+        string cargo = Path.Combine(dir, "rust", "target", "release", "tyg-rs.exe");
+        File.WriteAllText(cargo, "");
+        bool devFound = (string)InvokeStatic(compType, "FindExe", dir) == cargo;
+        string beside = Path.Combine(dir, "tyg-rs.exe");
+        File.WriteAllText(beside, "");
+        bool besideWins = (string)InvokeStatic(compType, "FindExe", dir) == beside;
+        Directory.Delete(dir, true);
+        Check(none, "Companion: FindExe returns null without tyg-rs.exe");
+        Check(devFound, "Companion: FindExe uses rust/target/release during development");
+        Check(besideWins, "Companion: FindExe prefers tyg-rs.exe beside Tyg.exe");
+
+        // 3. rust.input is off unless set; a fresh companion owns nothing
+        var settings = Activator.CreateInstance(settingsType);
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        SetField(island, "settings", settings);
+        // Pure form: Dock dry mode is a static readonly the JIT may fold, so it is passed in
+        bool offByDefault = !(bool)InvokeStatic(islandType, "CompanionWanted", false, settings);
+        Invoke(settings, "Set", "rust.input", (object)true);
+        bool onWhenSet = (bool)InvokeStatic(islandType, "CompanionWanted", false, settings);
+        bool offWhenDry = !(bool)InvokeStatic(islandType, "CompanionWanted", true, settings);
+        var comp = Activator.CreateInstance(compType);
+        bool ownsNothing = !(bool)Invoke(comp, "Owns", (object)3);
+        SetField(island, "companion", comp);
+        bool islandKeepsHooks = !(bool)Invoke(island, "CompanionOwns", (object)2);
+        Check(offByDefault, "Companion: rust.input defaults to off");
+        Check(onWhenSet, "Companion: rust.input=1 asks for the companion");
+        Check(offWhenDry, "Companion: dry pilot runs never launch it");
+        Check(ownsNothing && islandKeepsHooks, "Companion: before the handshake C# keeps Alt-Tab and touchpad");
     }
 }

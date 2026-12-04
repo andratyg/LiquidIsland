@@ -112,6 +112,7 @@ namespace Tyg
             int cw, ch;
             float scale = 1;
             Rectangle mon;
+            public Rectangle Monitor { get { return mon; } }
             bool registered, closing, shown = true;
             readonly List<KeyValuePair<RectangleF, string>> hits = new List<KeyValuePair<RectangleF, string>>();
             readonly Dictionary<string, Action> acts = new Dictionary<string, Action>();
@@ -155,7 +156,7 @@ namespace Tyg
             int edgeHits, awayMs;
             readonly Stopwatch slideClock = new Stopwatch();
             readonly System.Windows.Forms.Timer edge = new System.Windows.Forms.Timer { Interval = 100 };
-            readonly System.Windows.Forms.Timer slider = new System.Windows.Forms.Timer { Interval = 15 };
+            readonly Island.PacedTimer slider = new Island.PacedTimer();
             Native.WinEventProc onMoved;
             IntPtr movedHook;
 
