@@ -89,6 +89,7 @@ static class VerifyAll
             TestUiSound(asm);
             TestCorners(asm);
             TestScreenTime(asm);
+            TestZones(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -1523,6 +1524,60 @@ static class VerifyAll
         string longText = (string)InvokeStatic(t, "ScreenDuration", 3 * 3600 + 12 * 60.0);
         Check(longText == "3j 12m" || longText == "3h 12m", "ScreenTime: hours and minutes");
         Check(((string)InvokeStatic(t, "ScreenVsYesterday", 3600.0, 0.0)).Length > 0 && (string)InvokeStatic(t, "ScreenVsYesterday", 3600.0, 3000.0) != (string)InvokeStatic(t, "ScreenVsYesterday", 1000.0, 3000.0), "ScreenTime: more or less than yesterday read differently");
+    }
+
+    static void TestZones(Assembly asm)
+    {
+        Console.WriteLine("--- Window zones ---");
+        var t = asm.GetType("Tyg.Island", true);
+        Func<string, Rectangle, int, Rectangle[]> zones = (l, w, gap) => (Rectangle[])InvokeStatic(t, "ZoneRects", l, w, gap);
+        var work = new Rectangle(0, 0, 1920, 1040);
+
+        // 1. Each layout, no gap
+        var h = zones("halves", work, 0);
+        Check(h.Length == 2 && h[0] == new Rectangle(0, 0, 960, 1040) && h[1] == new Rectangle(960, 0, 960, 1040), "Zones: halves split the work area in two");
+        var th = zones("thirds", work, 0);
+        Check(th.Length == 3 && th[0].Width == 640 && th[1].X == 640 && th[2].Right == 1920, "Zones: thirds are three equal columns");
+        var gr = zones("grid", work, 0);
+        Check(gr.Length == 4 && gr[0] == new Rectangle(0, 0, 960, 520) && gr[3] == new Rectangle(960, 520, 960, 520), "Zones: grid is four quarters");
+        var fo = zones("focus", work, 0);
+        Check(fo.Length == 2 && fo[0].Width == 1280 && fo[1] == new Rectangle(1280, 0, 640, 1040), "Zones: focus is two thirds and one third");
+        Check(zones("bogus", work, 0).Length == 2 && (string)InvokeStatic(t, "ZoneLayout", "grid") == "grid" && (string)InvokeStatic(t, "ZoneLayout", (string)null) == "halves", "Zones: unknown layout reads as halves");
+
+        // 2. Gaps, odd sizes, and a work area below the top bar on a second monitor
+        bool tidy = true;
+        foreach (var layout in new[] { "halves", "thirds", "grid", "focus" })
+            foreach (var area in new[] { new Rectangle(0, 0, 1366, 728), new Rectangle(1920, 36, 2560, 1404), new Rectangle(-1280, 100, 1279, 951) })
+            {
+                var z = zones(layout, area, 12);
+                for (int i = 0; i < z.Length; i++)
+                {
+                    if (!area.Contains(z[i]) || z[i].Width <= 0 || z[i].Height <= 0) tidy = false;
+                    for (int j = i + 1; j < z.Length; j++) if (z[i].IntersectsWith(z[j])) tidy = false;
+                }
+                int minX = int.MaxValue, maxR = int.MinValue, minY = int.MaxValue, maxB = int.MinValue;
+                foreach (var r in z) { minX = Math.Min(minX, r.Left); maxR = Math.Max(maxR, r.Right); minY = Math.Min(minY, r.Top); maxB = Math.Max(maxB, r.Bottom); }
+                if (minX != area.Left + 12 || maxR != area.Right - 12 || minY != area.Top + 12 || maxB != area.Bottom - 12) tidy = false;
+            }
+        Check(tidy, "Zones: inside the work area, apart by the gap, nothing lost to rounding");
+        var below = zones("halves", new Rectangle(0, 32, 1920, 1008), 0);
+        Check(below[0].Top == 32 && below[0].Bottom == 1040, "Zones: start under the top bar's reserved strip");
+
+        // 3. The zone under the pointer
+        var hg = zones("halves", work, 10);
+        Func<int, int, int> at = (x, y) => (int)InvokeStatic(t, "ZoneAt", new Point(x, y), work, hg);
+        Check(at(300, 500) == 0 && at(1500, 500) == 1, "Zones: the zone under the pointer is picked");
+        Check(at(963, 500) == 1 && at(957, 500) == 0 && at(2, 2) == 0, "Zones: in a gap, the nearest zone is picked");
+        Check(at(2000, 500) == -1 && at(300, 1100) == -1, "Zones: off the work area, none is picked");
+
+        // 4. Invisible frame: the drawn frame fills the zone
+        var fit = (Rectangle)InvokeStatic(t, "FrameFit", new Rectangle(0, 0, 960, 1040), Rectangle.FromLTRB(100, 100, 900, 700), Rectangle.FromLTRB(107, 100, 893, 693));
+        Check(fit == Rectangle.FromLTRB(-7, 0, 967, 1047), "Zones: invisible borders are added outside the zone");
+        var plain = (Rectangle)InvokeStatic(t, "FrameFit", new Rectangle(10, 10, 100, 100), new Rectangle(0, 0, 50, 50), Rectangle.Empty);
+        Check(plain == new Rectangle(10, 10, 100, 100), "Zones: without DWM's frame the window fills the zone as is");
+
+        // 5. Move or resize
+        Check(!(bool)InvokeStatic(t, "ZoneResizeHit", 2) && (bool)InvokeStatic(t, "ZoneResizeHit", 10) && (bool)InvokeStatic(t, "ZoneResizeHit", 17) && !(bool)InvokeStatic(t, "ZoneResizeHit", 0), "Zones: a grab on a border or corner is a resize, not a move");
     }
 
     static void TestUiSound(Assembly asm)

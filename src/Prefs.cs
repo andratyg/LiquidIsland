@@ -1178,6 +1178,14 @@ namespace Tyg
                             add(Row(cornerLabels[ci], ci == 0 ? Lang.T("Diam sebentar di pojok layar untuk menjalankan aksinya. Pojok atas mengalah pada Bar atas.") : null,
                                 Popup(cornerNames, cat, i => island.SetCorner(ck, Island.CornerActs[i]))));
                         }
+                        cap(Lang.T("Zona jendela"));
+                        var zoneNames = Array.ConvertAll(Island.ZoneLayoutNames, n => Lang.T(n));
+                        var zoneLayout = Popup(zoneNames, Math.Max(0, Array.IndexOf(Island.ZoneLayouts, Island.ZoneLayout(settings.Get("zones.layout", "halves")))),
+                            i => island.SetZones(settings.GetBool("zones.on", false), Island.ZoneLayouts[i]));
+                        zoneLayout.Enabled = settings.GetBool("zones.on", false);
+                        add(Row(Lang.T("Zona jendela"), Lang.T("Seret jendela sambil menahan Shift, lalu lepas di salah satu zona. Snap Windows tetap jalan seperti biasa."),
+                            Switch("zones.on", false, on => { island.SetZones(on, settings.Get("zones.layout", "halves")); zoneLayout.Enabled = on; })));
+                        add(Row(Lang.T("Susunan zona"), null, zoneLayout));
                         cap(Lang.T("Pengecualian aplikasi"));
                         var rules = island.ExceptRules();
                         foreach (var rule in rules)
