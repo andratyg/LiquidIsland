@@ -71,10 +71,24 @@ namespace Tyg
         // at 0.42 a black window behind it turned the panel mid grey
         const float LightBaseTint = 0.84f;
 
-        static float BaseTintFor(bool light) { return light ? LightBaseTint : BaseTint; }
+        static float BaseTintFor(bool light) { return Clear(light ? LightBaseTint : BaseTint); }
 
         // Panel or pill tint: light glass lifts toward white
-        static float GlassTint(float tint, bool light) { return light ? 1 - (1 - tint) * 0.5f : tint; }
+        static float GlassTint(float tint, bool light) { return Clear(light ? 1 - (1 - tint) * 0.5f : tint); }
+
+        // look.clear: 0 denser, 1 default, 2 clearer. Frost threads read it, so a static.
+        internal static volatile int ClearLevel = 1;
+
+        // Veil strength for the chosen clarity. Contrast limits still apply on top,
+        // so clearer glass never drops text below its floor.
+        internal static float Clear(float a)
+        {
+            int c = ClearLevel;
+            return c == 2 ? a * 0.62f : c == 0 ? 1 - (1 - a) * 0.55f : a;
+        }
+
+        // Upper veil cap: denser may raise it, clearer keeps it for legibility
+        static float ClearCap(float a) { return Math.Max(a, Clear(a)); }
         // Static backdrop: captures slow to this
         const int FrostRestMs = 3000;
         volatile bool frostDirty, inMotion, dormant, frostCopy;
@@ -333,7 +347,7 @@ namespace Tyg
                         fg.CompositingMode = CompositingMode.SourceOver;
                         // Liquid and light frost tint per pixel already
                         if (!job.Liquid && !job.Light)
-                            using (var tintBrush = new SolidBrush(Ink.A(job.Bg, BaseTint))) fg.FillRectangle(tintBrush, 0, 0, w, h);
+                            using (var tintBrush = new SolidBrush(Ink.A(job.Bg, BaseTintFor(false)))) fg.FillRectangle(tintBrush, 0, 0, w, h);
                     }
                     if (job.Panel)
                     {
@@ -399,7 +413,7 @@ namespace Tyg
             // Tint colour decides the ink
             light = lt > 0.2f;
             // Contrast: light text L<=0.09; dark text on milky glass L>=0.78, like macOS
-            float limit = light ? 0.78f : 0.09f, aMin = light ? 0.46f : 0.26f, aMax = light ? 0.94f : 0.9f;
+            float limit = light ? 0.78f : 0.09f, aMin = Clear(light ? 0.46f : 0.26f), aMax = ClearCap(light ? 0.94f : 0.9f);
             // Copy; raw capture stays the signature
             var src = (byte[])raw.Clone();
             int stride = w * 4;
@@ -443,7 +457,8 @@ namespace Tyg
         internal static void Milk(byte[] px, int stride, int w, int h, Color bg)
         {
             float lt = Luma(bg);
-            const float Floor = 0.8f, AMin = 0.5f, AMax = 0.95f;
+            const float Floor = 0.8f;
+            float AMin = Clear(0.5f), AMax = ClearCap(0.95f);
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
@@ -607,7 +622,7 @@ namespace Tyg
             else
             {
                 // Translucent base outside the frost
-                if (!covered) g.FillPath(p.B(Ink.A(tone.Bg, light ? 0.86f : 0.62f)), path);
+                if (!covered) g.FillPath(p.B(Ink.A(tone.Bg, Clear(light ? 0.86f : 0.62f))), path);
                 if (pl != null)
                 {
                     BlitPart(pl.Base, fx, fy, bounds);

@@ -56,6 +56,8 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | Kunci | Bawaan | Fungsi |
 |---|---|---|
 | `material` | `liquid` | `liquid`, `frost`, atau `solid` (hitam pekat). Kunci lama `glass=0` dibaca sebagai `solid` |
+| `look.round` | `bawaan` | Sudut panel, kartu, dan Dock: `tegas`, `bawaan`, atau `bulat`. Pil tetap bulat penuh |
+| `look.clear` | `bawaan` | Kejernihan kaca: `pekat`, `bawaan`, atau `bening`. Batas kontras teks tetap berlaku; tidak berpengaruh pada material `solid` |
 | `theme` | `gelap` | `gelap`, `terang`, atau `otomatis` (mengikuti mode aplikasi Windows) |
 | `lyrics` | `1` | Lirik tersinkron di island |
 | `lyrics.online` | `1` | Cari lirik di LRCLIB dan NetEase |
@@ -102,6 +104,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `dockbar.mag` | `150` | Besar ikon saat disorot, persen; `100` sama dengan mati |
 | `dockbar.style` | `float` | `float`: satu kapsul mengambang di tengah; `full`: satu bar selebar layar |
 | `dockbar.size` | `m` | Ukuran ikon dock: `s`, `m`, `l` |
+| `dockbar.tiles` | `1` | Kotak di balik ikon Dock saat diam. Mode terang selalu tanpa kotak, kecuali saat disorot |
 | `dockbar.hide` | `never` | `never`; `auto`: muncul saat kursor menyentuh tepi bawah; `smart`: menyingkir saat jendela menutupinya |
 | `dockbar.previews` | `1` | Pratinjau jendela saat kursor di atas aplikasi yang terbuka |
 | `dockbar.alttab` | `1` | Pengganti `Alt+Tab` bergaya macOS dengan kapsul kaca dan kartu pratinjau langsung per jendela |

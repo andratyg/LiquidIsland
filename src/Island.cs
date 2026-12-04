@@ -130,6 +130,7 @@ namespace Tyg
 
             Ink.Init();
             Anim.Read(settings);
+            ReadLook();
             Retune();
             AppTint.Mode = settings.Get("notif.tint", "penuh");
             Fmt.H24 = settings.GetBool("clock.24", true);

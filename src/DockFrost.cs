@@ -142,7 +142,7 @@ namespace Tyg
                 bool light = lt > 0.2f;
                 // Light: milky like the panel, so a dark taskbar or window behind turns white, not grey
                 float limit = text ? (light ? 0.78f : 0.09f) : (light ? 0.72f : 0.22f);
-                float aMin = text ? (light ? 0.46f : 0.26f) : (light ? 0.38f : 0.08f), aMax = text ? (light ? 0.94f : 0.9f) : (light ? 0.88f : 0.7f), sat = text ? 1.25f : 1.45f;
+                float aMin = Clear(text ? (light ? 0.46f : 0.26f) : (light ? 0.38f : 0.08f)), aMax = ClearCap(text ? (light ? 0.94f : 0.9f) : (light ? 0.88f : 0.7f)), sat = text ? 1.25f : 1.45f;
                 Buffer.BlockCopy(raw, 0, dst, 0, raw.Length);
                 BoxBlur(dst, stride, w, h, text ? 2 : 1);
                 for (int y = 0; y < h; y++)
@@ -179,7 +179,7 @@ namespace Tyg
                     float f = j.Div / 2f;
                     pg.DrawImage(tiny, new RectangleF(-f, -f, j.Rect.Width + f * 2, j.Rect.Height + f * 2));
                     pg.CompositingMode = CompositingMode.SourceOver;
-                    if (!j.Liquid && !j.Light) using (var tint = new SolidBrush(Ink.A(j.Bg, BaseTint))) pg.FillRectangle(tint, 0, 0, j.Rect.Width, j.Rect.Height);
+                    if (!j.Liquid && !j.Light) using (var tint = new SolidBrush(Ink.A(j.Bg, BaseTintFor(false)))) pg.FillRectangle(tint, 0, 0, j.Rect.Width, j.Rect.Height);
                 }
                 return img;
             }

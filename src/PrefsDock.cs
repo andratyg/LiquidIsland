@@ -71,6 +71,9 @@ namespace Tyg
                 var sizeSeg = Seg(new[] { Lang.T("Kecil"), Lang.T("Sedang"), Lang.T("Besar") }, size == "s" ? 0 : size == "l" ? 2 : 1, i => island.SetDockChoice("dockbar.size", i == 0 ? "s" : i == 2 ? "l" : "m"));
                 sizeSeg.Enabled = on;
                 add(Row(Lang.T("Ukuran ikon"), null, sizeSeg));
+                var tileSwitch = Switch("dockbar.tiles", true, null);
+                tileSwitch.Enabled = on;
+                add(Row(Lang.T("Kotak di balik ikon"), Lang.T("Mode terang selalu tanpa kotak, kecuali saat disorot"), tileSwitch));
                 int mag = settings.GetBool("dockbar.magnify", true) ? settings.GetInt("dockbar.mag", 150) : 100;
                 var magSlider = Slider(100, 200, 10, mag, v => v <= 100 ? Lang.T("Mati") : v + "%", v =>
                 {

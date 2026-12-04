@@ -371,6 +371,8 @@ namespace Tyg
             // Stands in for the Windows taskbar
             bool Replacing { get { return S.GetBool("dockbar.replace", false); } }
             bool Full { get { return S.Get("dockbar.style", "float") == "full"; } }
+            // Resting tile behind each icon; read on Changed, painted every frame
+            bool tiles = true;
 
             string HideMode
             {
@@ -518,6 +520,7 @@ namespace Tyg
                 if (!IsHandleCreated || closing) return;
                 scale = isle.scale;
                 mon = isle.monitorPx;
+                tiles = S.GetBool("dockbar.tiles", true);
                 Native.SetWindowDisplayAffinity(Handle, Glass ? Native.WDA_EXCLUDEFROMCAPTURE : 0);
                 // Taskbar first: it changes the strip the dock gets
                 if (Replacing && !Dry) Taskbar.Hide(S, isle.monitorHandle);

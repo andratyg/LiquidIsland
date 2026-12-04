@@ -409,8 +409,8 @@ namespace Tyg
                 float a = Ease.Clamp01(alpha);
                 p.Alpha = a;
                 float r = Math.Min(plate.Width, plate.Height) * 0.3f;
-                // Light: icons sit straight on the glass, a tile only under the pointer
-                Color rest = Ink.Light ? Color.FromArgb(0, p.T.FillHover) : p.T.Fill;
+                // Light, or tiles off: icons sit straight on the glass, a tile only under the pointer
+                Color rest = Ink.Light || !tiles ? Color.FromArgb(0, p.T.FillHover) : p.T.Fill;
                 Color c = Ink.Mix(Ink.Mix(rest, p.T.FillHover, hot), p.T.FillPressed, down);
                 p.FillRound(plate, r, c);
                 if (hot > 0.05f && Glass && isle.LiquidOn)

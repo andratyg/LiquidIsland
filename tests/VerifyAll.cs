@@ -91,6 +91,7 @@ static class VerifyAll
             TestScreenTime(asm);
             TestZones(asm);
             TestMotion(asm);
+            TestLook(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -1579,6 +1580,75 @@ static class VerifyAll
 
         // 5. Move or resize
         Check(!(bool)InvokeStatic(t, "ZoneResizeHit", 2) && (bool)InvokeStatic(t, "ZoneResizeHit", 10) && (bool)InvokeStatic(t, "ZoneResizeHit", 17) && !(bool)InvokeStatic(t, "ZoneResizeHit", 0), "Zones: a grab on a border or corner is a resize, not a move");
+    }
+
+    static void TestLook(Assembly asm)
+    {
+        Console.WriteLine("--- Look ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var viewType = asm.GetType("Tyg.View", true);
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        var settings = Activator.CreateInstance(asm.GetType("Tyg.Settings", true));
+        SetField(island, "settings", settings);
+        var roundK = islandType.GetField("RoundK", BindingFlags.NonPublic | BindingFlags.Static);
+        var clearLevel = islandType.GetField("ClearLevel", BindingFlags.NonPublic | BindingFlags.Static);
+        Func<string, SizeF, float> radius = (v, s) => (float)Invoke(island, "ViewRadius", Enum.Parse(viewType, v), s);
+        try
+        {
+            // 1. Corners scale cards and the panel, never the pill
+            var panel = new SizeF(400, 300);
+            roundK.SetValue(null, 1f);
+            float plain = radius("Panel", panel);
+            roundK.SetValue(null, 1.3f);
+            Check(radius("Panel", panel) > plain && radius("Idle", new SizeF(200, 36)) == 18, "Look: round corners grow the panel, the pill stays a pill");
+            roundK.SetValue(null, 0.55f);
+            Check(radius("Panel", panel) < plain, "Look: sharp corners shrink the panel radius");
+            roundK.SetValue(null, 9f);
+            Check(radius("Notif", new SizeF(300, 40)) <= 20, "Look: a corner never passes half the short side");
+
+            // 2. Clearer glass veils less, denser more, default unchanged
+            Func<float, float> clear = a => (float)InvokeStatic(islandType, "Clear", a);
+            clearLevel.SetValue(null, 1);
+            float mid = clear(0.42f);
+            clearLevel.SetValue(null, 2);
+            float thin = clear(0.42f), cap = (float)InvokeStatic(islandType, "ClearCap", 0.9f);
+            clearLevel.SetValue(null, 0);
+            float thick = clear(0.42f);
+            Check(Math.Abs(mid - 0.42f) < 1e-5f && thin < mid && thick > mid && thick < 1, "Look: glass clarity orders clear, default, dense");
+            Check(cap >= 0.9f, "Look: clearer glass keeps the contrast cap");
+
+            // 3. Every style is valid, and applying one reads back as that style
+            var styles = (string[][])islandType.GetField("LookStyles", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+            bool valid = styles.Length >= 4;
+            var seen = new HashSet<string>();
+            foreach (var s in styles)
+            {
+                valid &= s.Length == 6 && Array.IndexOf(new[] { "liquid", "frost", "solid" }, s[1]) >= 0 &&
+                         Array.IndexOf(new[] { "tegas", "bawaan", "bulat" }, s[2]) >= 0 && Array.IndexOf(new[] { "pekat", "bawaan", "bening" }, s[3]) >= 0 &&
+                         (s[4] == "0" || s[4] == "1") && Array.IndexOf(new[] { "tenang", "bawaan", "lincah" }, s[5]) >= 0;
+                valid &= seen.Add(string.Join("|", s, 1, 5));
+            }
+            Check(valid, "Look: styles use known values and no two are the same");
+            bool roundTrip = true;
+            for (int i = 0; i < styles.Length; i++)
+            {
+                var s = styles[i];
+                Invoke(settings, "Set", "material", s[1]);
+                Invoke(settings, "Set", "look.round", s[2]);
+                Invoke(settings, "Set", "look.clear", s[3]);
+                Invoke(settings, "Set", "dockbar.tiles", s[4] == "1");
+                Invoke(settings, "Set", "motion.feel", s[5]);
+                roundTrip &= (int)Invoke(island, "LookStyleAt") == i;
+            }
+            Invoke(settings, "Set", "look.round", "tegas");
+            Invoke(settings, "Set", "look.clear", "bening");
+            Check(roundTrip && (int)Invoke(island, "LookStyleAt") == -1, "Look: a style reads back, a mix of parts reads as your own");
+        }
+        finally
+        {
+            roundK.SetValue(null, 1f);
+            clearLevel.SetValue(null, 1);
+        }
     }
 
     static void TestMotion(Assembly asm)

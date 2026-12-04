@@ -57,9 +57,20 @@ namespace Tyg
             }
         }
 
+        // look.round: corners of cards, panel and Dock; a pill stays a pill
+        internal static volatile float RoundK = 1;
+
+        static float RoundOf(string level) { return level == "tegas" ? 0.55f : level == "bulat" ? 1.3f : 1; }
+
         float ViewRadius(View v, SizeF s)
         {
             if (UprightNow(v)) return s.Width / 2;
+            float r = CardRadius(v);
+            return r > 0 ? Math.Min(r * RoundK, Math.Min(s.Width, s.Height) / 2) : s.Height / 2;
+        }
+
+        static float CardRadius(View v)
+        {
             switch (v)
             {
                 case View.Panel:
@@ -75,7 +86,7 @@ namespace Tyg
                 case View.Mirror: return 28;
                 case View.Convert: return 26;
             }
-            return s.Height / 2;
+            return 0;
         }
 
         void DrawView(View v, float w, float h, DateTime now)
