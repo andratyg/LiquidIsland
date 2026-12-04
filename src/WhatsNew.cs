@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.2",
+                Items = new[]
+                {
+                    new[] { "Dukung Tyg lewat QRIS", "Pengaturan > Tentang kini punya QRIS Andra: pindai dari GoPay, OVO, DANA, ShopeePay, atau m-banking apa saja, atau simpan gambarnya.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.1",
                 Items = new[]
                 {
