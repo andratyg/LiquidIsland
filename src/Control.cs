@@ -428,8 +428,11 @@ namespace Tyg
             AddHit(RectangleF.Inflate(r, 4, 4), id, toggle);
             var track = new RectangleF(r.X, r.Y + r.Height / 2 - 11, 38, 22);
             p.FillRound(track, 11, Ink.Mix(p.T.Quaternary, p.T.Accent, s.Value));
-            float k = Ease.Clamp01(s.Value);
-            p.Circle(track.X + 11 + k * 16, track.Y + 11, Pressed(id) ? 8.2f : 9, Ink.Mix(p.T.Text, p.T.OnAccent, k));
+            float k = Ease.Clamp01(s.Value), kx = track.X + 11 + k * 16, kr = Pressed(id) ? 8.2f : 9;
+            // Light: a white knob with a soft edge, as on macOS; a dark knob read as "on"
+            bool light = p.T.Bg.R > 128;
+            if (light) p.Circle(kx, track.Y + 11.4f, kr + 0.8f, Color.FromArgb(34, 0, 0, 0));
+            p.Circle(kx, track.Y + 11, kr, Ink.Mix(light ? Color.White : p.T.Text, p.T.OnAccent, k));
         }
 
         bool SwitchesMoving()
