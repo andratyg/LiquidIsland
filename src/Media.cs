@@ -334,6 +334,9 @@ namespace Tyg
             }
         }
 
+        // Player corrections this small still reach lyrics; a second was visibly late
+        const double SyncToleranceMs = 250;
+
         static bool Differs(MediaInfo before, MediaInfo after)
         {
             if (before == null) return true;
@@ -343,7 +346,7 @@ namespace Tyg
                 && !(Math.Abs(before.DurationMs - after.DurationMs) > 1) && before.Sources.Length == after.Sources.Length;
             if (!sameShape) return true;
             var t = DateTime.UtcNow;
-            return !(Math.Abs(before.Position(t) - after.Position(t)) < 1000);
+            return !(Math.Abs(before.Position(t) - after.Position(t)) < SyncToleranceMs);
         }
 
         void Raise(MediaInfo info)
