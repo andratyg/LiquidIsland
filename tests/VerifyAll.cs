@@ -85,6 +85,7 @@ static class VerifyAll
             TestIslandMotion(asm);
             TestVolumeKeys(asm);
             TestNativeOsd(asm);
+            TestLyricTiming(asm);
             TestWinXMenu(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
@@ -401,6 +402,38 @@ static class VerifyAll
         Check((bool)InvokeStatic(islandType, "IsPortable", "osd.hide"), "Brightness pop-up: setting is portable");
         Check(islandType.GetMethod("ApplyNativeOsd") != null && islandType.GetMethod("StopNativeOsd", BindingFlags.Instance | BindingFlags.NonPublic) != null,
               "Brightness pop-up: the hook follows the setting and stops with the island");
+    }
+
+    static void TestLyricTiming(Assembly asm)
+    {
+        Console.WriteLine("--- Lyric timing ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Func<double, bool, double, double> wait = (w, deadline, power) => (double)InvokeStatic(islandType, "PowerWait", w, deadline, power);
+        Check(Math.Abs(wait(4.0, true, 1.5) - 4.0) < 1e-9 && Math.Abs(wait(0.8, true, 1.5) - 0.8) < 1e-9,
+              "Lyric timing: battery saver never pushes a line due in 4 s to 6 s");
+        Check(Math.Abs(wait(1 / 60.0, true, 1.5) - 1.5 / 60) < 1e-9 && Math.Abs(wait(1.0, false, 1.5) - 1.5) < 1e-9,
+              "Lyric timing: battery saver still slows frame rates and periodic ticks");
+        Check(Math.Abs(wait(4.0, true, 1) - 4.0) < 1e-9 && Math.Abs(wait(1 / 60.0, false, 1) - 1 / 60.0) < 1e-9,
+              "Lyric timing: without battery saver waits are untouched");
+
+        var infoType = asm.GetType("Tyg.MediaInfo", true);
+        var media = asm.GetType("Tyg.MediaService", true);
+        var now = DateTime.UtcNow;
+        Func<double, object> at = pos =>
+        {
+            var m = Activator.CreateInstance(infoType);
+            infoType.GetField("Present").SetValue(m, true);
+            infoType.GetField("Playing").SetValue(m, true);
+            infoType.GetField("Key").SetValue(m, "Lagu|Penyanyi|Spotify");
+            infoType.GetField("DurationMs").SetValue(m, 200000.0);
+            infoType.GetField("PositionMs").SetValue(m, pos);
+            infoType.GetField("PositionAtUtc").SetValue(m, now);
+            return m;
+        };
+        Func<object, object, bool> differs = (a, b) => (bool)InvokeStatic(media, "Differs", a, b);
+        Check(differs(at(60000), at(60400)) && differs(at(60000), at(59600)),
+              "Lyric timing: a 0.4 s correction from the player reaches the lyrics");
+        Check(!differs(at(60000), at(60100)), "Lyric timing: tiny jitter does not wake the island");
     }
 
     static void TestVolumeKeys(Assembly asm)
