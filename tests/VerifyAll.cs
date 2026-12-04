@@ -829,6 +829,10 @@ static class VerifyAll
               Field<object>(dRight, "Cmd").ToString() == "Next" &&
               Field<object>(dLeft, "Cmd").ToString() == "Prev",
             "AltTab: Shift+Tab and arrows navigate switcher items");
+        object dUp = Invoke(key, "OnKey", WM_SYSKEYDOWN, 0x26, 0x20, false, false, false, true, now.AddMilliseconds(62));
+        object dDown = Invoke(key, "OnKey", WM_SYSKEYDOWN, 0x28, 0x20, false, false, false, true, now.AddMilliseconds(64));
+        Check(Field<object>(dUp, "Cmd").ToString() == "Up" && Field<object>(dDown, "Cmd").ToString() == "Down" && Field<bool>(dUp, "Swallow"),
+            "AltTab: Up and Down arrows move between rows");
 
         object dAltUp = Invoke(key, "OnKey", WM_KEYUP, VkLAlt, 0, false, false, false, false, now.AddMilliseconds(80));
         Check(!Field<bool>(dAltUp, "Swallow") && Field<object>(dAltUp, "Cmd").ToString() == "Commit" && !GetProp<bool>(key, "MenuOpen"),
@@ -886,9 +890,41 @@ static class VerifyAll
                   GetProp<int>(card, "SelectedIndex") == 1 &&
                   GetProp<float>(card, "CapsuleWidthDip") > 1200f,
                 "AltTab: AltTabCard caps visible cards cleanly at 6 and renders offscreen");
+            Check(GetProp<int>(card, "VisibleRows") == 2 && GetProp<float>(card, "CapsuleHeightDip") > 2 * 154f,
+                "AltTab: more windows than fit in a row wrap down into a second row");
+            Invoke(card, "MoveRow", 1);
+            bool downOk = GetProp<int>(card, "SelectedIndex") == 7;
+            Invoke(card, "MoveRow", -1);
+            Check(downOk && GetProp<int>(card, "SelectedIndex") == 1, "AltTab: Down and Up move a row in the grid");
             Invoke(card, "MoveSel", 6);
             Check(GetProp<int>(card, "SelectedIndex") == 7,
                 "AltTab: AltTabCard MoveSel updates selection across scrolled overflow cards");
+
+            Func<int, int, int, int, int> rowTarget = (count, cols, cur, dir) => (int)InvokeStatic(cardType, "RowTarget", count, cols, cur, dir);
+            Check(rowTarget(8, 6, 1, 1) == 7 && rowTarget(8, 6, 3, 1) == 7 && rowTarget(8, 6, 7, 1) == 7 && rowTarget(8, 6, 7, -1) == 1 &&
+                  rowTarget(8, 6, 0, -1) == 0 && rowTarget(13, 6, 11, 1) == 12 && rowTarget(12, 6, 5, 1) == 11,
+                "AltTab: row moves land below a gap on the last card, and stop at the top and bottom");
+            Check((int)InvokeStatic(cardType, "ColumnsFor", 1536f) == 6 && (int)InvokeStatic(cardType, "ColumnsFor", 600f) == 2 &&
+                  (int)InvokeStatic(cardType, "RowsFor", 1080f) == 4 && (int)InvokeStatic(cardType, "RowsFor", 720f) == 3 && (int)InvokeStatic(cardType, "RowsFor", 200f) == 1,
+                "AltTab: up to 6 cards a row and 4 rows, fewer on small screens");
+
+            // 30 windows: 5 rows, 4 in view, the rest scroll
+            var many = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(itemType));
+            for (int i = 0; i < 30; i++)
+            {
+                var it = Activator.CreateInstance(itemType);
+                SetField(it, "Win", w1);
+                SetField(it, "Key", "key:" + i);
+                SetField(it, "AppName", "App " + i);
+                SetField(it, "Title", "Window " + i);
+                many.Add(it);
+            }
+            var bigCard = (Form)Activator.CreateInstance(cardType, island, null);
+            Invoke(bigCard, "SetupDryLayout", 1920, 1.0f, many, 0);
+            Invoke(bigCard, "SelectAt", 29);
+            Check(GetProp<int>(bigCard, "VisibleRows") == 4 && GetProp<int>(bigCard, "SelectedIndex") == 29 && GetProp<float>(bigCard, "CapsuleHeightDip") < 1080f,
+                "AltTab: rows past the screen scroll instead of growing the switcher");
+            bigCard.Dispose();
 
             // Stationary cursor during open/rise animation must not overwrite selection
             Point initCursor = Field<Point>(card, "lastCursorScreen");
