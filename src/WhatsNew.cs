@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.11",
+                Items = new[]
+                {
+                    new[] { "Island lebih mulus", "Saat kursor pergi, island dan panel mengecil kembali tanpa memantul, dan gerakannya tidak lagi tersendat.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.10",
                 Items = new[]
                 {
