@@ -436,6 +436,7 @@ namespace Tyg
             {
                 l = new TcpListener(IPAddress.Loopback, 0);
                 l.Start();
+                Native.NoInherit(l);
             }
             catch (Exception ex) { Log.Write("kulia listen: " + ex.Message); status.Text = Lang.T("Tyg tidak bisa menunggu balasan browser"); return; }
             lock (gate) { listener = l; mine = round; }

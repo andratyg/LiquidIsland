@@ -131,6 +131,7 @@ namespace Tyg
                 // No other socket may share the port
                 listener.ExclusiveAddressUse = true;
                 listener.Start();
+                Native.NoInherit(listener);
             }
             catch (Exception ex)
             {

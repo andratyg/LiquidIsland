@@ -93,6 +93,7 @@ static class VerifyAll
             TestMotion(asm);
             TestLook(asm);
             TestSingleCopy(asm);
+            TestNoInherit(asm);
             TestBatteryBolt(asm);
             TestIslandMotion(asm);
             TestVolumeKeys(asm);
@@ -1830,6 +1831,27 @@ static class VerifyAll
 
         // 5. Move or resize
         Check(!(bool)InvokeStatic(t, "ZoneResizeHit", 2) && (bool)InvokeStatic(t, "ZoneResizeHit", 10) && (bool)InvokeStatic(t, "ZoneResizeHit", 17) && !(bool)InvokeStatic(t, "ZoneResizeHit", 0), "Zones: a grab on a border or corner is a resize, not a move");
+    }
+
+    [DllImport("kernel32.dll")] static extern bool GetHandleInformation(IntPtr h, out uint flags);
+
+    static void TestNoInherit(Assembly asm)
+    {
+        Console.WriteLine("--- Listener inheritance ---");
+        var noInherit = asm.GetType("Tyg.Native", true).GetMethod("NoInherit", BindingFlags.Public | BindingFlags.Static);
+        var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        l.Start();
+        try
+        {
+            uint before, after;
+            GetHandleInformation(l.Server.Handle, out before);
+            noInherit.Invoke(null, new object[] { l });
+            GetHandleInformation(l.Server.Handle, out after);
+            // A restarted Tyg must not hold the old hook or phone port
+            Check((before & 1) == 1, "a new listening socket is inheritable (the bug NoInherit fixes)");
+            Check((after & 1) == 0, "NoInherit keeps the listening socket out of child processes");
+        }
+        finally { l.Stop(); }
     }
 
     static void TestSingleCopy(Assembly asm)
