@@ -16,9 +16,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      # Official stamp: only pushes, tags and manual runs in this repository; PRs and forks build unstamped
+      - name: Stamp official build
+        if: github.repository == 'andratyg/LiquidIsland' && github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          $line = '[assembly: System.Reflection.AssemblyMetadata("tyg.build", "andratyg/LiquidIsland@' + $env:GITHUB_SHA + '#' + $env:GITHUB_RUN_NUMBER + '")]'
+          Set-Content -Path "$env:RUNNER_TEMP\Official.cs" -Value $line -Encoding utf8
+          "STAMP=$env:RUNNER_TEMP\Official.cs" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Build Tyg.exe from source
         shell: cmd
-        run: build.cmd
+        run: build.cmd "" "%STAMP%"
       - name: Run automated tests
         shell: pwsh
         run: ./tests/verify.ps1
