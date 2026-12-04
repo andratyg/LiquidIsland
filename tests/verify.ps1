@@ -47,7 +47,7 @@ $requiredKeys = @(
     "Pintasan Win+X seperti Windows", "Alt+Tab bertingkat", "Ikon mengecas selalu terlihat",
     "Island lebih mulus", "Pop-up kecerahan Windows hilang", "Lirik tepat waktu",
     "Gerak lebih mulus", "Mode terang putih susu", "Gaya tampilan", "Mata yang bisa diajak main", "Pojok layar", "Zona jendela", "Waktu layar", "Cuaca hidup", "Aksen dari wallpaper", "Sapaan dan animasi cas", "Suara UI halus",
-    "Agen tetap tersambung sesudah pembaruan"
+    "Agen tetap tersambung sesudah pembaruan", "Dock dan Taskbar terpisah"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }

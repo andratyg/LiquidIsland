@@ -764,6 +764,8 @@ namespace Tyg
             { "Island menyapa dengan cuaca dan kelas berikutnya saat kamu kembali, dan toast baterai berkilau saat charger dicolok.", "The island greets you with the weather and your next class when you come back, and the battery toast glows when you plug in." },
             { "Suara UI halus", "Soft UI sounds" },
             { "Agen tetap tersambung sesudah pembaruan", "Agents stay connected after an update" },
+            { "Dock dan Taskbar terpisah", "Dock and Taskbar apart" },
+            { "Pengaturan Dock kini punya dua halaman: Dock untuk tampilan, perilaku, widget, dan aplikasi tersemat; Taskbar untuk pengganti taskbar, bar atas, Alt+Tab, dan gestur.", "Dock settings now have two pages: Dock for look, behaviour, widgets, and pinned apps; Taskbar for the taskbar replacement, top bar, Alt+Tab, and gestures." },
             { "Notifikasi dan persetujuan dari agen, juga HP, tidak lagi macet sesudah Tyg memperbarui diri atau dibuka ulang dari Pengaturan.", "Agent notifications and approvals, and the phone, no longer get stuck after Tyg updates itself or restarts from Settings." },
             { "Bunyi lembut untuk panel, pesan masuk, timer, dan charger. Mati bawaan, dan diam sendiri saat fokus, rapat, atau layar penuh.", "Gentle sounds for the panel, new messages, timers, and the charger. Off by default, and quiet on their own during focus, meetings, or full screen." },
             { "Gaya", "Style" },
