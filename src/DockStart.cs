@@ -20,12 +20,43 @@ namespace Tyg
         [DllImport("user32.dll")] static extern bool LockWorkStation();
         [DllImport("user32.dll")] static extern bool ExitWindowsEx(uint flags, uint reason);
         [DllImport("powrprof.dll")] static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
+        [DllImport("powrprof.dll")] static extern byte IsPwrHibernateAllowed();
 
         public static void Lock() { LockWorkStation(); }
         public static void Sleep() { SetSuspendState(false, false, false); }
         public static void SignOut() { ExitWindowsEx(0, 0); }
         public static void Restart() { Run("/r /t 0"); }
         public static void ShutDown() { Run("/s /t 0"); }
+
+        // Refused by the call: shutdown.exe tries once more
+        public static void Hibernate() { if (!SetSuspendState(true, false, false)) Run("/h"); }
+
+        // As in the Windows power menu: hibernation turned on, and Hibernate ticked in
+        // Power Options (a policy wins over the tick)
+        public static bool ShowsHibernate
+        {
+            get
+            {
+                try
+                {
+                    return ShowsHibernateFor(IsPwrHibernateAllowed() != 0,
+                        ReadShow(@"SOFTWARE\Policies\Microsoft\Windows\Explorer"),
+                        ReadShow(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FlyoutMenuSettings"));
+                }
+                catch (Exception ex) { Log.Write("hibernate check: " + ex.Message); return false; }
+            }
+        }
+
+        public static bool ShowsHibernateFor(bool allowed, int? policy, int? ticked) { return allowed && (policy ?? ticked ?? 0) != 0; }
+
+        static int? ReadShow(string path)
+        {
+            using (var k = Registry.LocalMachine.OpenSubKey(path))
+            {
+                object v = k == null ? null : k.GetValue("ShowHibernateOption");
+                return v is int ? (int?)(int)v : null;
+            }
+        }
 
         // Apps still get their chance to save or object
         static void Run(string args)
@@ -1234,6 +1265,7 @@ namespace Tyg
             {
                 var m = new ContextMenuStrip();
                 m.Items.Add(Lang.T("Tidur"), null, delegate { Done(); SessionPower.Sleep(); });
+                if (SessionPower.ShowsHibernate) m.Items.Add(Lang.T("Hibernasi"), null, delegate { Done(); SessionPower.Hibernate(); });
                 m.Items.Add(Lang.T("Mulai ulang"), null, delegate { Done(); SessionPower.Restart(); });
                 m.Items.Add(Lang.T("Matikan"), null, delegate { Done(); SessionPower.ShutDown(); });
                 ShowMenu(m);
