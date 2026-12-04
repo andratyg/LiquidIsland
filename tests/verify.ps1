@@ -45,7 +45,7 @@ $requiredKeys = @(
     "Tombol volume", "Pop-up kecerahan Windows", "Disembunyikan, HUD Tyg yang tampil",
     "Pop-up volume Windows hilang", "Taskbar Windows tetap tersembunyi", "Mulai otomatis lebih awet",
     "Pintasan Win+X seperti Windows", "Alt+Tab bertingkat", "Ikon mengecas selalu terlihat",
-    "Island lebih mulus", "Pop-up kecerahan Windows hilang", "Lirik tepat waktu",
+    "Island lebih mulus", "Pop-up kecerahan Windows hilang", "Lirik tepat waktu", "Dukung Tyg", "Tampilkan QRIS", "Simpan gambar", "Dukung Tyg lewat QRIS",
     "Gerak lebih mulus", "Mode terang putih susu", "Gaya tampilan", "Mata yang bisa diajak main", "Pojok layar", "Zona jendela", "Waktu layar", "Cuaca hidup", "Aksen dari wallpaper", "Sapaan dan animasi cas", "Suara UI halus",
     "Agen tetap tersambung sesudah pembaruan", "Dock dan Taskbar terpisah"
 )

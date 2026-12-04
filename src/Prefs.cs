@@ -1654,6 +1654,10 @@ namespace Tyg
                         add(maker);
                         add(Row("GitHub", "@andratyg · " + Lang.T("kode Tyg dan proyek lainnya"), Button(Lang.T("Buka profil"), false, delegate { OpenUrl("https://github.com/andratyg"); })));
                         add(Row(Lang.T("Portofolio"), "naraandratyaga.my.id", Button(Lang.T("Buka"), false, delegate { OpenUrl("https://www.naraandratyaga.my.id/"); })));
+                        cap(Lang.T("Dukung Tyg"));
+                        var support = Row("QRIS", Lang.T("Traktir Andra lewat GoPay, OVO, DANA, ShopeePay, atau m-banking"), Button(Lang.T("Tampilkan QRIS"), true, delegate { using (var w = new QrisWindow()) w.ShowDialog(this); }));
+                        support.Glyph = '';
+                        add(support);
                         break;
                 }
                 flush();

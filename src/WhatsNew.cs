@@ -20,10 +20,18 @@ namespace Tyg
         {
             new Note
             {
-                Version = "3.0.2",
+                Version = "3.0.3",
                 Items = new[]
                 {
                     new[] { "Dock dan Taskbar terpisah", "Pengaturan Dock kini punya dua halaman: Dock untuk tampilan, perilaku, widget, dan aplikasi tersemat; Taskbar untuk pengganti taskbar, bar atas, Alt+Tab, dan gestur.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "3.0.2",
+                Items = new[]
+                {
+                    new[] { "Dukung Tyg lewat QRIS", "Pengaturan > Tentang kini punya QRIS Andra: pindai dari GoPay, OVO, DANA, ShopeePay, atau m-banking apa saja, atau simpan gambarnya.", "" },
                 },
             },
             new Note
