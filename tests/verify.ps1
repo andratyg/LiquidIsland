@@ -83,6 +83,7 @@ $checkFiles = @(
     "src\Thermal.cs",
     "src\Temp.cs",
     "src\VolKeys.cs",
+    "src\MenuKeys.cs",
     "src\Base.cs",
     "src\DictPark.cs",
     "src\Dock.cs",

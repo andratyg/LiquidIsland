@@ -1087,6 +1087,7 @@ namespace Tyg
                 m.Items.Add(new ToolStripSeparator());
                 m.Items.Add(Lang.T("Kunci"), null, delegate { SessionPower.Lock(); });
                 m.Items.Add(Lang.T("Tidur"), null, delegate { SessionPower.Sleep(); });
+                if (SessionPower.ShowsHibernate) m.Items.Add(Lang.T("Hibernasi"), null, delegate { SessionPower.Hibernate(); });
                 m.Items.Add(Lang.T("Mulai ulang"), null, delegate { SessionPower.Restart(); });
                 m.Items.Add(Lang.T("Matikan"), null, delegate { SessionPower.ShutDown(); });
                 m.Items.Add(new ToolStripSeparator());

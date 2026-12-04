@@ -83,6 +83,7 @@ static class VerifyAll
             TestTouchpad(asm);
             TestBatteryBolt(asm);
             TestVolumeKeys(asm);
+            TestWinXMenu(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -439,6 +440,37 @@ static class VerifyAll
         };
         Check(boltLight("Dark", 0.1f) > 120 && boltLight("Paper", 0.1f) > 120, "Battery: charging bolt stands out over a nearly empty battery, dark and light");
         Check(boltLight("Dark", 0.95f) > 60 && boltLight("Paper", 0.95f) > 60, "Battery: charging bolt stays cut out of a full bar");
+    }
+
+    static void TestWinXMenu(Assembly asm)
+    {
+        Console.WriteLine("--- Win+X menu ---");
+        var power = asm.GetType("Tyg.SessionPower", true);
+        Func<bool, int?, int?, bool> shows = (allowed, policy, ticked) => (bool)InvokeStatic(power, "ShowsHibernateFor", allowed, policy, ticked);
+        Check(shows(true, null, 1) && shows(true, 1, 0) && !shows(true, null, null) && !shows(true, 0, 1) && !shows(false, 1, 1),
+              "Win+X: Hibernate shows only when hibernation is on and ticked in Power Options (policy wins)");
+        bool live = (bool)power.GetProperty("ShowsHibernate").GetValue(null, null);
+        Check(true, "Win+X: hibernate check reads this PC without error");
+        Console.WriteLine("  hibernate in power menu here: " + live);
+
+        var keys = asm.GetType("Tyg.MenuKeys", true);
+        var menu = (ContextMenuStrip)Activator.CreateInstance(asm.GetType("Tyg.KeyMenu", true), true);
+        string clicked = "";
+        // Set is generic: call it through the closed method
+        var set = keys.GetMethod("Set").MakeGenericMethod(typeof(ToolStripMenuItem));
+        Func<string, char, ToolStripMenuItem> keyed = (text, key) => (ToolStripMenuItem)set.Invoke(null, new object[] { new ToolStripMenuItem(text, null, delegate { clicked += key; }), key });
+        menu.Items.Add(keyed("Terminal", 'i'));
+        var sub = keyed("Matikan atau keluar", 'U');
+        sub.DropDownItems.Add(keyed("Matikan", 'U'));
+        sub.DropDownItems.Add(keyed("Hibernasi", 'H'));
+        menu.Items.Add(sub);
+        Func<Keys, object> find = k => InvokeStatic(keys, "Find", menu.Items, k);
+        Check(find(Keys.I) == menu.Items[0] && find(Keys.U) == sub && sub.ShortcutKeyDisplayString == "U" && menu.Items[0].Tag is char && (char)menu.Items[0].Tag == 'I',
+              "Win+X: letters find their item, case-free, and show at the right");
+        Check(find(Keys.U | Keys.Shift) == null && find(Keys.Q) == null && find(Keys.F24) == null, "Win+X: other keys and Shift+letter stay with the menu");
+        Check((bool)InvokeStatic(keys, "Press", menu, Keys.I) && clicked == "i", "Win+X: a letter runs its item");
+        Check(InvokeStatic(keys, "Find", sub.DropDownItems, Keys.H) == sub.DropDownItems[1], "Win+X: letters work inside the power submenu (U, then H)");
+        menu.Dispose();
     }
 
     static void TestNotes(Assembly asm, string expectedTygDir)
@@ -865,6 +897,10 @@ static class VerifyAll
               Field<object>(dRight, "Cmd").ToString() == "Next" &&
               Field<object>(dLeft, "Cmd").ToString() == "Prev",
             "AltTab: Shift+Tab and arrows navigate switcher items");
+        object dUp = Invoke(key, "OnKey", WM_SYSKEYDOWN, 0x26, 0x20, false, false, false, true, now.AddMilliseconds(62));
+        object dDown = Invoke(key, "OnKey", WM_SYSKEYDOWN, 0x28, 0x20, false, false, false, true, now.AddMilliseconds(64));
+        Check(Field<object>(dUp, "Cmd").ToString() == "Up" && Field<object>(dDown, "Cmd").ToString() == "Down" && Field<bool>(dUp, "Swallow"),
+            "AltTab: Up and Down arrows move between rows");
 
         object dAltUp = Invoke(key, "OnKey", WM_KEYUP, VkLAlt, 0, false, false, false, false, now.AddMilliseconds(80));
         Check(!Field<bool>(dAltUp, "Swallow") && Field<object>(dAltUp, "Cmd").ToString() == "Commit" && !GetProp<bool>(key, "MenuOpen"),
@@ -922,9 +958,41 @@ static class VerifyAll
                   GetProp<int>(card, "SelectedIndex") == 1 &&
                   GetProp<float>(card, "CapsuleWidthDip") > 1200f,
                 "AltTab: AltTabCard caps visible cards cleanly at 6 and renders offscreen");
+            Check(GetProp<int>(card, "VisibleRows") == 2 && GetProp<float>(card, "CapsuleHeightDip") > 2 * 154f,
+                "AltTab: more windows than fit in a row wrap down into a second row");
+            Invoke(card, "MoveRow", 1);
+            bool downOk = GetProp<int>(card, "SelectedIndex") == 7;
+            Invoke(card, "MoveRow", -1);
+            Check(downOk && GetProp<int>(card, "SelectedIndex") == 1, "AltTab: Down and Up move a row in the grid");
             Invoke(card, "MoveSel", 6);
             Check(GetProp<int>(card, "SelectedIndex") == 7,
                 "AltTab: AltTabCard MoveSel updates selection across scrolled overflow cards");
+
+            Func<int, int, int, int, int> rowTarget = (count, cols, cur, dir) => (int)InvokeStatic(cardType, "RowTarget", count, cols, cur, dir);
+            Check(rowTarget(8, 6, 1, 1) == 7 && rowTarget(8, 6, 3, 1) == 7 && rowTarget(8, 6, 7, 1) == 7 && rowTarget(8, 6, 7, -1) == 1 &&
+                  rowTarget(8, 6, 0, -1) == 0 && rowTarget(13, 6, 11, 1) == 12 && rowTarget(12, 6, 5, 1) == 11,
+                "AltTab: row moves land below a gap on the last card, and stop at the top and bottom");
+            Check((int)InvokeStatic(cardType, "ColumnsFor", 1536f) == 6 && (int)InvokeStatic(cardType, "ColumnsFor", 600f) == 2 &&
+                  (int)InvokeStatic(cardType, "RowsFor", 1080f) == 4 && (int)InvokeStatic(cardType, "RowsFor", 720f) == 3 && (int)InvokeStatic(cardType, "RowsFor", 200f) == 1,
+                "AltTab: up to 6 cards a row and 4 rows, fewer on small screens");
+
+            // 30 windows: 5 rows, 4 in view, the rest scroll
+            var many = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(itemType));
+            for (int i = 0; i < 30; i++)
+            {
+                var it = Activator.CreateInstance(itemType);
+                SetField(it, "Win", w1);
+                SetField(it, "Key", "key:" + i);
+                SetField(it, "AppName", "App " + i);
+                SetField(it, "Title", "Window " + i);
+                many.Add(it);
+            }
+            var bigCard = (Form)Activator.CreateInstance(cardType, island, null);
+            Invoke(bigCard, "SetupDryLayout", 1920, 1.0f, many, 0);
+            Invoke(bigCard, "SelectAt", 29);
+            Check(GetProp<int>(bigCard, "VisibleRows") == 4 && GetProp<int>(bigCard, "SelectedIndex") == 29 && GetProp<float>(bigCard, "CapsuleHeightDip") < 1080f,
+                "AltTab: rows past the screen scroll instead of growing the switcher");
+            bigCard.Dispose();
 
             // Stationary cursor during open/rise animation must not overwrite selection
             Point initCursor = Field<Point>(card, "lastCursorScreen");
