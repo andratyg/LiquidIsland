@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.1",
+                Items = new[]
+                {
+                    new[] { "Agen tetap tersambung sesudah pembaruan", "Notifikasi dan persetujuan dari agen, juga HP, tidak lagi macet sesudah Tyg memperbarui diri atau dibuka ulang dari Pengaturan.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.0",
                 Items = new[]
                 {
