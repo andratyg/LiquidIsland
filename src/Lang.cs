@@ -1102,6 +1102,8 @@ namespace Tyg
             { "HUD saat layout keyboard berganti", "HUD when the keyboard layout changes" },
             { "Tombol volume", "Volume keys" },
             { "HUD Tyg menggantikan pop-up volume Windows", "Tyg's HUD replaces the Windows volume pop-up" },
+            { "Pop-up kecerahan Windows", "Windows brightness pop-up" },
+            { "Disembunyikan, HUD Tyg yang tampil", "Hidden; Tyg's HUD shows instead" },
             { "pandang jauh 20 detik", "look far for 20 seconds" },
             { "sesi agen baru memakainya", "new agent sessions use it" },
             { "terhubung", "connected" },

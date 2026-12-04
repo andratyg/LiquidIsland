@@ -70,6 +70,7 @@ namespace Tyg
             media.Start();
             volume.Start();
             ApplyVolumeKeys();
+            ApplyNativeOsd();
             net.Start();
             privacy.Start();
             notifWatcher.Enabled = NotifOn;

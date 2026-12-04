@@ -36,7 +36,7 @@ $requiredKeys = @(
     "Perbaikan sakelar Bar atas di Pengaturan", "Pembaruan langsung ke rilis terbaru",
     "Stabilitas ikon & kursor Alt+Tab", "Pengelompokan Alt+Tab", "Per jendela", "Per aplikasi",
     "Gestur 3 jari touchpad", "Geser kiri atau kanan untuk ganti jendela, atas untuk semua jendela, bawah untuk desktop",
-    "Suhu laptop", "Peringatan panas berlebih", "Tombol volume", "Siklus fokus dan penjaga fokus", "Gambar dari browser",
+    "Suhu laptop", "Peringatan panas berlebih", "Tombol volume", "Pop-up kecerahan Windows", "Disembunyikan, HUD Tyg yang tampil", "Siklus fokus dan penjaga fokus", "Gambar dari browser",
     "Pop-up volume Windows hilang", "Taskbar Windows tetap tersembunyi", "Mulai otomatis lebih awet",
     "Pintasan Win+X seperti Windows", "Alt+Tab bertingkat", "Ikon mengecas selalu terlihat",
     "Island lebih mulus"
