@@ -751,7 +751,7 @@ namespace Tyg
             {
                 Tune(a.Grow, 900, 0.82f);
                 Tune(a.Show, 260, 0.8f);
-                Tune(a.Dot, 340, 0.78f);
+                Tune(a.Dot, 340, 0.84f);
                 Tune(a.X, 300, 0.82f);
             }
 

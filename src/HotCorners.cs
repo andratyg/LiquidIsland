@@ -173,7 +173,7 @@ namespace Tyg
     sealed class CornerRipple : Form
     {
         const float Seconds = 0.45f, StillSeconds = 0.3f, SizeDip = 110;
-        readonly System.Windows.Forms.Timer frames = new System.Windows.Forms.Timer { Interval = 16 };
+        readonly Island.PacedTimer frames = new Island.PacedTimer();
         readonly Stopwatch clock = new Stopwatch();
         DibCanvas surface;
         Bitmap canvas;

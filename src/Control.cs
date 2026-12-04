@@ -423,7 +423,7 @@ namespace Tyg
         void Switch(RectangleF r, string id, bool on, Action toggle)
         {
             Spring s;
-            if (!switches.TryGetValue(id, out s)) { s = new Spring(on ? 1 : 0, 520, 30, 0.004f); Tune(s, 520, 0.66f); switches[id] = s; }
+            if (!switches.TryGetValue(id, out s)) { s = new Spring(on ? 1 : 0, 520, 30, 0.004f); Springs.Control(s); switches[id] = s; }
             s.Target = on ? 1 : 0;
             AddHit(RectangleF.Inflate(r, 4, 4), id, toggle);
             var track = new RectangleF(r.X, r.Y + r.Height / 2 - 11, 38, 22);

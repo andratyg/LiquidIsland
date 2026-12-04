@@ -313,6 +313,45 @@ namespace Tyg
             catch (Exception ex) { Log.Write("warm chrome: " + ex.Message); }
         }
 
+        // Compile the island's drawing code in the background so no first open waits on the JIT.
+        // A first hover used to spend 15 to 20 ms compiling view, surface and edge code.
+        // Only the island and its paint helpers: the whole app costs 10 MB of code for little gain.
+        static readonly Type[] JitTypes = { typeof(Island), typeof(Painter), typeof(Ink), typeof(Tone), typeof(Spring), typeof(Springs), typeof(Ease), typeof(Anim) };
+
+        static void WarmJit()
+        {
+            var t = new System.Threading.Thread(() =>
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                int n = 0;
+                const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;
+                try
+                {
+                    foreach (var type in JitTypes)
+                    {
+                        if (type.ContainsGenericParameters) continue;
+                        foreach (var m in type.GetMethods(all))
+                        {
+                            if (m.IsAbstract || m.ContainsGenericParameters || (m.Attributes & System.Reflection.MethodAttributes.PinvokeImpl) != 0) continue;
+                            try { System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(m.MethodHandle); n++; }
+                            catch (Exception) { }
+                        }
+                        foreach (var c in type.GetConstructors(all))
+                        {
+                            if (c.IsStatic) continue;
+                            try { System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(c.MethodHandle); n++; }
+                            catch (Exception) { }
+                        }
+                    }
+                }
+                catch (Exception ex) { Log.Write("warm jit: " + ex.Message); }
+                Log.Write("warm jit " + n + " methods " + watch.ElapsedMilliseconds + "ms");
+            // Normal priority on purpose: a starved thread can hold a JIT lock the UI thread needs
+            }) { IsBackground = true, Name = "warm jit" };
+            t.Start();
+        }
+
         // Bake tab icons before the panel opens
         void WarmTabs()
         {

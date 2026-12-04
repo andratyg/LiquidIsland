@@ -18,7 +18,7 @@ namespace Tyg
         IntPtr zoneHook;
         Native.WinEventProc zoneProc;
         readonly System.Windows.Forms.Timer zoneTimer = new System.Windows.Forms.Timer { Interval = 16 };
-        readonly System.Windows.Forms.Timer zoneFitTimer = new System.Windows.Forms.Timer { Interval = 15 };
+        readonly Island.PacedTimer zoneFitTimer = new Island.PacedTimer();
         bool zoneWired;
         IntPtr zoneWnd, zoneFitWnd;
         int zonePick = -1;
@@ -271,7 +271,7 @@ namespace Tyg
     sealed class ZoneOverlay : Form
     {
         const float FadeMs = 120, PickMs = 140;
-        readonly System.Windows.Forms.Timer frames = new System.Windows.Forms.Timer { Interval = 16 };
+        readonly Island.PacedTimer frames = new Island.PacedTimer();
         readonly Stopwatch clock = new Stopwatch();
         DibCanvas surface;
         Bitmap canvas;

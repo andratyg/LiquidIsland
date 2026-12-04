@@ -100,7 +100,7 @@ namespace Tyg
             readonly Label count = new Label(), title = new Label(), body = new Label();
             readonly KitButton next = new KitButton(), back = new KitButton(), skip = new KitButton();
             readonly System.Windows.Forms.Timer watch = new System.Windows.Forms.Timer { Interval = 200 };
-            readonly System.Windows.Forms.Timer glide = new System.Windows.Forms.Timer { Interval = 15 };
+            readonly Island.PacedTimer glide = new Island.PacedTimer();
             int at;
             DateTime doneSince = DateTime.MinValue;
             Point target, from;

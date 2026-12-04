@@ -78,7 +78,8 @@ namespace Tyg
     // Shared tick for Kit controls; stops when idle
     static class KitMotion
     {
-        static readonly Timer timer = new Timer { Interval = 15 };
+        // Refresh-paced: a 15 ms Timer lands on the 15.6 ms grid and stutters
+        static readonly Island.PacedTimer timer = new Island.PacedTimer();
         static readonly List<Func<float, bool>> live = new List<Func<float, bool>>();
         static DateTime last;
 
@@ -226,7 +227,8 @@ namespace Tyg
         protected override void OnKeyUp(KeyEventArgs e) { if (KitInk.ByMouse) { KitInk.ByMouse = false; Invalidate(); } base.OnKeyUp(e); }
 
         // Knob springs; press stretches it
-        readonly Spring knob = new Spring(0, 420, 31, 0.002f);
+        // Springs.Control: 0.26 s, damping 0.9 (k = (2 pi / 0.26)^2, d = 2 * 0.9 * sqrt(k))
+        readonly Spring knob = new Spring(0, 584, 43.5f, 0.002f);
         readonly Glide press = new Glide(0.05f), hover = new Glide(0.08f), ena = new Glide(0.09f);
         readonly Func<float, bool> step;
 
@@ -808,7 +810,7 @@ namespace Tyg
             if (Modal) foreach (Form f in Application.OpenForms) if (f is IAlwaysUsable && f.IsHandleCreated) EnableWindow(f.Handle, true);
             if (Opacity >= 1) return;
             var start = DateTime.UtcNow;
-            var fade = new Timer { Interval = 15 };
+            var fade = new Island.PacedTimer();
             fade.Tick += delegate
             {
                 double k = Math.Min(1, (DateTime.UtcNow - start).TotalMilliseconds / 160);
@@ -828,7 +830,7 @@ namespace Tyg
             leaving = true;
             double from = Opacity;
             var start = DateTime.UtcNow;
-            var fade = new Timer { Interval = 15 };
+            var fade = new Island.PacedTimer();
             fade.Tick += delegate
             {
                 if (IsDisposed) { fade.Stop(); fade.Dispose(); return; }

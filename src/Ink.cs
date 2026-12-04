@@ -748,6 +748,21 @@ namespace Tyg
         public const float BouncyResponse = 0.42f, BouncyDamping = 0.75f;
         public const float InteractiveResponse = 0.16f, InteractiveDamping = 0.86f;
 
+        // macOS-style motion: shapes glide with a hint of give, controls never wobble.
+        // Damping under 0.75 read as jelly; these stay between 0.78 and 0.9.
+        // Morph: the island and panels changing size
+        public const float MorphLead = 0.36f, MorphTrail = 0.44f, MorphDamping = 0.84f;
+        // Pop: something new appearing (bubble, badge, dot)
+        public const float PopResponse = 0.40f, PopDamping = 0.78f;
+        // Settle: position and corner radius catching up
+        public const float SettleResponse = 0.36f, SettleDamping = 0.88f;
+        // Control: switches, segments, knobs
+        public const float ControlResponse = 0.26f, ControlDamping = 0.9f;
+
+        public static void Pop(Spring s) { Tune(s, PopResponse, PopDamping); }
+        public static void Settle(Spring s) { Tune(s, SettleResponse, SettleDamping); }
+        public static void Control(Spring s) { Tune(s, ControlResponse, ControlDamping); }
+
         public static void Tune(Spring s, float response, float damping)
         {
             float w = (float)(2 * Math.PI / Math.Max(0.05f, Anim.Response(response)));

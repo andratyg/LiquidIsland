@@ -206,7 +206,7 @@ namespace Tyg
         }
 
         // Timer look-alike on the vsync pacer
-        sealed class PacedTimer
+        internal sealed class PacedTimer
         {
             static readonly int Msg = Taskbar.RegisterWindowMessage("TygPacedTick");
             static Sink sink;
@@ -273,6 +273,7 @@ namespace Tyg
             readonly AutoResetEvent wake = new AutoResetEvent(false);
             volatile bool run = true, want;
             int posted;
+            readonly VBlank.Port port = new VBlank.Port();
 
             public DockPacer(IntPtr hwnd, int msg)
             {
@@ -309,7 +310,8 @@ namespace Tyg
                 while (run)
                 {
                     if (!want) { wake.WaitOne(); continue; }
-                    if (Native.DwmFlush() != 0) Thread.Sleep(15);
+                    // Kernel vblank first; DwmFlush sleeps through refreshes more often
+                    if (!port.WaitFor(hwnd) && Native.DwmFlush() != 0) Thread.Sleep(15);
                     double now = sw.Elapsed.TotalMilliseconds;
                     if (now - last < 12) continue;
                     if (Interlocked.CompareExchange(ref posted, 1, 0) != 0) continue;

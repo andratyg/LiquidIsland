@@ -90,6 +90,7 @@ static class VerifyAll
             TestCorners(asm);
             TestScreenTime(asm);
             TestZones(asm);
+            TestMotion(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -1578,6 +1579,41 @@ static class VerifyAll
 
         // 5. Move or resize
         Check(!(bool)InvokeStatic(t, "ZoneResizeHit", 2) && (bool)InvokeStatic(t, "ZoneResizeHit", 10) && (bool)InvokeStatic(t, "ZoneResizeHit", 17) && !(bool)InvokeStatic(t, "ZoneResizeHit", 0), "Zones: a grab on a border or corner is a resize, not a move");
+    }
+
+    static void TestMotion(Assembly asm)
+    {
+        Console.WriteLine("--- Motion ---");
+        var springs = asm.GetType("Tyg.Springs", true);
+        Func<string, float> c = n => (float)springs.GetField(n, BindingFlags.Public | BindingFlags.Static).GetValue(null);
+        Func<float, float, float, float> progress = (t, r, d) => (float)InvokeStatic(springs, "Progress", t, r, d);
+        // Default feel, motion not reduced, whatever this machine says
+        var anim = asm.GetType("Tyg.Anim", true);
+        anim.GetField("Reduced").SetValue(null, false);
+        anim.GetField("Pace").SetValue(null, 1f);
+        anim.GetField("Bounce").SetValue(null, 1f);
+
+        // 1. No token wobbles like jelly
+        string[] damp = { "MorphDamping", "PopDamping", "SettleDamping", "ControlDamping" };
+        bool calm = true;
+        foreach (var n in damp) if (c(n) < 0.78f || c(n) > 1f) calm = false;
+        Check(calm, "Motion: every token damps between 0.78 and 1");
+
+        // 2. Overshoot stays a hint: under 4% for a morph, none past 1% for a control
+        float peakMorph = 0, peakControl = 0;
+        for (float t = 0; t < 1.5f; t += 0.005f)
+        {
+            peakMorph = Math.Max(peakMorph, progress(t, c("MorphLead"), c("MorphDamping")));
+            peakControl = Math.Max(peakControl, progress(t, c("ControlResponse"), c("ControlDamping")));
+        }
+        Check(peakMorph > 1.001f && peakMorph < 1.04f, "Motion: a morph overshoots a little, under 4%");
+        Check(peakControl < 1.01f, "Motion: a switch does not visibly overshoot");
+
+        // 3. The leading axis lands before the trailing one
+        Check(progress(0.2f, c("MorphLead"), c("MorphDamping")) > progress(0.2f, c("MorphTrail"), c("MorphDamping")), "Motion: the leading axis of a morph moves first");
+
+        // 4. Settled well inside half a second
+        Check(Math.Abs(1 - progress(0.5f, c("ControlResponse"), c("ControlDamping"))) < 0.02f, "Motion: a switch has settled by half a second");
     }
 
     static void TestUiSound(Assembly asm)

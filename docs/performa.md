@@ -12,6 +12,21 @@ Ringan. Island tidak menggambar apa pun selama tidak ada yang bergerak; bagian k
 
 Persen CPU dihitung terhadap satu core; Task Manager membaginya lagi dengan jumlah thread, jadi angka di sana lebih kecil. Sejak 2.2, bagian yang hidup digambar tepat pada refresh layar, tanpa frame kosong di antaranya, jadi musik sekitar sepertiga lebih ringan. Di 2.5, visualizer turun ke 24 kali per detik dan penangkap suaranya hanya bangun sekali per frame. Diukur 2 November 2026 dengan menghitung siklus CPU, 2.5 dan 2.4 berjalan berdampingan: musik dengan visualizer 7% lebih ringan, island diam dengan musik 10% lebih ringan, panel terbuka sama, memori selisih 1 MB. Sambungan HP mati sampai dinyalakan; selama menyala, Tyg hanya menunggu pesan dari HP.
 
+## 3.0: Gerak
+
+Diukur 4 Desember 2026, panel dibuka dan ditutup tiga kali dengan kursor, `TYG_FPS=1` tanpa `TYG_DUMP`, di layar 60 Hz.
+
+| Kondisi | Frame telat (lebih dari 25 ms) | Jeda terburuk |
+|---|---|---|
+| Jam lama (`DwmFlush`) | 1,4 sampai 3,4% | 32 sampai 46 ms |
+| Jam vblank monitor | 0,4% | 25 ms |
+
+`DwmFlush` kadang tidur melewati dua refresh. Island sekarang menunggu vblank monitor lewat driver (`D3DKMTWaitForVerticalBlankEvent`) di thread terpisah, dengan `DwmFlush` sebagai cadangan; `TYG_VSYNC=dwm` mengembalikan jam lama. Dock, Alt-Tab, kontrol Pengaturan, fade jendela, zona, dan pojok layar kini juga berdetak per refresh, bukan dengan timer 15 ms yang jatuh di kisi 15,6 ms dan tersendat.
+
+Kode gambar island dikompilasi di belakang sekitar tiga detik setelah Tyg menyala (2.096 method, sekitar 1,3 detik di satu core). Hover pertama tidak lagi menunggu JIT 15 sampai 20 ms. Hanya island dan pembantu gambarnya yang dipanaskan; seluruh aplikasi menambah memori 10 MB dengan manfaat kecil.
+
+Kurva gerak mengikuti gaya macOS: ukuran island memakai damping 0,84 (sebelumnya 0,75), switch dan segmen 0,9 tanpa pantulan, gelembung 0,78. Peregangan "jelly" saat bergerak tinggal separuh.
+
 ## 3.0: Alt-Tab
 
 Diukur 3 Desember 2026 di laptop yang sama dengan `tests/perf-alttab.ps1`: Alt+Tab dikirim dengan SendInput, 30 putaran per kondisi, Tyg uji di `TYG_DIR` terpisah. Waktunya dari tombol ditekan sampai kartu tampil, ujung ke ujung. Sebelum dan sesudah diukur berurutan di sesi yang sama:

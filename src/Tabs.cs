@@ -496,7 +496,7 @@ namespace Tyg
                 else
                 {
                     // Liquid: a touch of overshoot
-                    Tune(tabMorph, 300, 0.74f);
+                    Springs.Tune(tabMorph, 0.36f, 0.84f);
                     tabMorph.Snap(0);
                     tabMorph.Target = 1;
                 }

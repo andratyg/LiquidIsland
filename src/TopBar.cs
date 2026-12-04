@@ -156,7 +156,7 @@ namespace Tyg
             int edgeHits, awayMs;
             readonly Stopwatch slideClock = new Stopwatch();
             readonly System.Windows.Forms.Timer edge = new System.Windows.Forms.Timer { Interval = 100 };
-            readonly System.Windows.Forms.Timer slider = new System.Windows.Forms.Timer { Interval = 15 };
+            readonly Island.PacedTimer slider = new Island.PacedTimer();
             Native.WinEventProc onMoved;
             IntPtr movedHook;
 

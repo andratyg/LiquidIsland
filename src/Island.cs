@@ -283,7 +283,7 @@ namespace Tyg
             SyncZones();
             EnsureDisc(64);
             var warm = new WinTimer { Interval = 2500 };
-            warm.Tick += delegate { warm.Stop(); warm.Dispose(); WarmUp(); WarmTabs(); TrimSoon(); };
+            warm.Tick += delegate { warm.Stop(); warm.Dispose(); WarmUp(); WarmTabs(); WarmJit(); TrimSoon(); };
             warm.Start();
             ReadPower();
             CheckFullscreen();
@@ -331,6 +331,7 @@ namespace Tyg
             SafeShut(StopCorners, "corners");
             SafeShut(StopScreenTime, "screen time");
             SafeShut(StopZones, "zones");
+            SafeShut(vblank.Dispose, "vblank");
             SafeShut(Perf.Flush, "perf");
             SafeShut(() => CleanShots(true), "shots");
             SafeShut(CloseMirror, "mirror");
@@ -651,9 +652,9 @@ namespace Tyg
             // Jelly: leading axis moves first
             bool growing = size.Width > sw.Value + 1;
             // Into the sliver without a bounce
-            float zeta = current == View.Mini ? 0.95f : 0.75f;
-            Tune(sw, growing ? 300 : 190, zeta);
-            Tune(sh, growing ? 190 : 300, zeta);
+            float zeta = current == View.Mini ? 0.95f : Springs.MorphDamping;
+            Springs.Tune(sw, growing ? Springs.MorphLead : Springs.MorphTrail, zeta);
+            Springs.Tune(sh, growing ? Springs.MorphTrail : Springs.MorphLead, zeta);
             sw.Target = size.Width;
             sh.Target = size.Height;
             GrowCanvas();
@@ -711,6 +712,33 @@ namespace Tyg
         static readonly bool fpsLog = Environment.GetEnvironmentVariable("TYG_FPS") == "1";
         int fpsFrames, gcSeen;
         double fpsStart, renderMs, worstMs;
+        // Gaps between frames while something moves: the smoothness the eye sees
+        int motionGaps, motionLate;
+        double motionPrevMs, motionGapMs, motionWorstMs;
+        // Late gaps split into frame work, vsync wait and time outside the loop
+        double frameStartMs, flushStartMs, flushEndMs;
+        string lateNote = "";
+
+        void CountMotion(int mode)
+        {
+            if (!fpsLog) return;
+            double now = clock.Elapsed.TotalMilliseconds;
+            if (mode == Motion && motionPrevMs > 0)
+            {
+                double gap = now - motionPrevMs;
+                motionGaps++;
+                motionGapMs += gap;
+                // More than one and a half refreshes at 60 Hz: a frame was missed
+                if (gap > 25)
+                {
+                    motionLate++;
+                    double work = now - frameStartMs, flush = flushEndMs - flushStartMs, outside = frameStartMs - flushEndMs;
+                    if (lateNote.Length < 300) lateNote += " [" + gap.ToString("0") + "=w" + work.ToString("0") + "/f" + flush.ToString("0") + "/o" + outside.ToString("0") + "]";
+                }
+                motionWorstMs = Math.Max(motionWorstMs, gap);
+            }
+            motionPrevMs = mode == Motion ? now : 0;
+        }
 
         void CountFrame(double t, double ms)
         {
@@ -731,7 +759,12 @@ namespace Tyg
             if (t - fpsStart < 2) return;
             if (fpsStart > 0)
                 Log.Write("fps " + (fpsFrames / (t - fpsStart)).ToString("0.0") + " render " + (renderMs / Math.Max(1, fpsFrames)).ToString("0.00") + "ms worst " +
-                          worstMs.ToString("0.0") + "ms " + current + (Moving(DateTime.UtcNow) ? " moving " : " ") + Prof.Dump(fpsFrames) + LiveStats(t - fpsStart));
+                          worstMs.ToString("0.0") + "ms " + current + (Moving(DateTime.UtcNow) ? " moving " : " ") + Prof.Dump(fpsFrames) + LiveStats(t - fpsStart) +
+                (motionGaps > 0 ? " | motion gaps " + motionGaps + " avg " + (motionGapMs / motionGaps).ToString("0.0") + "ms late " + motionLate + " worst " + motionWorstMs.ToString("0.0") + "ms" : ""));
+            if (lateNote.Length > 0) Log.Write("late" + lateNote);
+            lateNote = "";
+            motionGaps = motionLate = 0;
+            motionGapMs = motionWorstMs = 0;
             fpsFrames = 0;
             renderMs = 0;
             worstMs = 0;
@@ -741,14 +774,14 @@ namespace Tyg
         // Raw springs follow motion.feel too
         void Retune()
         {
-            Tune(sr, 300, 0.75f);
-            Tune(bubble, 170, 0.58f);
-            Tune(topGap, 380, 0.62f);
-            Tune(batteryFill, 90, 0.63f);
-            Tune(vinylOut, 110, 0.62f);
-            Tune(classSegX, 420, 0.83f);
-            Tune(shelfSegX, 420, 0.83f);
-            foreach (var s in switches.Values) Tune(s, 520, 0.66f);
+            Springs.Settle(sr);
+            Springs.Pop(bubble);
+            Springs.Tune(topGap, 0.32f, 0.8f);
+            Springs.Tune(batteryFill, 0.62f, 0.9f);
+            Springs.Tune(vinylOut, 0.56f, 0.86f);
+            Springs.Control(classSegX);
+            Springs.Control(shelfSegX);
+            foreach (var s in switches.Values) Springs.Control(s);
             if (dockWin != null) dockWin.Changed();
         }
 
@@ -763,24 +796,32 @@ namespace Tyg
         // One frame per vsync while moving
 
         const int Stopped = 0, Ambient = 1, Motion = 2, Paced = 3;
+        readonly VBlank vblank = new VBlank();
+        // TYG_VSYNC=dwm keeps the old DwmFlush clock
+        static readonly bool kmtSync = Environment.GetEnvironmentVariable("TYG_VSYNC") != "dwm";
         readonly WinTimer ambientTimer = new WinTimer { Interval = 40 };
 
         void OnIdle(object sender, EventArgs e)
         {
             while (animating && !IsDisposed && !Native.HasPendingMessage())
             {
+                frameStartMs = clock.Elapsed.TotalMilliseconds;
                 int mode = Frame();
+                CountMotion(mode);
                 inMotion = mode == Motion;
                 if (mode == Motion) lastMotionUtc = DateTime.UtcNow;
                 if (mode != Motion && mode != Paced)
                 {
                     animating = false;
+                    vblank.Rest();
                     RestTimer();
                     if (mode == Ambient) { ambientTimer.Interval = AmbientWait(wholeLive); ambientTimer.Start(); }
                     break;
                 }
                 double before = clock.Elapsed.TotalMilliseconds;
-                bool failed = Native.DwmFlush() != 0;
+                flushStartMs = before;
+                bool failed = !(kmtSync && vblank.Wait(Handle)) && Native.DwmFlush() != 0;
+                flushEndMs = clock.Elapsed.TotalMilliseconds;
                 // Paced areas: skip vsyncs until due
                 if (mode == Paced && !failed) PaceToDue();
                 // Compositor stopped blocking: avoid spinning
@@ -823,6 +864,7 @@ namespace Tyg
             double t = clock.Elapsed.TotalSeconds;
             float dt = (float)Math.Min(0.05, Math.Max(0.001, t - lastT));
             lastT = t;
+            double tq0 = Prof.T();
             sw.Step(dt); sh.Step(dt); sr.Step(dt); bubble.Step(dt); opacity.Step(dt); topGap.Step(dt);
             StepPlace(dt);
             StepPanel(dt);
@@ -842,12 +884,14 @@ namespace Tyg
             }
             // Locked or screen off: draw nothing
             if (dormant) { frameDirty = true; return Stopped; }
+            Prof.Add("step", tq0);
             SetOnScreen(true);
-
+            tq0 = Prof.T();
             GrowCanvas();
             // Shrink wide canvas once shell fits
             if (!PrompterOn && canvasHalf > BaseHalf && sw.Settled && sw.Value / 2 + (bubble.Value > 0.01f ? BubbleGap + BubbleR * 2 : 0) <= BaseHalf) CreateCanvas();
             else if (canvasTall && !PrompterOn && sw.Settled && sh.Settled && snapshot == null && !FlyersMoving(now) && !NeedTall()) { canvasTall = false; CreateCanvas(); }
+            Prof.Add("grow", tq0);
             bool moving = Moving(now);
             wholeLive = !moving && Live(now);
             // Prompter redraws only when its picture changes
@@ -901,8 +945,9 @@ namespace Tyg
         void Render(DateTime now)
         {
             float jelly = Anim.Reduced ? 0 : 1;
-            float W = Math.Max(10, sw.Value - jelly * Clamp(sh.Velocity * 0.012f, -6, 6));
-            float H = Math.Max(6, sh.Value - jelly * Clamp(sw.Velocity * 0.005f, -3, 3));
+            // A hint of squash while moving; more read as rubber, not glass
+            float W = Math.Max(10, sw.Value - jelly * Clamp(sh.Velocity * 0.006f, -3, 3));
+            float H = Math.Max(6, sh.Value - jelly * Clamp(sw.Velocity * 0.0025f, -1.5f, 1.5f));
             float R = Clamp(sr.Value, 0, Math.Min(W, H) / 2);
             float pb = Math.Max(0, bubble.Value);
             bool side = OnSide;
@@ -974,7 +1019,9 @@ namespace Tyg
                     g.SetClip(path, CombineMode.Intersect);
                     liveInShell = true;
                     DrawContent(now, Ink.Base, flip < 0.5f);
+                    double tq = Prof.T();
                     DrawEdgeLight(now, path, shell);
+                    Prof.Add("edge", tq);
                     liveInShell = false;
                     DrawWater(now);
                     g.Restore(st);
@@ -1366,10 +1413,14 @@ namespace Tyg
             TrackPress();
             float t = (float)(now - viewSinceUtc).TotalSeconds;
             // New view follows 50 ms later
+            double tq = Prof.T();
             if (tone == Ink.Base) DrawSnapshot(now);
+            Prof.Add("snap", tq);
             float inA = Ease.OutCubic((t - 0.05f) / 0.22f);
             float grow = Anim.Reduced || Kin(previous, current) ? 0 : 1 - Springs.Progress(t - 0.05f, 0.34f, 0.86f);
+            tq = Prof.T();
             DrawViewAt(current, inA, 1 + 0.04f * grow, registerHits && inA > 0.8f && grow < 0.15f, now);
+            Prof.Add("view", tq);
             if (registerHits) DrawFocusRing();
         }
 

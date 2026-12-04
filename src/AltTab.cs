@@ -706,7 +706,8 @@ namespace Tyg
         readonly Island isle;
         readonly AltTabHost host;
         readonly Painter p = new Painter();
-        readonly System.Windows.Forms.Timer frames = new System.Windows.Forms.Timer { Interval = 16 };
+        // Ticks on the monitor's refresh, not the 15.6 ms timer grid
+        readonly Island.PacedTimer frames = new Island.PacedTimer();
 
         // The card is hidden, not closed, between opens, and keeps its DWM thumbnails per
         // window: a new window plus fresh thumbnails cost 10 to 25 ms on every Alt-Tab.
