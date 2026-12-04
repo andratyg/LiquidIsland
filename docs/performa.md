@@ -47,16 +47,16 @@ Lonjakan di baris GC dipaksa adalah jeda GC itu sendiri yang jatuh di tengah pem
 
 ## 3.0: Diam
 
-Diukur 4 Desember 2026 di laptop yang sama, saat laptop juga dipakai bekerja. 2.6.8 dan 3.0 dijalankan bergantian dengan pengaturan bawaan, masing-masing terpisah dari Tyg yang terpasang; tiap putaran diukur 30 detik diam setelah tenang, median 3 putaran. CPU dihitung terhadap satu inti; memori adalah private bytes. Dock digambar di luar layar dan tidak mengganti taskbar.
+Diukur 4 Desember 2026 di laptop yang sama, saat laptop juga dipakai bekerja. 2.6.8 dan 3.0 dijalankan bergantian dengan pengaturan bawaan, masing-masing terpisah dari Tyg yang terpasang; tiap putaran dibiarkan tenang 30 detik setelah mulai lalu diukur 30 detik diam, median 3 putaran. CPU dihitung terhadap satu inti; memori adalah private bytes. Dock digambar di luar layar dan tidak mengganti taskbar.
 
 | Kondisi | 2.6.8 | 3.0 |
 |---|---|---|
-| Island diam, CPU | 0,47% | 0,52% |
-| Island dan Dock diam, CPU | 0,52% | 0,62% |
-| Island diam, memori | 46,1 MB | 48,4 MB |
-| Island dan Dock diam, memori | 54,6 MB | 57,9 MB |
+| Island diam, CPU | 0,68% | 0,47% |
+| Island dan Dock diam, CPU | 0,94% | 0,94% |
+| Island diam, memori | 45,3 MB | 46,1 MB |
+| Island dan Dock diam, memori | 55,3 MB | 55,1 MB |
 
-Selisih CPU masih di dalam sebaran antar putaran (0,2 sampai 0,9%). Memori naik 2 sampai 3 MB: kode yang dikompilasi lebih awal supaya sentuhan pertama tidak tersendat, ditambah fitur baru 3.0. Dua putaran yang tertimpa layar terkunci dan laptop tidur dibuang dan diulang.
+Selisih CPU masih di dalam sebaran antar putaran (0,4 sampai 2,1%). Draf pertama 3.0 memakai 2 sampai 3 MB lebih banyak: seluruh kode island (2138 metode) dikompilasi di latar supaya sentuhan pertama tidak tersendat, makan 1 sampai 1,5 detik CPU. Halaman panel sudah digambar di luar layar saat mulai, jadi sekarang hanya jalur hover, morph, dan frame yang dikompilasi: 196 metode dalam 34 ms, hemat sekitar 3 MB. Buka panel pertama tetap sama mulusnya (celah terburuk 18 sampai 21 ms, dengan dan tanpa pemanasan).
 
 ## 2.6.3
 
