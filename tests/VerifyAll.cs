@@ -81,6 +81,7 @@ static class VerifyAll
             TestUpdate(asm);
             TestAltTab(asm);
             TestTouchpad(asm);
+            TestBatteryBolt(asm);
             TestVolumeKeys(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
@@ -403,6 +404,41 @@ static class VerifyAll
             keyThread.GetMethod("Stop").Invoke(kt, null);
             Check(injected ? seen == 2 : seen == 0, injected ? "Volume keys: hook takes injected keys when asked" : "Volume keys: other hooks still skip injected keys");
         }
+    }
+
+    // The charging bolt was drawn in the background color, so it vanished over an empty battery
+    static void TestBatteryBolt(Assembly asm)
+    {
+        Console.WriteLine("--- Battery bolt ---");
+        var toneT = asm.GetType("Tyg.Tone", true);
+        var painterT = asm.GetType("Tyg.Painter", true);
+        Func<string, float, int> boltLight = (toneName, level) =>
+        {
+            var tone = toneT.GetMethod(toneName, BindingFlags.Public | BindingFlags.Static).Invoke(null, null);
+            var bg = (Color)toneT.GetField("Bg").GetValue(tone);
+            var text = (Color)toneT.GetField("Text").GetValue(tone);
+            using (var bmp = new Bitmap(48, 30))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(bg);
+                var p = Activator.CreateInstance(painterT, true);
+                painterT.GetField("G").SetValue(p, g);
+                painterT.GetField("T").SetValue(p, tone);
+                painterT.GetMethod("Battery").Invoke(p, new object[] { 6f, 15f, level, text, true });
+                // Brightness on the bolt's middle stroke, against the background's
+                int best = -1;
+                int bgL = (int)(bg.GetBrightness() * 255);
+                for (int y = 13; y <= 17; y++)
+                    for (int x = 18; x <= 22; x++)
+                    {
+                        int l = (int)(bmp.GetPixel(x, y).GetBrightness() * 255);
+                        if (best < 0 || Math.Abs(l - bgL) > Math.Abs(best - bgL)) best = l;
+                    }
+                return Math.Abs(best - bgL);
+            }
+        };
+        Check(boltLight("Dark", 0.1f) > 120 && boltLight("Paper", 0.1f) > 120, "Battery: charging bolt stands out over a nearly empty battery, dark and light");
+        Check(boltLight("Dark", 0.95f) > 60 && boltLight("Paper", 0.95f) > 60, "Battery: charging bolt stays cut out of a full bar");
     }
 
     static void TestNotes(Assembly asm, string expectedTygDir)
