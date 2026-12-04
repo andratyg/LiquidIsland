@@ -640,8 +640,8 @@ namespace Tyg
             SizeF size = Lifted(ViewSize(current));
             // Jelly: leading axis moves first
             bool growing = size.Width > sw.Value + 1;
-            // Into the sliver without a bounce
-            float zeta = current == View.Mini ? 0.95f : 0.75f;
+            // Grows with a little bounce; shrinks back (pointer gone, panel closing) and into the sliver glide in
+            float zeta = ShrinkDamping(current == View.Mini, growing);
             Tune(sw, growing ? 300 : 190, zeta);
             Tune(sh, growing ? 190 : 300, zeta);
             sw.Target = size.Width;
@@ -702,8 +702,36 @@ namespace Tyg
         int fpsFrames, gcSeen;
         double fpsStart, renderMs, worstMs;
 
+        // One line per size motion: frames, longest gap between them, and vsyncs missed
+        double motionStart, motionLast, motionGapWorst;
+        int motionFrames, motionMissed;
+
+        void CountMotion(double t)
+        {
+            if (!fpsLog) return;
+            bool movingNow = SizeMoving;
+            if (movingNow)
+            {
+                if (motionFrames == 0) { motionStart = t; motionGapWorst = 0; motionMissed = 0; }
+                else
+                {
+                    double gap = (t - motionLast) * 1000;
+                    motionGapWorst = Math.Max(motionGapWorst, gap);
+                    if (gap > 25) motionMissed += (int)(gap / 16.7) - 1;
+                }
+                motionFrames++;
+                motionLast = t;
+            }
+            else if (motionFrames > 0)
+            {
+                Log.Write("motion " + current + " " + motionFrames + " frames in " + ((motionLast - motionStart) * 1000).ToString("0") + "ms, worst gap " + motionGapWorst.ToString("0.0") + "ms, missed " + motionMissed);
+                motionFrames = 0;
+            }
+        }
+
         void CountFrame(double t, double ms)
         {
+            CountMotion(t);
             if (!fpsLog) return;
             fpsFrames++;
             renderMs += ms;
@@ -741,6 +769,8 @@ namespace Tyg
             foreach (var s in switches.Values) Tune(s, 520, 0.66f);
             if (dockWin != null) dockWin.Changed();
         }
+
+        internal static float ShrinkDamping(bool toMini, bool growing) { return toMini ? 0.95f : growing ? 0.75f : 0.9f; }
 
         // Stiffness scales with response squared
         static void Tune(Spring s, float k, float zeta)
@@ -839,6 +869,8 @@ namespace Tyg
             if (!PrompterOn && canvasHalf > BaseHalf && sw.Settled && sw.Value / 2 + (bubble.Value > 0.01f ? BubbleGap + BubbleR * 2 : 0) <= BaseHalf) CreateCanvas();
             else if (canvasTall && !PrompterOn && sw.Settled && sh.Settled && snapshot == null && !FlyersMoving(now) && !NeedTall()) { canvasTall = false; CreateCanvas(); }
             bool moving = Moving(now);
+            // Motion over: one more frame to shrink the window to fit
+            if (!SizeMoving && heldPxW > 0) frameDirty = true;
             wholeLive = !moving && Live(now);
             // Prompter redraws only when its picture changes
             if (current == View.Prompter && !frameDirty && !moving && PrompterKey() == prompterDrawn) return wholeLive ? Ambient : Stopped;
@@ -888,6 +920,32 @@ namespace Tyg
 
         // Rendering
 
+        // Window size kept while the island moves
+        int heldPxW, heldPxH;
+
+        int FramePxW(float half, float extra) { return Math.Min(canvasW - (canvasW & 1), 2 * (int)Math.Ceiling((Math.Min(half, canvasHalf) + Pad + extra) * scale)); }
+
+        int FramePxH(float reach, float extra) { return Math.Min(canvasH, (int)Math.Ceiling((reach + Pad + extra) * scale)); }
+
+        bool SizeMoving { get { return !sw.Settled || !sh.Settled || !topGap.Settled || !bubble.Settled; } }
+
+        // Resizing a layered window makes DWM rebuild its surface, over 20 ms for an open panel.
+        // While the island moves, the window takes the size it is heading for once, with room for
+        // the overshoot, and only grows from there; it shrinks to fit when the motion ends
+        void HoldFrame(ref int pxW, ref int pxH, bool side, float extra)
+        {
+            if (!SizeMoving || Anim.Reduced) { heldPxW = heldPxH = 0; return; }
+            float dip = Math.Max(0, Math.Max(topGap.Value, topGap.Target) - Gap) + 4;
+            float tW = Math.Max(sw.Value, sw.Target) * 1.05f + 6 + (side ? dip : 0);
+            float tHalf = tW / 2 + (Math.Max(bubble.Value, bubble.Target) > 0.001f ? BubbleGap + BubbleR * 2 : 0);
+            float tGap = side ? Gap : Docked ? 0 : Math.Max(topGap.Value, topGap.Target) + 4;
+            float tH = Math.Max(sh.Value, sh.Target) * 1.05f + 3 + (Docked && !side ? dip : 0);
+            heldPxW = Math.Max(heldPxW, Math.Max(pxW, FramePxW(tHalf, extra)));
+            heldPxH = Math.Max(heldPxH, Math.Max(pxH, FramePxH(tGap + Math.Max(tH, BubbleR * 2), extra)));
+            pxW = heldPxW;
+            pxH = heldPxH;
+        }
+
         void Render(DateTime now)
         {
             float jelly = Anim.Reduced ? 0 : 1;
@@ -901,11 +959,12 @@ namespace Tyg
             float half = W / 2 + (pb > 0.001f ? BubbleGap + BubbleR * 2 : 0);
             // Room for corner mascot
             float extra = corner != null && current == View.Panel ? 20 : 0;
-            int pxW = Math.Min(canvasW - (canvasW & 1), 2 * (int)Math.Ceiling((Math.Min(half, canvasHalf) + Pad + extra) * scale));
+            int pxW = FramePxW(half, extra);
             // Docked: no gap; the arrival dip stretches the island instead
             float gap = side ? Gap : Docked ? 0 : Math.Max(0, topGap.Value);
             if (Docked && !side) H += Math.Max(0, topGap.Value - Gap);
-            int pxH = Math.Min(canvasH, (int)Math.Ceiling((gap + Math.Max(H, BubbleR * 2) + Pad + extra) * scale));
+            int pxH = FramePxH(gap + Math.Max(H, BubbleR * 2), extra);
+            HoldFrame(ref pxW, ref pxH, side, extra);
             float cx = pxW / scale / 2f;
             var origin = CanvasAt(pxW, W, H);
             frameLeft = origin.X;
