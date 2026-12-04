@@ -20,6 +20,15 @@ namespace Tyg
         {
             new Note
             {
+                Version = "2.6.12",
+                Items = new[]
+                {
+                    new[] { "Pop-up kecerahan Windows hilang", "Saat kecerahan diubah lewat tombol Fn, pop-up Windows disembunyikan dan HUD Tyg yang tampil. Bisa dimatikan di Pengaturan > Sistem > Pop-up kecerahan Windows.", "" },
+                    new[] { "Lirik tepat waktu", "Lirik tidak lagi telat 1 sampai 3 detik dari lagunya, termasuk saat penghemat baterai menyala.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "2.6.11",
                 Items = new[]
                 {
