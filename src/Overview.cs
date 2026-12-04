@@ -16,18 +16,18 @@ namespace Tyg
             public int Count;
         }
 
-        enum HomeCard { Quota, Media, Agents, Timer, Class, Messages, Shelf, Weather, Battery, Clips, Pray, System, Notes }
+        enum HomeCard { Quota, Media, Agents, Timer, Class, Messages, Shelf, Weather, Battery, Clips, Pray, System, Notes, Screen }
 
         // Enum order: settings ids, names, settings notes
-        static readonly string[] HomeIds = { "quota", "media", "agents", "timer", "class", "messages", "shelf", "weather", "battery", "clips", "pray", "system", "notes" };
-        static readonly string[] HomeNames = { "Kuota AI", "Musik", "Agen", "Timer", "Kuliah", "Pesan", "Rak", "Cuaca", "Baterai", "Clipboard", "Sholat", "Sistem", "Catatan" };
+        static readonly string[] HomeIds = { "quota", "media", "agents", "timer", "class", "messages", "shelf", "weather", "battery", "clips", "pray", "system", "notes", "screen" };
+        static readonly string[] HomeNames = { "Kuota AI", "Musik", "Agen", "Timer", "Kuliah", "Pesan", "Rak", "Cuaca", "Baterai", "Clipboard", "Sholat", "Sistem", "Catatan", "Waktu layar" };
         static readonly string[] HomeNotes =
         {
             "Saat pemakaian 70% ke atas", "Saat musik diputar", "Sesi agen dan izin yang menunggu", "Saat timer berjalan", "Kelas dan tenggat terdekat",
             "Pesan yang belum dibuka", "Berkas di Rak", "Suhu dan peringatan hujan", "Laptop dan perangkat Bluetooth", "Teks terakhir yang disalin", "Waktu sholat berikutnya",
-            "CPU, RAM, GPU, FPS, dan disk", "Catatan kilat terakhir; klik untuk catat"
+            "CPU, RAM, GPU, FPS, dan disk", "Catatan kilat terakhir; klik untuk catat", "Total hari ini dan aplikasi teratas; klik untuk 7 hari"
         };
-        static readonly char[] HomeGlyphs = { '', '', '', '', '', '', '', '', '', '', '', '\uE9D9', '\uE70B' };
+        static readonly char[] HomeGlyphs = { '', '', '', '', '', '', '', '', '', '', '', '\uE9D9', '\uE70B', '\uE823' };
         const string DefaultHome = "quota,media,agents,timer,class,messages,shelf,system,notes";
 
         readonly SystemStats homeStats = new SystemStats();
@@ -189,7 +189,7 @@ namespace Tyg
             return (next != null && (next.Start - DateTime.Now).TotalHours < 24) || (tasks != null && tasks.Count > 0);
         }
 
-        static bool WideCard(HomeCard c) { return c == HomeCard.Quota || c == HomeCard.Media; }
+        static bool WideCard(HomeCard c) { return c == HomeCard.Quota || c == HomeCard.Media || c == HomeCard.Screen; }
 
         float CardHeight(HomeCard c)
         {
@@ -452,6 +452,7 @@ namespace Tyg
                 case HomeCard.Pray: DrawHomePray(r); break;
                 case HomeCard.System: DrawSystemCard(r, now); break;
                 case HomeCard.Notes: DrawNotesCard(r); break;
+                case HomeCard.Screen: DrawScreenCard(r); break;
             }
         }
 

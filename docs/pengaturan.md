@@ -158,6 +158,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `tidy.layout` | `type` | `type` (per jenis) atau `year` (tahun, lalu jenis) |
 | `tidy.nudge` | `15` | Jumlah berkas lepas sebelum Tyg bertanya; `0` tidak pernah |
 | `clipboard` | `0` | Riwayat clipboard |
+| `screentime.on` | `0` | Waktu layar: detik per aplikasi dari jendela di depan, per hari di `waktu-layar\YYYY-MM-DD.txt`, disimpan 30 hari. Tidak dihitung saat terkunci, layar mati, diam lebih dari 2 menit, atau Tyg di depan. Kartu **Waktu layar** di Ringkasan dan laporan 7 hari memakai data ini |
 | `downloads` | `1` | Progres unduhan |
 | `class.island` | `1` | Kelas yang sedang berjalan tampil di island |
 | `shelf` | `1` | Rak berkas |

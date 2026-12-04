@@ -88,6 +88,7 @@ static class VerifyAll
             TestWeatherFx(asm);
             TestUiSound(asm);
             TestCorners(asm);
+            TestScreenTime(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -1452,6 +1453,76 @@ static class VerifyAll
         int moved = step(w, 1, false, false);
         for (int i = 0; i < 3; i++) moved = Math.Max(moved, step(w, 1, false, false));
         Check(moved == -1, "Corners: moving to another corner starts the wait over");
+    }
+
+    static void TestScreenTime(Assembly asm)
+    {
+        Console.WriteLine("--- Screen time ---");
+        var t = asm.GetType("Tyg.Island", true);
+        var tt = asm.GetType("Tyg.ScreenTally", true);
+        Func<double, double, bool, double> credit = (dt, idle, away) => (double)InvokeStatic(t, "ScreenCredit", dt, idle, away);
+
+        // 1. Idle and away
+        Check(credit(5, 1, false) == 5, "ScreenTime: active time counts in full");
+        Check(credit(5, 118, false) == 5 && credit(5, 121, false) == 4 && credit(5, 200, false) == 0, "ScreenTime: counting stops two minutes after the last input");
+        Check(credit(5, 0, true) == 0, "ScreenTime: locked, Tyg in front, or no window counts nothing");
+        Check(credit(600, 0, false) == 0, "ScreenTime: a long gap (sleep) counts nothing");
+
+        // 2. Adding up, and midnight
+        var saved = new Dictionary<string, string>();
+        Func<string, string> read = k => saved.ContainsKey(k) ? saved[k] : null;
+        var tally = Activator.CreateInstance(tt, read);
+        var days = (System.Collections.IDictionary)tt.GetField("Days").GetValue(tally);
+        Invoke(tally, "Add", "code.exe", new DateTime(2026, 12, 3, 10, 0, 5), 5.0);
+        Invoke(tally, "Add", "code.exe", new DateTime(2026, 12, 3, 10, 0, 10), 5.0);
+        Invoke(tally, "Add", "chrome.exe", new DateTime(2026, 12, 3, 10, 0, 15), 5.0);
+        var d3 = (Dictionary<string, double>)days["2026-12-03"];
+        Check(d3["code.exe"] == 10 && d3["chrome.exe"] == 5 && (double)InvokeStatic(tt, "Total", d3) == 15, "ScreenTime: seconds add up per app and per day");
+        Invoke(tally, "Add", "code.exe", new DateTime(2026, 12, 4, 0, 0, 2), 5.0);
+        var d4 = (Dictionary<string, double>)days["2026-12-04"];
+        Check(Math.Abs(d3["code.exe"] - 13) < 1e-6 && Math.Abs(d4["code.exe"] - 2) < 1e-6, "ScreenTime: an interval across midnight is split between the two days");
+        Invoke(tally, "Add", ":focus", new DateTime(2026, 12, 4, 1, 0, 0), 5.0);
+        Check(!d4.ContainsKey(":focus"), "ScreenTime: an app cannot pose as a counter");
+        Invoke(tally, "Count", "2026-12-04", ":focus");
+        Check((int)InvokeStatic(tt, "Counter", d4, ":focus") == 1 && (double)InvokeStatic(tt, "Total", d4) == 2, "ScreenTime: focus count is kept apart from app time");
+
+        // 3. A saved day is read before more is added to it
+        saved["2026-11-30"] = "word.exe\t100\tMicrosoft Word\r\n";
+        Invoke(tally, "Add", "word.exe", new DateTime(2026, 11, 30, 9, 0, 0), 5.0);
+        var d30 = (Dictionary<string, double>)days["2026-11-30"];
+        var names = (Dictionary<string, string>)tt.GetField("Names").GetValue(tally);
+        Check(d30["word.exe"] == 105 && names["word.exe"] == "Microsoft Word", "ScreenTime: an old day's file is read before adding, names too");
+
+        // 4. File text round trip, damaged lines skipped
+        names["code.exe"] = "Visual Studio Code";
+        string text = (string)InvokeStatic(tt, "Format", d3, names);
+        Check(text.StartsWith("code.exe\t13\tVisual Studio Code\r\n") && text.Contains("chrome.exe\t5\r\n"), "ScreenTime: file lists exe, seconds and name, most used first");
+        var back = (Dictionary<string, double>)InvokeStatic(tt, "Parse", text + "junk\r\nbad\tx\r\nneg.exe\t-4\r\nbig.exe\t999999\r\n", new Dictionary<string, string>());
+        Check(back.Count == 3 && back["code.exe"] == 13 && back["chrome.exe"] == 5 && back["big.exe"] == 86400, "ScreenTime: reading skips damaged lines and caps a day at 24 hours");
+        var tabbed = new Dictionary<string, double> { { "a\tb.exe", 7 } };
+        Check(!((string)InvokeStatic(tt, "Format", tabbed, null)).Contains("a\tb"), "ScreenTime: tabs in a name cannot break a line");
+
+        // 5. Top apps over several days
+        var top = (List<KeyValuePair<string, double>>)InvokeStatic(tt, "Top", new[] { d3, d4, d30 }, 2);
+        Check(top.Count == 2 && top[0].Key == "word.exe" && top[1].Key == "code.exe" && Math.Abs(top[1].Value - 15) < 1e-6, "ScreenTime: top apps add up across days");
+
+        // 6. Thirty days kept, other files left alone
+        var files = new[] { "2026-11-03.txt", "2026-11-04.txt", "2026-12-03.txt", "notes.txt", "2026-13-01.txt", "2026-11-01.txt.tmp" };
+        var old = (List<string>)InvokeStatic(tt, "Expired", files, new DateTime(2026, 12, 3, 23, 0, 0), 30);
+        Check(old.Count == 1 && old[0] == "2026-11-03.txt", "ScreenTime: days 30 or more days old are removed, nothing else");
+
+        // 7. Forget keeps today and unsaved days
+        var dirty = (HashSet<string>)tt.GetField("Dirty").GetValue(tally);
+        dirty.Clear();
+        dirty.Add("2026-11-30");
+        Invoke(tally, "Forget", "2026-12-04");
+        Check(days.Contains("2026-12-04") && days.Contains("2026-11-30") && !days.Contains("2026-12-03"), "ScreenTime: only today and unsaved days stay in memory");
+
+        // 8. Durations and the yesterday line
+        Check((string)InvokeStatic(t, "ScreenDuration", 30.0) == "<1m" && (string)InvokeStatic(t, "ScreenDuration", 45 * 60.0) == "45m", "ScreenTime: short durations in minutes");
+        string longText = (string)InvokeStatic(t, "ScreenDuration", 3 * 3600 + 12 * 60.0);
+        Check(longText == "3j 12m" || longText == "3h 12m", "ScreenTime: hours and minutes");
+        Check(((string)InvokeStatic(t, "ScreenVsYesterday", 3600.0, 0.0)).Length > 0 && (string)InvokeStatic(t, "ScreenVsYesterday", 3600.0, 3000.0) != (string)InvokeStatic(t, "ScreenVsYesterday", 1000.0, 3000.0), "ScreenTime: more or less than yesterday read differently");
     }
 
     static void TestUiSound(Assembly asm)

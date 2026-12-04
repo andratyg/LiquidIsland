@@ -93,6 +93,7 @@ namespace Tyg
                 if (on && Array.IndexOf(tabs, PageShelf) < 0) SetLayout("panel.tabs", TabIds(tabs) + ",shelf");
             }
             else if (key == "downloads") ApplyDownloads();
+            else if (key == "screentime.on") { SyncScreenTime(); Kick(); }
             else if (key == "tidy") ApplyTidy();
             else if (key == "capture.show") ApplyGlass();
             else if (key == "shelf" || key == "convert") InitShelfDrop();
@@ -1345,6 +1346,20 @@ namespace Tyg
                         add(Row(Lang.T("Kelas yang berlangsung"), null, Switch("class.island", true, null)));
                         add(Row(Lang.T("Progres unduhan"), null, Switch("downloads", true, null)));
                         add(Row(Lang.T("Mode rapat"), Lang.T("Mikrofon dipakai lebih dari 20 detik: durasi tampil, notifikasi biasa ditahan"), Switch("meeting", true, null)));
+                        cap(Lang.T("Waktu layar"));
+                        add(Row(Lang.T("Catat waktu layar"), Lang.T("Waktu per aplikasi dari jendela di depan, tanpa judul jendela. Disimpan di laptop ini 30 hari."),
+                            Switch("screentime.on", false, on => { island.SetFlag("screentime.on", on); BeginInvoke(new Action(Relayout)); })));
+                        if (settings.GetBool("screentime.on", false))
+                            add(Row(Lang.T("Laporan 7 hari"), null, Button(Lang.T("Buka laporan"), false, delegate { island.OpenScreenTime(); })));
+                        KitButton clearScreen = null;
+                        clearScreen = Button(Lang.T("Hapus riwayat"), false, delegate
+                        {
+                            if (clearScreen.Text != Lang.T("Yakin hapus?")) { clearScreen.Text = Lang.T("Yakin hapus?"); return; }
+                            island.ClearScreenTime();
+                            clearScreen.Text = Lang.T("Terhapus");
+                            clearScreen.Enabled = false;
+                        });
+                        add(Row(Lang.T("Hapus riwayat waktu layar"), Lang.T("Klik dua kali untuk menghapus semua hari yang tersimpan"), clearScreen));
                         break;
                     case "files":
                         cap(Lang.T("Rak"));
