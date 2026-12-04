@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.3",
+                Items = new[]
+                {
+                    new[] { "Dock dan Taskbar terpisah", "Pengaturan Dock kini punya dua halaman: Dock untuk tampilan, perilaku, widget, dan aplikasi tersemat; Taskbar untuk pengganti taskbar, bar atas, Alt+Tab, dan gestur.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.2",
                 Items = new[]
                 {

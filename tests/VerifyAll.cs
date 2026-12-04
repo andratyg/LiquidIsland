@@ -804,7 +804,7 @@ static class VerifyAll
                     var typedAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), typedList, rowListType.GetMethod("Add"));
 
                     SetField(pw, "building", false);
-                    Invoke(pw, "DockRows", cap, typedAdd);
+                    Invoke(pw, "TaskbarRows", cap, typedAdd);
 
                     var byTitle = new Dictionary<string, CheckBox>();
                     foreach (var r in (System.Collections.IEnumerable)typedList)
@@ -1089,7 +1089,7 @@ static class VerifyAll
                 var typedList = Activator.CreateInstance(rowListType);
                 var typedAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), typedList, rowListType.GetMethod("Add"));
                 SetField(pw, "building", false);
-                Invoke(pw, "DockRows", cap, typedAdd);
+                Invoke(pw, "TaskbarRows", cap, typedAdd);
 
                 var fields = new Dictionary<string, Control>();
                 foreach (var r in (System.Collections.IEnumerable)typedList)
@@ -1122,7 +1122,7 @@ static class VerifyAll
                 Invoke(settings, "Set", "dockbar.alttab", (object)false);
                 var offList = Activator.CreateInstance(rowListType);
                 var offAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), offList, rowListType.GetMethod("Add"));
-                Invoke(pw, "DockRows", cap, offAdd);
+                Invoke(pw, "TaskbarRows", cap, offAdd);
                 bool allDisabled = true;
                 string[] dependentTitles = { "Pratinjau pengalih jendela", "Pengelompokan Alt+Tab", "Bentuk Alt+Tab", "Ukuran Alt+Tab", "Sudut Alt+Tab", "Kartu per baris", "Animasi Alt+Tab", "Posisi Alt+Tab", "Layar tampil" };
                 var offFields = new Dictionary<string, Control>();
@@ -1134,6 +1134,18 @@ static class VerifyAll
                 }
                 foreach (var dt in dependentTitles) allDisabled &= !offFields[dt].Enabled;
                 Check(allDisabled, "AltTabLook: turning Alt+Tab off disables all dependent look controls");
+
+                // Dock and Taskbar are separate pages: no row on both
+                var dockList = Activator.CreateInstance(rowListType);
+                var dockAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), dockList, rowListType.GetMethod("Add"));
+                Invoke(pw, "DockRows", cap, dockAdd);
+                var dockTitles = new HashSet<string>();
+                foreach (var r in (System.Collections.IEnumerable)dockList) dockTitles.Add(Field<string>(r, "Title"));
+                bool shared = false;
+                foreach (var t in offFields.Keys) shared |= dockTitles.Contains(t);
+                Check(dockTitles.Contains("Ukuran ikon") && dockTitles.Contains("Dock") && !dockTitles.Contains("Ganti taskbar Windows") &&
+                      !dockTitles.Contains("Tampilan desktop") && !dockTitles.Contains("Bentuk Alt+Tab") && offFields.ContainsKey("Ganti taskbar Windows") && !shared,
+                    "Prefs: Dock page holds the Dock, Taskbar page the taskbar, top bar, and Alt+Tab");
             }
 
             Invoke(card, "CloseNow");
