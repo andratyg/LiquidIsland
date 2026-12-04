@@ -698,7 +698,7 @@ namespace Tyg
             // Tyg 2.0 big, build digits tiny
             KitRow VersionRow(Control field)
             {
-                var r = Row("Tyg " + AppVersion, Lang.T("Dynamic island untuk Windows · MIT"), field);
+                var r = Row("Tyg " + AppVersion, Lang.T("Dynamic island untuk Windows · GPL-3.0"), field);
                 string[] ver = AppVersion.Split('.');
                 if (ver.Length > 2) { r.Title = "Tyg " + ver[0] + "." + ver[1]; r.Suffix = "." + string.Join(".", ver, 2, ver.Length - 2); }
                 return r;
@@ -1505,6 +1505,14 @@ namespace Tyg
                         break;
                     case "about":
                         add(VersionRow(Button("GitHub", false, delegate { OpenUrl("https://github.com/andratyg/LiquidIsland"); })));
+                        KitRow buildRow;
+                        if (BuildMark.Official)
+                            buildRow = Row(Lang.T("Build resmi"), Lang.F("Dibangun GitHub Actions di {0} · commit {1}", BuildMark.Repo, BuildMark.Commit), null);
+                        else
+                            buildRow = Row(Lang.T("Build tidak resmi"), Lang.F("Bukan rilis dari {0}; versi resmi hanya ada di halaman Rilis", BuildMark.Repo),
+                                Button(Lang.T("Rilis resmi"), false, delegate { OpenUrl("https://github.com/andratyg/LiquidIsland/releases"); }));
+                        buildRow.Glyph = BuildMark.Official ? '\uE73E' : '\uE7BA';
+                        add(buildRow);
                         add(UpdateRow());
                         var notes = WhatsNew.For(AppVersion);
                         if (notes != null) add(Row(Lang.T("Apa yang baru"), Lang.F("Ringkasan Tyg {0}", AppVersion), Button(Lang.T("Lihat"), false, delegate { island.ShowWhatsNew(this, new List<WhatsNew.Note> { notes }); })));

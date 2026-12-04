@@ -9,7 +9,7 @@ Dynamic island dan dock bergaya Liquid Glass untuk Windows, dibuat native dengan
 [![Build Tyg](https://github.com/andratyg/LiquidIsland/actions/workflows/build.yml/badge.svg)](https://github.com/andratyg/LiquidIsland/actions/workflows/build.yml)
 [![Rilis Terbaru](https://img.shields.io/github/v/release/andratyg/LiquidIsland?label=rilis&color=38BDF8)](https://github.com/andratyg/LiquidIsland/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Windows%20(.NET%204.8)-0B111E?logo=windows)](https://github.com/andratyg/LiquidIsland)
-[![Lisensi MIT](https://img.shields.io/badge/lisensi-MIT-1E293B)](LICENSE)
+[![Lisensi GPL-3.0](https://img.shields.io/badge/lisensi-GPL--3.0-1E293B)](LICENSE)
 
 [Unduh Tyg.exe](https://github.com/andratyg/LiquidIsland/releases/latest/download/Tyg.exe) · [Semua Rilis](https://github.com/andratyg/LiquidIsland/releases) · [Daftar Fitur](docs/fitur.md) · [Portofolio Pembuat](https://www.naraandratyaga.my.id/)
 
@@ -90,4 +90,16 @@ Dikembangkan dan dirawat oleh **Nara Andra Tyaga** (`@andratyg`).
 - GitHub: [github.com/andratyg](https://github.com/andratyg)
 - Portofolio: [naraandratyaga.my.id](https://www.naraandratyaga.my.id/)
 
-Dirilis di bawah lisensi [MIT](LICENSE).
+Kode dirilis di bawah lisensi [GNU GPL-3.0](LICENSE). Silakan pakai, pelajari, dan ubah kodenya. Siapa pun yang membagikan Tyg atau versi ubahannya wajib menyertakan kode sumbernya di bawah lisensi yang sama, tetap mencantumkan hak cipta dan kredit pembuat, dan menandai bagian yang diubah.
+
+Rilis sampai **v2.6.10** terbit di bawah lisensi MIT, dan salinan rilis itu tetap MIT. Semua versi sesudahnya hanya GPL-3.0.
+
+### Nama, ikon, dan build resmi
+
+Lisensi GPL-3.0 hanya mencakup **kode**. Nama **Tyg**, ikon, dan klaim "versi resmi" tetap milik pembuat (ketentuan tambahan GPL-3.0 pasal 7). Versi ubahan yang dibagikan ke orang lain wajib:
+
+1. memakai nama dan ikon yang berbeda dari Tyg,
+2. mencantumkan kredit *"Berbasis Tyg oleh Nara Andra Tyaga"* beserta tautan ke repo ini, dan
+3. tidak mengaku atau memberi kesan dibuat, didukung, atau diterbitkan oleh Nara Andra Tyaga.
+
+Rilis resmi hanya dibangun oleh GitHub Actions di repo ini dan hanya diterbitkan di [halaman Rilis](https://github.com/andratyg/LiquidIsland/releases). Untuk mengecek salinanmu, buka **Pengaturan › Tentang**: build resmi bertanda **Build resmi**, sedangkan build lain bertanda **Build tidak resmi**. Rincian lengkapnya ada di [NOTICE](NOTICE).
