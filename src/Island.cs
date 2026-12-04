@@ -2016,6 +2016,12 @@ namespace Tyg
             battery = level;
             if (baseline || !hb) return;
             if (!ac) unplugWarned = false;
+            // Percentage only while unplugged: the Dock's status group changes width
+            if (acChanged && settings.Get("battery.percent", "off") == "battery")
+            {
+                if (dockWin != null) dockWin.Changed();
+                RefreshTopBar();
+            }
             // Battery care: unplug at the chosen level
             int unplugAt = settings.GetInt("battery.unplug", 0);
             bool enough = ac && !acChanged && unplugAt > 0 && level >= unplugAt && prev < unplugAt && !unplugWarned;

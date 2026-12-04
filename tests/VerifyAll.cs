@@ -101,6 +101,7 @@ static class VerifyAll
             TestLyricTiming(asm);
             TestWinXMenu(asm);
             TestSupport(asm);
+            TestBatteryPercent(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -448,6 +449,19 @@ static class VerifyAll
         Check(differs(at(60000), at(60400)) && differs(at(60000), at(59600)),
               "Lyric timing: a 0.4 s correction from the player reaches the lyrics");
         Check(!differs(at(60000), at(60100)), "Lyric timing: tiny jitter does not wake the island");
+    }
+
+    static void TestBatteryPercent(Assembly asm)
+    {
+        Console.WriteLine("--- Battery percentage ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Func<string, bool, bool> shows = (mode, ac) => (bool)InvokeStatic(islandType, "ShowsBatteryPercent", mode, ac);
+        Check(!shows("off", false) && !shows("off", true), "Battery percentage: off by default");
+        Check(shows("battery", false) && !shows("battery", true), "Battery percentage: 'when not charging' hides it on the charger");
+        Check(shows("always", false) && shows("always", true), "Battery percentage: 'always' shows it charging or not");
+        Check(!shows("", false) && !shows("nonsense", false), "Battery percentage: unknown values stay off");
+        Check((bool)InvokeStatic(islandType, "IsPortable", "battery.percent"), "Battery percentage: setting is portable");
+        Check((float)islandType.GetField("BatteryPctW").GetValue(null) >= 28, "Battery percentage: room for 100% beside the icon");
     }
 
     static void TestSupport(Assembly asm)

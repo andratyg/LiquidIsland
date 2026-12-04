@@ -405,7 +405,7 @@ namespace Tyg
                 return w;
             }
 
-            float StatusWidth() { return isle.hasBattery ? 84 : 56; }
+            float StatusWidth() { return isle.hasBattery ? 84 + (isle.BatteryPercentShown ? Island.BatteryPctW : 0) : 56; }
 
             string clockFor = "";
             float clockW;

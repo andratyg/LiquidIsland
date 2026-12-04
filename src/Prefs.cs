@@ -119,6 +119,7 @@ namespace Tyg
             else if (key == "tabs.style") tabSnap = true;
             else if (key == "share.mode") ApplyShare();
             else if (key == "island.eyes.style" && topBar != null) topBar.Changed();
+            else if (key == "battery.percent") { ApplyDock(); RefreshTopBar(); }
             Kick();
         }
 
@@ -1425,6 +1426,14 @@ namespace Tyg
                         add(Row(Lang.T("Tombol volume"), Lang.T("HUD Tyg menggantikan pop-up volume Windows"), Switch("keys.volume", true, null)));
                         add(Row(Lang.T("Pop-up kecerahan Windows"), Lang.T("Disembunyikan, HUD Tyg yang tampil"), Switch("osd.hide", true, null)));
                         cap(Lang.T("Perangkat"));
+                        if (island.hasBattery)
+                        {
+                            string[] pctModes = { "off", "battery", "always" };
+                            var pctRow = Row(Lang.T("Persentase baterai"), Lang.T("Angka di samping ikon baterai di Dock dan bar atas"),
+                                Popup(new[] { Lang.T("Mati"), Lang.T("Saat tidak mengecas"), Lang.T("Selalu") }, Math.Max(0, Array.IndexOf(pctModes, settings.Get("battery.percent", "off"))), i => island.SetChoice("battery.percent", pctModes[i])));
+                            pctRow.Glyph = '';
+                            add(pctRow);
+                        }
                         int[] unplugAt = { 0, 80, 85, 90 };
                         add(Row(Lang.T("Ingatkan cabut charger"), Lang.T("Menjaga umur baterai"), Popup(new[] { Lang.T("Mati"), "80%", "85%", "90%" }, Math.Max(0, Array.IndexOf(unplugAt, settings.GetInt("battery.unplug", 0))), i => { settings.Set("battery.unplug", unplugAt[i]); settings.Save(); })));
                         add(Row(Lang.T("Flashdisk"), Lang.T("Saat dicolok, dengan tombol Buka dan Keluarkan"), Switch("drives", true, null)));

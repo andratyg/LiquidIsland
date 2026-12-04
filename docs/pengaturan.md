@@ -175,6 +175,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `keys.caps`, `keys.num`, `keys.lang` | `1`, `0`, `1` | HUD Caps Lock, HUD Num Lock dan Scroll Lock, HUD bahasa input |
 | `keys.volume` | `1` | Tombol volume diurus Tyg: HUD Tyg tampil, pop-up volume Windows tidak |
 | `osd.hide` | `1` | Pop-up kecerahan dan volume Windows disembunyikan begitu muncul, HUD Tyg yang tampil; selama island tersembunyi pop-up Windows tetap muncul |
+| `battery.percent` | `off` | Persentase baterai di samping ikon baterai di Dock dan bar atas: `off`, `battery` (saat tidak mengecas), atau `always` |
 | `battery.unplug` | `0` | Ingatkan cabut charger di `80`, `85`, atau `90` persen; `0` mati |
 | `temp.warn` | `1` | Peringatan panas berlebih; bila mati bersama semua tampilan suhu, suhu tidak dibaca sama sekali |
 | `temp.unit` | `c` | Satuan suhu: `c` atau `f` |
