@@ -22,7 +22,7 @@ namespace Tyg
             "panel.first", "panel.open", "panel.delay", "tabs.style", "mini", "mini.notif", "island.eyes", "island.eyes.style", "island.follow", "idle.face", "island.except",
             "prompter.wpm", "prompter.size", "prompter.mirror", "prompter.width", "prompter.height", "prompter.bg", "lang", "capture.show",
             "a11y.announce", "clipboard", "downloads", "class.island", "shelf", "shelf.keep", "shelf.expire", "convert", "shots", "drives",
-            "meeting", "keys.caps", "keys.num", "keys.lang", "keys.volume", "battery.unplug", "temp.warn", "temp.unit", "temp.limit", "temp.cooldown", "temp.sound", "note.to", "dnd", "dnd.follow", "motion.reduce", "motion.feel",
+            "meeting", "keys.caps", "keys.num", "keys.lang", "keys.volume", "osd.hide", "battery.unplug", "temp.warn", "temp.unit", "temp.limit", "temp.cooldown", "temp.sound", "note.to", "dnd", "dnd.follow", "motion.reduce", "motion.feel",
             "pray", "pray.city", "pray.before", "drink", "drink.every", "drink.goal", "eyes", "stretch", "stretch.every", "theme.pack",
             "theme.voice", "weather", "clock.24", "look.custom", "look.bg", "look.text", "look.accent", "sound.agent", "phone.notifs", "phone.otp",
             "sound.drink", "sound.eyes", "sound.stretch", "sound.pray", "sound.pray.before", "ibadah.count",

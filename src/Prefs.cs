@@ -94,6 +94,7 @@ namespace Tyg
             }
             else if (key == "downloads") ApplyDownloads();
             else if (key == "keys.volume") ApplyVolumeKeys();
+            else if (key == "osd.hide") ApplyNativeOsd();
             else if (key == "tidy") ApplyTidy();
             else if (key == "capture.show") ApplyGlass();
             else if (key == "shelf" || key == "convert") InitShelfDrop();
@@ -1311,6 +1312,7 @@ namespace Tyg
                         add(Row("Num Lock, Scroll Lock", Lang.T("HUD saat ditekan"), Switch("keys.num", false, null)));
                         add(Row(Lang.T("Bahasa input"), Lang.T("HUD saat layout keyboard berganti"), Switch("keys.lang", true, null)));
                         add(Row(Lang.T("Tombol volume"), Lang.T("HUD Tyg menggantikan pop-up volume Windows"), Switch("keys.volume", true, null)));
+                        add(Row(Lang.T("Pop-up kecerahan Windows"), Lang.T("Disembunyikan, HUD Tyg yang tampil"), Switch("osd.hide", true, null)));
                         cap(Lang.T("Perangkat"));
                         int[] unplugAt = { 0, 80, 85, 90 };
                         add(Row(Lang.T("Ingatkan cabut charger"), Lang.T("Menjaga umur baterai"), Popup(new[] { Lang.T("Mati"), "80%", "85%", "90%" }, Math.Max(0, Array.IndexOf(unplugAt, settings.GetInt("battery.unplug", 0))), i => { settings.Set("battery.unplug", unplugAt[i]); settings.Save(); })));

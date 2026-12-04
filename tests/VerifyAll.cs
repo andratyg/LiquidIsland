@@ -84,6 +84,7 @@ static class VerifyAll
             TestBatteryBolt(asm);
             TestIslandMotion(asm);
             TestVolumeKeys(asm);
+            TestNativeOsd(asm);
             TestWinXMenu(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
@@ -372,6 +373,35 @@ static class VerifyAll
     }
 
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, int flags, IntPtr extra);
+
+    static void TestNativeOsd(Assembly asm)
+    {
+        Console.WriteLine("--- Windows brightness pop-up ---");
+        var osd = asm.GetType("Tyg.NativeOsd", true);
+        const string host = "XamlExplorerHostIslandWindow";
+        var screen = new Rectangle(0, 0, 1280, 800);
+        Func<string, int, int, Rectangle, Rectangle, bool> looks = (cls, title, ex, win, scr) => (bool)InvokeStatic(osd, "Looks", cls, title, ex, win, scr);
+        // As measured on Windows 11 at 150%: shown at 169x61, grown to 235x63, centred above the taskbar
+        Check(looks(host, 0, 0x8200088, new Rectangle(555, 691, 169, 61), screen) && looks(host, 0, 0x8200088, new Rectangle(523, 689, 235, 63), screen),
+              "Brightness pop-up: explorer's untitled flyout low in the centre is the pop-up");
+        Check(looks(host, 0, 0x8200088, new Rectangle(1280 + 795, 980, 330, 80), new Rectangle(1280, 0, 1920, 1080)),
+              "Brightness pop-up: found on a second screen too");
+        Check(!looks(host, 14, 0x200088, screen, screen), "Brightness pop-up: Task Switching is left alone");
+        Check(!looks("Shell_TrayWnd", 0, 0x8200088, new Rectangle(523, 689, 235, 63), screen) && !looks(host, 3, 0x8200088, new Rectangle(523, 689, 235, 63), screen),
+              "Brightness pop-up: other classes and titled windows are left alone");
+        Check(!looks(host, 0, 0x200088, new Rectangle(523, 689, 235, 63), screen) && !looks(host, 0, 0x8000080, new Rectangle(523, 689, 235, 63), screen),
+              "Brightness pop-up: windows that take focus or sit below others are left alone");
+        Check(!looks(host, 0, 0x8200088, new Rectangle(523, 40, 235, 63), screen) && !looks(host, 0, 0x8200088, new Rectangle(900, 689, 235, 63), screen)
+              && !looks(host, 0, 0x8200088, new Rectangle(240, 420, 800, 340), screen) && !looks(host, 0, 0x8200088, Rectangle.Empty, screen),
+              "Brightness pop-up: flyouts up top, off centre, large or empty are left alone");
+        // Live: a window of this process is never taken for explorer's
+        using (var f = new Form { ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(523, 689, 235, 63) })
+            Check(!(bool)InvokeStatic(osd, "Is", f.Handle), "Brightness pop-up: windows outside explorer are never hidden");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Check((bool)InvokeStatic(islandType, "IsPortable", "osd.hide"), "Brightness pop-up: setting is portable");
+        Check(islandType.GetMethod("ApplyNativeOsd") != null && islandType.GetMethod("StopNativeOsd", BindingFlags.Instance | BindingFlags.NonPublic) != null,
+              "Brightness pop-up: the hook follows the setting and stops with the island");
+    }
 
     static void TestVolumeKeys(Assembly asm)
     {
