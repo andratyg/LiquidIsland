@@ -29,6 +29,7 @@ namespace Tyg
             "notif.banner", "share.mode", "idle.left", "idle.right", "tidy", "tidy.layout", "tidy.nudge", "ai.text", "ai.stt",
             "dictate", "dictate.key", "dictate.lang", "dictate.model", "dictate.engine", "dictate.fillers", "dictate.commands", "dictate.style", "dictate.duck",
             "listen", "listen.free", "listen.wake", "listen.aec", "listen.sens", "fav.music", "rapat.summary",
+            "screenrec.area", "screenrec.sound", "screenrec.mic", "screenrec.fps", "screenrec.cursor", "screenrec.countdown",
         };
 
         // Kept on reset: identity, links, internal state
