@@ -127,8 +127,9 @@ namespace Tyg
             Native.WinEventProc onFront;
             IntPtr frontHook;
 
-            // As tall as the island, so it reads as the notch
-            const float BarH = 34, Pad = 10;
+            // As tall as the island, so it reads as the notch; taller around the floating pill
+            float BarH { get { return TopBarHeight(isle.PillInBar); } }
+            const float Pad = 10;
             const int AppBarMsg = Native.WM_APP + 0x33;
 
             [StructLayout(LayoutKind.Sequential)] struct Margins { public int L, R, T, B; }

@@ -17,7 +17,7 @@ namespace Tyg
             if (UprightNow(v)) return SideSize(v);
             switch (v)
             {
-                case View.Idle: return new SizeF(IdleWidth(), 34);
+                case View.Idle: return new SizeF(IdleWidth(), IdleH);
                 case View.Media: return new SizeF(MediaWidth(), 38);
                 case View.Lyric: return new SizeF(LyricWidth(), 38);
                 case View.Track: return new SizeF(384, 80);

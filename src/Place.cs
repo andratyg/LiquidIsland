@@ -63,7 +63,7 @@ namespace Tyg
         }
 
         // Shell top inside the canvas
-        float ShellTop { get { return OnSide || !Docked ? Gap : 0; } }
+        float ShellTop { get { return OnSide ? Gap : !Docked ? RestGap : 0; } }
 
         // Canvas origin for this frame's size
         Point CanvasAt(int pxW, float shellW, float shellH)

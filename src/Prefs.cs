@@ -82,7 +82,7 @@ namespace Tyg
         {
             settings.Set(key, on);
             settings.Save();
-            if (key == "dock") ResetFrost();
+            if (key == "dock") { ResetFrost(); if (topBar != null) topBar.Changed(); }
             else if (key == "notif") notifWatcher.Enabled = NotifOn;
             else if (key == "lyrics.online") { lyrics = null; SyncLyrics(); }
             else if (key == "lyrics.win") { SyncLyricWin(); Kick(); }
@@ -1217,7 +1217,7 @@ namespace Tyg
                         else
                             add(Row(Lang.T("Tinggi"), Lang.T("Dari tepi atas layar"), Slider(0, 100, 2, (int)Math.Round(island.placeY * 100), v => v + "%", v => island.SetPlaceValue("place.y", v))));
                         cap(Lang.T("Bentuk"));
-                        add(Row(Lang.T("Menempel di tepi layar"), Lang.T("Bentuk notch yang menyatu dengan tepi"), Switch("dock", true, null)));
+                        add(Row(Lang.T("Menempel di tepi layar"), island.TopBarOn ? Lang.T("Mati: pil mengambang di tengah bar atas, seperti MacBook") : Lang.T("Bentuk notch yang menyatu dengan tepi"), Switch("dock", true, null)));
                         add(Row(Lang.T("Garis cahaya"), Lang.T("Progres timer, unduhan, dan cas di tepi island; kilau saat pesan masuk"), Switch("edge.light", true, null)));
                         cap(Lang.T("Ukuran dan layar"));
                         add(Row(Lang.T("Lebar panel"), null, Slider(440, 640, 8, (int)island.PanelW, v => v + " px", v => { island.SetLayout("panel.width", v); Preview(); })));
