@@ -588,6 +588,7 @@ namespace Tyg
         void ApplyTouchpad()
         {
             bool want = WantsTouchpadGestures();
+            SyncWinSwipe();
             if (want && touchpad == null)
             {
                 touchpad = new TouchpadHost();
@@ -631,6 +632,15 @@ namespace Tyg
                     else ShellApp.Verb("ToggleDesktop");
                     break;
             }
+        }
+
+        // Test copies never touch the real Windows setting
+        void SyncWinSwipe()
+        {
+            if (Settings.TestMode || DockWindow.Dry) return;
+            if (!WantsTouchpadSetting()) { WinSwipe.Release(settings); return; }
+            if (WinSwipe.Own(settings))
+                ShowInfo('\0', Lang.T("Gestur 3 jari dipegang Tyg"), Lang.T("Pengalih Windows hilang setelah keluar-masuk akun"), true);
         }
 
         internal void ClearTouchpadHorizontal()

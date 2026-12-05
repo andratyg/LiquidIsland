@@ -271,6 +271,14 @@ namespace Tyg
                 var tpRow = Row(Lang.T("Gestur 3 jari touchpad"), Lang.T("Geser kiri atau kanan untuk ganti jendela, atas untuk semua jendela, bawah untuk desktop"), Seg(new[] { Lang.T("Mati"), Lang.T("Otomatis"), Lang.T("Selalu") }, tpIdx, i => island.SetDockChoice("dockbar.touchpad", i == 0 ? "off" : i == 2 ? "always" : "auto")));
                 tpRow.Glyph = (char)0xEFA5;
                 add(tpRow);
+                // Windows reads its own swipe setting at sign-in only
+                if (WinSwipe.Owned(settings))
+                {
+                    var winSwipe = Button(Lang.T("Buka"), false, delegate { OpenUrl("ms-settings:devices-touchpad"); });
+                    var winSwipeRow = Row(Lang.T("Gestur 3 jari Windows dimatikan"), Lang.T("Berlaku setelah keluar-masuk akun. Untuk langsung, pilih Tidak ada di Geser pada Gestur tiga jari"), winSwipe);
+                    winSwipeRow.Glyph = (char)0xEFA5;
+                    add(winSwipeRow);
+                }
             }
         }
     }
