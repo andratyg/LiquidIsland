@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.7",
+                Items = new[]
+                {
+                    new[] { "Jarak island bisa diatur", "Pil mengambang kini bisa diberi jarak dari tepi atas, 2 sampai 30 px. Atur di Pengaturan > Dynamic Island > Bentuk > Jarak dari atas, saat Menempel di tepi layar dimatikan.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.6",
                 Items = new[]
                 {
