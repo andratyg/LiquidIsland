@@ -1806,6 +1806,8 @@ namespace Tyg
             { "Dari tepi atas layar", "From the top of the screen" },
             { "Menempel di tepi layar", "Attach to the screen edge" },
             { "Bentuk notch yang menyatu dengan tepi", "A notch that blends into the edge" },
+            { "Jarak dari atas", "Distance from the top" },
+            { "Jarak pil mengambang dari tepi atas layar", "How far the floating pill sits from the top edge of the screen" },
             { "Mati: pil mengambang di tengah bar atas, seperti MacBook", "Off: a floating pill in the middle of the top bar, like a MacBook" },
             { "Hanya untuk letak di atas", "Only when placed at the top" },
             { "mnt", "min" },

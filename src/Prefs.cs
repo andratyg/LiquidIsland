@@ -806,7 +806,7 @@ namespace Tyg
                 new[] { "Folder data", "\uE8B7" }, new[] { "Folder paket", "\uE8B7" }, new[] { "Tema", "\uE706" }, new[] { "Material", "\uE81E" },
                 new[] { "Aksen", "\uE790" }, new[] { "Paket", "\uE7B8" }, new[] { "Suara sapaan paket tema", "\uE767" },
                 new[] { "Mode", "\uE8A0" }, new[] { "Notifikasi saat mini", "\uEA8F" }, new[] { "Mata", "\uE890" }, new[] { "Ikuti kursor", "\uE7C9" }, new[] { "Saat diam", "\uE890" }, new[] { "Buka panel", "\uE8A7" }, new[] { "Jeda buka", "\uE916" },
-                new[] { "Menempel di tepi atas", "\uE840" }, new[] { "Menempel di tepi layar", "\uE840" }, new[] { "Sisakan ruang di tepi atas", "\uE73F" },
+                new[] { "Menempel di tepi atas", "\uE840" }, new[] { "Menempel di tepi layar", "\uE840" }, new[] { "Jarak dari atas", "\uE759" }, new[] { "Sisakan ruang di tepi atas", "\uE73F" },
                 new[] { "Dock", "\uE90E" }, new[] { "Sisakan ruang untuk dock", "\uE73F" }, new[] { "Perbesar ikon", "\uE71E" }, new[] { "Ganti taskbar Windows", "\uE90E" },
                 new[] { "Letak", "\uE759" }, new[] { "Geser", "\uE759" }, new[] { "Jarak dari pojok", "\uE759" }, new[] { "Tinggi", "\uE759" }, new[] { "Urutan kartu", "\uE8CB" }, new[] { "Garis cahaya", "\uE781" }, new[] { "Posisi", "\uE759" }, new[] { "Lebar panel", "\uE740" }, new[] { "Layar", "\uE7F4" },
                 new[] { "Gaya tab", "\uECA5" }, new[] { "Dibuka di", "\uE8A7" }, new[] { "Pindah tab", "\uE8A9" },
@@ -1217,7 +1217,13 @@ namespace Tyg
                         else
                             add(Row(Lang.T("Tinggi"), Lang.T("Dari tepi atas layar"), Slider(0, 100, 2, (int)Math.Round(island.placeY * 100), v => v + "%", v => island.SetPlaceValue("place.y", v))));
                         cap(Lang.T("Bentuk"));
-                        add(Row(Lang.T("Menempel di tepi layar"), island.TopBarOn ? Lang.T("Mati: pil mengambang di tengah bar atas, seperti MacBook") : Lang.T("Bentuk notch yang menyatu dengan tepi"), Switch("dock", true, null)));
+                        add(Row(Lang.T("Menempel di tepi layar"), island.TopBarOn ? Lang.T("Mati: pil mengambang di tengah bar atas, seperti MacBook") : Lang.T("Bentuk notch yang menyatu dengan tepi"), Switch("dock", true, v => { island.SetFlag("dock", v); Relayout(); })));
+                        if (!island.Docked && place != PlaceLeft && place != PlaceRight)
+                        {
+                            int gapNow = (int)Math.Round(island.RestGap);
+                            add(Row(Lang.T("Jarak dari atas"), Lang.T("Jarak pil mengambang dari tepi atas layar"),
+                                Slider(GapMin, GapMax, 1, gapNow, v => v + " px", v => island.SetIslandGap(v))));
+                        }
                         add(Row(Lang.T("Garis cahaya"), Lang.T("Progres timer, unduhan, dan cas di tepi island; kilau saat pesan masuk"), Switch("edge.light", true, null)));
                         cap(Lang.T("Ukuran dan layar"));
                         add(Row(Lang.T("Lebar panel"), null, Slider(440, 640, 8, (int)island.PanelW, v => v + " px", v => { island.SetLayout("panel.width", v); Preview(); })));

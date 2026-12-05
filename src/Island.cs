@@ -506,7 +506,7 @@ namespace Tyg
         }
 
         // Teleprompter may stand taller than panels
-        int TallPx() { return (int)Math.Ceiling((Gap + (PrompterOn ? Math.Max(MaxH, PrompterMaxH) : MaxH) + Pad + 20) * scale) + 4; }
+        int TallPx() { return (int)Math.Ceiling((TopRoom + (PrompterOn ? Math.Max(MaxH, PrompterMaxH) : MaxH) + Pad + 20) * scale) + 4; }
 
         bool NeedTall()
         {
@@ -535,7 +535,7 @@ namespace Tyg
             }
             canvasHalf = WantHalf;
             canvasW = (int)Math.Ceiling(2 * (canvasHalf + Pad) * scale) + 4;
-            canvasH = canvasTall ? TallPx() : (int)Math.Ceiling((Gap + CompactH + Pad + 20) * scale) + 4;
+            canvasH = canvasTall ? TallPx() : (int)Math.Ceiling((TopRoom + CompactH + Pad + 20) * scale) + 4;
             surface = new DibCanvas(canvasW, canvasH);
             dibBits = surface.Bits;
             slotCount = 0;
@@ -1810,12 +1810,34 @@ namespace Tyg
         public const float BarPillGap = 4f;
         bool PillInBar { get { return TopBarOn && !Docked && !OnSide; } }
 
-        // Floating island's distance from the top edge at rest
-        float RestGap { get { return RestGapFor(PillInBar); } }
-        public static float RestGapFor(bool pillInBar) { return pillInBar ? BarPillGap : Gap; }
+        // Floating island's distance from the top edge at rest: the user's choice (island.gap),
+        // else 4 px inside the bar and 9 px on its own. The notch and the sides keep theirs
+        public const int GapMin = 2, GapMax = 30;
+        float RestGap { get { return Docked || OnSide ? Gap : RestGapFor(PillInBar, settings.GetInt("island.gap", -1)); } }
+        public static float RestGapFor(bool pillInBar) { return RestGapFor(pillInBar, -1); }
+        public static float RestGapFor(bool pillInBar, int chosen)
+        {
+            if (chosen >= 0) return Math.Max(GapMin, Math.Min(GapMax, chosen));
+            return pillInBar ? BarPillGap : Gap;
+        }
 
-        // Top bar height: the island's, or the island's plus room around the pill
-        public static float TopBarHeight(bool pillInBar) { return pillInBar ? IdleH + 2 * BarPillGap : IdleH; }
+        // Canvas room above the shell: enough for the widest gap in use
+        float TopRoom { get { return Math.Max(Gap, RestGap); } }
+
+        public void SetIslandGap(int px)
+        {
+            settings.Set("island.gap", Math.Max(GapMin, Math.Min(GapMax, px)));
+            settings.Save();
+            CreateCanvas();
+            ResetFrost();
+            ApplyReserve();
+            if (topBar != null) topBar.Changed();
+            Kick();
+        }
+
+        // Top bar height: the island's, or the island's plus the gap above and below the pill
+        public static float TopBarHeight(bool pillInBar) { return TopBarHeight(pillInBar, BarPillGap); }
+        public static float TopBarHeight(bool pillInBar, float gap) { return pillInBar ? IdleH + 2 * gap : IdleH; }
         const float IdleH = 34;
 
         // Hide on demand; permission cards still show

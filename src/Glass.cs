@@ -209,7 +209,7 @@ namespace Tyg
                 float half = Math.Max(Math.Max(sw.Value, sw.Target), wide) / 2 + bubbleW;
                 // Glass covers the shell, not its shadow
                 w = Math.Max(64, Math.Min(canvasW, 2 * (int)Math.Ceiling((Math.Min(half, canvasHalf) + FrostPad) * scale))) & ~1;
-                h = Math.Max(40, Math.Min(TallPx(), (int)Math.Ceiling((Gap + Math.Max(Math.Max(targetH, sh.Value), BubbleR * 2) + FrostPad) * scale)));
+                h = Math.Max(40, Math.Min(TallPx(), (int)Math.Ceiling((TopRoom + Math.Max(Math.Max(targetH, sh.Value), BubbleR * 2) + FrostPad) * scale)));
                 job = new FrostJob { W = w, H = h, Left = WindowLeft(w), Top = monitorPx.Top };
             }
             else job = AnchoredFrost(targetH, wide, bubbleW, out w, out h);

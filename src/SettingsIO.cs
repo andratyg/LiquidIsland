@@ -14,7 +14,7 @@ namespace Tyg
         static readonly HashSet<string> Portable = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "material", "theme", "lyrics", "lyrics.online", "visualizer", "music.view", "notif", "notif.content", "notif.apps", "notif.vip",
-            "agent.wait", "agent.quota", "update.check", "accent", "monitor", "focus.break", "focus.hold", "focus.cycle", "focus.long", "focus.guard", "focus.apps", "dock", "position", "panel.width", "panel.tabs",
+            "agent.wait", "agent.quota", "update.check", "accent", "monitor", "focus.break", "focus.hold", "focus.cycle", "focus.long", "focus.guard", "focus.apps", "dock", "island.gap", "position", "panel.width", "panel.tabs",
             "place", "place.inset", "place.y", "home.cards", "home.sort", "tabs.trigger",
             "desk", "bar.hide", "bar.winbtns", "bar.menus", "bar.disk", "bar.net", "bar.system", "bar.gpu", "bar.temp", "bar.fps",
             "dockbar.on", "dockbar.replace", "dockbar.reserve", "dockbar.magnify", "dockbar.pins", "dockbar.topwidgets", "dockbar.desktop", "dockbar.shelf", "dockbar.downloads", "dockbar.trash", "dockbar.winkey", "dockbar.alttab", "dockbar.alttab.group", "dockbar.alttab.layout", "dockbar.alttab.size", "dockbar.alttab.radius", "dockbar.alttab.anim", "dockbar.alttab.pos", "dockbar.alttab.monitor", "dockbar.alttab.perrow", "dockbar.touchpad",
