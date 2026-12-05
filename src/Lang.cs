@@ -478,7 +478,7 @@ namespace Tyg
             { "{0} pintasan dipakai aplikasi lain", "{0} shortcuts are taken by other apps" },
             { "Ganti di Pengaturan", "Change it in Settings" },
             { "Dipakai aplikasi lain", "Taken by another app" },
-            { "Pakai Ctrl, Alt, atau Win dengan satu tombol", "Use Ctrl, Alt, or Win with one key" },
+            { "Pakai Ctrl, Alt, atau Win dengan satu tombol, atau tombol F saja", "Use Ctrl, Alt, or Win with one key, or an F key alone" },
             { "Sudah dipakai untuk {0}", "Already used for {0}" },
             { "Tekan pintasan", "Press a shortcut" },
             { "Kosongkan", "Clear" },

@@ -29,7 +29,7 @@ namespace Tyg
             Def(ScreenTextHotkey, "key.screentext", "Salin teks dari layar", "", false),
             Def(DictPasteHotkey, "key.dictate.paste", "Tempel dikte terakhir", "", false),
             Def(RapatHotkey, "key.rapat", "Rekam rapat", "Ctrl+Alt+T", false),
-            Def(ScreenRecHotkey, "key.screenrec", "Rekam layar", "Ctrl+Alt+Shift+R", false),
+            Def(ScreenRecHotkey, "key.screenrec", "Rekam layar", "F10", false),
             Def(SuruhHotkey, "key.suruh", "Suruh Tyg", "", false),
             Def(FixHotkey, "key.fix", "Perbaiki teks terpilih", "", false),
             Def(TranslateHotkey, "key.translate", "Terjemahkan teks terpilih", "", false),
@@ -94,8 +94,8 @@ namespace Tyg
             if (key == Keys.None && keyPart.Length > 1 && !char.IsDigit(keyPart[0]) && Enum.TryParse(keyPart, true, out named)) key = named;
             // Modifier keys alone are not a key
             if ((key & Keys.Modifiers) != 0 || key == Keys.ControlKey || key == Keys.Menu || key == Keys.ShiftKey || key == Keys.LWin || key == Keys.RWin) return false;
-            // Bare keys would eat typing
-            return key != Keys.None && (mods & (ModCtrl | ModAlt | ModWin)) != 0;
+            // Bare keys would eat typing; F1 to F24 type nothing, so they may stand alone
+            return key != Keys.None && ((mods & (ModCtrl | ModAlt | ModWin)) != 0 || (key >= Keys.F1 && key <= Keys.F24));
         }
 
         public static string ComboText(uint mods, Keys key)
@@ -256,7 +256,7 @@ namespace Tyg
             var d = HotkeyById(id);
             if (d == null) return "";
             string canon = combo.Length == 0 ? "" : Canonical(combo);
-            if (combo.Length > 0 && canon.Length == 0) return Lang.T("Pakai Ctrl, Alt, atau Win dengan satu tombol");
+            if (combo.Length > 0 && canon.Length == 0) return Lang.T("Pakai Ctrl, Alt, atau Win dengan satu tombol, atau tombol F saja");
             if (canon.Length > 0)
                 foreach (var o in Hotkeys)
                     if (o.Id != id && HotkeyText(o.Id) == canon) return Lang.F("Sudah dipakai untuk {0}", Lang.T(o.Name));

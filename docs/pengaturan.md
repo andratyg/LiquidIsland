@@ -232,7 +232,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `whatsnew.seen` | versi terpasang | Versi terakhir yang ringkasannya sudah tampil; kosongkan untuk melihatnya lagi saat Pengaturan dibuka |
 | `tour.done` | `0` | Tur pengguna baru sudah selesai atau ditutup |
 | `key.rapat`, `key.dictate.paste` | `Ctrl+Alt+T`, kosong | Mulai atau hentikan rekaman rapat; tempel dikte terakhir |
-| `key.screenrec` | `Ctrl+Alt+Shift+R` | Mulai, batalkan hitung mundur, atau hentikan rekam layar |
+| `key.screenrec` | `F10` | Mulai, batalkan hitung mundur, atau hentikan rekam layar |
 
 Variabel lingkungan untuk pengembangan:
 

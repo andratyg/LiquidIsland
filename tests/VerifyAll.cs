@@ -501,7 +501,14 @@ static class VerifyAll
             if (used.ContainsKey(fb.ToLowerInvariant())) clash = true;
             used[fb.ToLowerInvariant()] = key;
         }
-        Check(combo == "Ctrl+Alt+Shift+R" && !clash, "Screen recording: Ctrl+Alt+Shift+R by default, no clash with other shortcuts");
+        Check(combo == "F10" && !clash, "Screen recording: F10 by default, no clash with other shortcuts");
+        Func<string, bool> parses = s =>
+        {
+            var args = new object[] { s, 0u, Keys.None };
+            return (bool)islandType.GetMethod("ParseCombo").Invoke(null, args);
+        };
+        Check(parses("F10") && parses("F1") && parses("F24") && parses("Shift+F10"), "Shortcuts: function keys work on their own");
+        Check(!parses("R") && !parses("Shift+R") && !parses("Space") && parses("Ctrl+Alt+Shift+R"), "Shortcuts: letters and Space still need Ctrl, Alt, or Win");
 
         bool portable = true;
         foreach (var k in new[] { "screenrec.area", "screenrec.sound", "screenrec.mic", "screenrec.fps", "screenrec.cursor", "screenrec.countdown" })
