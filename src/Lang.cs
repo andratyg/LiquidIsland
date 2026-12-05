@@ -1807,6 +1807,8 @@ namespace Tyg
             { "Menempel di tepi layar", "Attach to the screen edge" },
             { "Bentuk notch yang menyatu dengan tepi", "A notch that blends into the edge" },
             { "Jarak dari atas", "Distance from the top" },
+            { "Jarak island bisa diatur", "Island distance you can set" },
+            { "Pil mengambang kini bisa diberi jarak dari tepi atas, 2 sampai 30 px. Atur di Pengaturan > Dynamic Island > Bentuk > Jarak dari atas, saat Menempel di tepi layar dimatikan.", "The floating pill can now sit 2 to 30 px from the top edge. Set it in Settings > Dynamic Island > Shape > Distance from the top, with Stick to the screen edge off." },
             { "Jarak pil mengambang dari tepi atas layar", "How far the floating pill sits from the top edge of the screen" },
             { "Mati: pil mengambang di tengah bar atas, seperti MacBook", "Off: a floating pill in the middle of the top bar, like a MacBook" },
             { "Hanya untuk letak di atas", "Only when placed at the top" },
