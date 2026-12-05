@@ -83,7 +83,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `focus.long` | `15` | Menit istirahat panjang tiap 4 sesi saat siklus nyala |
 | `focus.guard` | `0` | Ingatkan saat aplikasi atau situs pengganggu muncul selama fokus |
 | `focus.apps` | kosong | Daftar pengganggu, dipisah koma, dicocokkan dari judul jendela |
-| `dock` | `1` | Menempel di tepi layar; `0` untuk mengambang |
+| `dock` | `1` | Menempel di tepi layar; `0` untuk mengambang (di Bar atas: pil di tengah bar, bar 42 px) |
 | `position` | `0` | Geser island, `-40` (kiri) sampai `40` (kanan), persen dari ruang kosong |
 | `place` | `top` | Letak island: `top`, `top-left`, `top-right`, `left`, `right` |
 | `place.inset` | `16` | Jarak dari pojok untuk `top-left` dan `top-right`, px |

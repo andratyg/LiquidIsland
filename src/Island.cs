@@ -667,7 +667,7 @@ namespace Tyg
             if (GlassOn && current != View.Prompter) NeedFrost(size.Height);
             if (current != View.Panel) { DropBackdrop(); DropCorner(); }
             sr.Target = ViewRadius(current, size);
-            topGap.Target = current == View.Mini && !Docked ? 0 : Gap;
+            topGap.Target = current == View.Mini && !Docked ? 0 : RestGap;
             bubble.Target = BubbleKind() != View.Idle ? 1 : 0;
             opacity.Target = (fullscreen || hiddenByUser) && current != View.Approve && current != View.Dictate ? 0 : 1;
             spectrum.SetActive(VisualizerVisible() && !spectrum.Failed);
@@ -1801,6 +1801,19 @@ namespace Tyg
         }
 
         bool Docked { get { return settings.GetBool("dock", true); } }
+
+        // Bar atas with the floating pill: the island sits inside the bar, centred, like a
+        // MacBook menu bar around a Dynamic Island; the bar grows by this much above and below
+        public const float BarPillGap = 4f;
+        bool PillInBar { get { return TopBarOn && !Docked && !OnSide; } }
+
+        // Floating island's distance from the top edge at rest
+        float RestGap { get { return RestGapFor(PillInBar); } }
+        public static float RestGapFor(bool pillInBar) { return pillInBar ? BarPillGap : Gap; }
+
+        // Top bar height: the island's, or the island's plus room around the pill
+        public static float TopBarHeight(bool pillInBar) { return pillInBar ? IdleH + 2 * BarPillGap : IdleH; }
+        const float IdleH = 34;
 
         // Hide on demand; permission cards still show
         const int HideHotkey = 1;

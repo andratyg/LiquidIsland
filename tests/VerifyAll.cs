@@ -78,6 +78,7 @@ static class VerifyAll
             TestTelemetry(asm);
             TestNotes(asm, tempTygDir);
             TestTopBarAndSettings(asm);
+            TestPillInBar(asm);
             TestUpdate(asm);
             TestAltTab(asm);
             TestAltTabLook(asm);
@@ -675,6 +676,34 @@ static class VerifyAll
             }
         }
         return bmp;
+    }
+
+    static void TestPillInBar(Assembly asm)
+    {
+        Console.WriteLine("--- Island pill in the top bar ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var settings = Activator.CreateInstance(asm.GetType("Tyg.Settings", true));
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        SetField(island, "settings", settings);
+        Func<string, bool, bool> pill = (desk, dock) =>
+        {
+            Invoke(settings, "Set", "desk", (object)desk);
+            Invoke(settings, "Set", "dock", (object)dock);
+            return GetProp<bool>(island, "PillInBar");
+        };
+        Check(pill("bar", false) && !pill("bar", true) && !pill("biasa", false) && !pill("biasa", true),
+              "Pill in bar: only Bar atas with Menempel di tepi layar off");
+        pill("bar", false);
+        float top = GetProp<float>(island, "ShellTop"), idle = (float)InvokeStatic(islandType, "TopBarHeight", false);
+        float barH = (float)InvokeStatic(islandType, "TopBarHeight", true);
+        Check(Math.Abs(top - (barH - idle) / 2) < 0.01f && barH > idle,
+              "Pill in bar: the pill sits centred in a taller bar (" + top + " above, " + (barH - top - idle) + " below, bar " + barH + ")");
+        pill("bar", true);
+        Check(GetProp<float>(island, "ShellTop") == 0 && (float)InvokeStatic(islandType, "TopBarHeight", false) == 34,
+              "Pill in bar: the notch still meets the top edge in a 34 px bar");
+        pill("biasa", false);
+        Check(GetProp<float>(island, "ShellTop") == 9 && (float)InvokeStatic(islandType, "RestGapFor", false) == 9,
+              "Pill in bar: the floating island in Biasa keeps its 9 px gap");
     }
 
     static void TestTopBarAndSettings(Assembly asm)
