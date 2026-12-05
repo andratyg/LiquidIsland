@@ -20,6 +20,16 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.5",
+                Items = new[]
+                {
+                    new[] { "Rekam layar ke MP4", "Tekan F10, pilih seluruh layar atau satu jendela beserta suara sistem dan mikrofon, lalu F10 lagi untuk mulai. Island menghitung mundur, menampilkan titik merah dan durasi, dan videonya masuk ke folder Video > Tyg serta Rak.", "" },
+                    new[] { "Island mengambang di bar atas", "Dengan Bar atas dan Menempel di tepi layar mati, island jadi pil mengambang di tengah bar, seperti MacBook.", "" },
+                    new[] { "Tombol F jadi pintasan", "F1 sampai F12 kini bisa dipakai sendiri sebagai pintasan, tanpa Ctrl atau Alt. Atur di Pengaturan > Pintasan.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.4",
                 Items = new[]
                 {
