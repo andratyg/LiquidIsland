@@ -95,6 +95,7 @@ static class VerifyAll
             TestLook(asm);
             TestSingleCopy(asm);
             TestNoInherit(asm);
+            TestWinSwipe(asm);
             TestBatteryBolt(asm);
             TestIslandMotion(asm);
             TestVolumeKeys(asm);
@@ -1998,6 +1999,49 @@ static class VerifyAll
 
         // 5. Move or resize
         Check(!(bool)InvokeStatic(t, "ZoneResizeHit", 2) && (bool)InvokeStatic(t, "ZoneResizeHit", 10) && (bool)InvokeStatic(t, "ZoneResizeHit", 17) && !(bool)InvokeStatic(t, "ZoneResizeHit", 0), "Zones: a grab on a border or corner is a resize, not a move");
+    }
+
+    static void TestWinSwipe(Assembly asm)
+    {
+        Console.WriteLine("--- Windows 3-finger swipe ---");
+        var t = asm.GetType("Tyg.WinSwipe", true);
+        var keyField = t.GetField("KeyPath", BindingFlags.NonPublic | BindingFlags.Static);
+        string realKey = (string)keyField.GetValue(null);
+        const string testKey = @"Software\TygVerify\PrecisionTouchPad";
+        keyField.SetValue(null, testKey);
+        var s = Activator.CreateInstance(asm.GetType("Tyg.Settings", true));
+        Func<bool> own = () => (bool)t.GetMethod("Own", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new[] { s });
+        Action release = () => t.GetMethod("Release", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new[] { s });
+        Func<object> read = () => { using (var k = Registry.CurrentUser.OpenSubKey(testKey)) return k == null ? null : k.GetValue("ThreeFingerSlideEnabled"); };
+        try
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\TygVerify", false);
+            // Unset (Windows default): off while Tyg owns it, unset again after
+            bool told = own();
+            bool off = Equals(read(), 0);
+            bool again = own();
+            release();
+            Check(told && off && !again && read() == null, "WinSwipe: an unset swipe goes off, then back to unset");
+
+            // A chosen value comes back as it was
+            using (var k = Registry.CurrentUser.CreateSubKey(testKey)) k.SetValue("ThreeFingerSlideEnabled", 2, RegistryValueKind.DWord);
+            own();
+            bool off2 = Equals(read(), 0);
+            release();
+            Check(off2 && Equals(read(), 2), "WinSwipe: a chosen swipe (2) comes back after Tyg lets go");
+
+            // Already off by the user: Tyg leaves it, and never turns it on later
+            using (var k = Registry.CurrentUser.CreateSubKey(testKey)) k.SetValue("ThreeFingerSlideEnabled", 0, RegistryValueKind.DWord);
+            bool told3 = own();
+            release();
+            Check(!told3 && Equals(read(), 0), "WinSwipe: a swipe the user turned off stays off");
+        }
+        finally
+        {
+            keyField.SetValue(null, realKey);
+            Invoke(s, "Remove", "touchpad.winslide");
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\TygVerify", false);
+        }
     }
 
     [DllImport("kernel32.dll")] static extern bool GetHandleInformation(IntPtr h, out uint flags);

@@ -27,6 +27,7 @@ namespace Tyg
             Lang.English = s.Get("lang", "id") == "en";
             Taskbar.Restore(s);
             Taskbar.ShowAll();
+            WinSwipe.Release(s);
             System.Windows.Forms.MessageBox.Show(Lang.T("Taskbar Windows sudah dikembalikan."), "Tyg");
             return 0;
         }
