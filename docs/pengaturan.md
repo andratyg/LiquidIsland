@@ -213,6 +213,11 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `dictate.model` | `seimbang` | Model offline: `cepat` (base), `seimbang` (small), `akurat` (large-v3-turbo) |
 | `dictate.fillers`, `dictate.commands`, `dictate.style`, `dictate.duck` | `1` | Buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik |
 | `rapat.summary` | `1` | Ringkasan dan to-do di transkrip rapat, lewat layanan teks |
+| `screenrec.area` | `screen` | Yang direkam pintasan Rekam layar: `screen` (seluruh layar tempat kursor) atau `window` (jendela paling depan) |
+| `screenrec.sound`, `screenrec.mic` | `1`, `0` | Suara sistem dan mikrofon di rekaman layar |
+| `screenrec.fps` | `30` | Frame per detik rekaman layar: `30` atau `60` |
+| `screenrec.cursor` | `1` | Kursor tampil di rekaman layar |
+| `screenrec.countdown` | `1` | Hitung mundur 3 detik sebelum rekaman layar mulai |
 | `listen` | `0` | Dengarkan terus, dengan pengenal ucapan Inggris dari Windows |
 | `listen.free` | `0` | Perintah bebas setelah Tyg; potongan suaranya ditranskrip mesin suara |
 | `listen.wake` | `1` | Wajib sebut Tyg untuk musik dan volume; perintah lain selalu butuh kata Tyg |
@@ -227,6 +232,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `whatsnew.seen` | versi terpasang | Versi terakhir yang ringkasannya sudah tampil; kosongkan untuk melihatnya lagi saat Pengaturan dibuka |
 | `tour.done` | `0` | Tur pengguna baru sudah selesai atau ditutup |
 | `key.rapat`, `key.dictate.paste` | `Ctrl+Alt+T`, kosong | Mulai atau hentikan rekaman rapat; tempel dikte terakhir |
+| `key.screenrec` | `Ctrl+Alt+Shift+R` | Mulai, batalkan hitung mundur, atau hentikan rekam layar |
 
 Variabel lingkungan untuk pengembangan:
 

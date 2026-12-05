@@ -103,6 +103,7 @@ static class VerifyAll
             TestWinXMenu(asm);
             TestSupport(asm);
             TestBatteryPercent(asm);
+            TestScreenRec(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -463,6 +464,88 @@ static class VerifyAll
         Check(!shows("", false) && !shows("nonsense", false), "Battery percentage: unknown values stay off");
         Check((bool)InvokeStatic(islandType, "IsPortable", "battery.percent"), "Battery percentage: setting is portable");
         Check((float)islandType.GetField("BatteryPctW").GetValue(null) >= 28, "Battery percentage: room for 100% beside the icon");
+    }
+
+    static void TestScreenRec(Assembly asm)
+    {
+        Console.WriteLine("--- Screen recording ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var rec = asm.GetType("Tyg.ScreenRecorder", true);
+
+        var a = new byte[] { 0xFF, 0x7F, 0x00, 0x80, 0x10, 0x00 };
+        var b = new byte[] { 0x01, 0x00, 0xFF, 0xFF, 0x20, 0x00 };
+        InvokeStatic(rec, "Mix", a, b, a.Length);
+        Check(BitConverter.ToInt16(a, 0) == 32767 && BitConverter.ToInt16(a, 2) == -32768 && BitConverter.ToInt16(a, 4) == 0x30,
+              "Screen recording: system sound and mic add up, clipped instead of wrapping");
+
+        Func<int, int, int, int> rate = (w, h, fps) => (int)InvokeStatic(rec, "BitrateFor", w, h, fps);
+        Check(rate(320, 240, 30) == 2000000 && rate(3840, 2160, 60) == 16000000 && rate(1920, 1080, 30) > 6000000 && rate(1920, 1080, 30) < 9000000,
+              "Screen recording: bitrate follows size and frame rate, 2 to 16 Mbps");
+        Check((string)InvokeStatic(rec, "FileName", new DateTime(2026, 12, 5, 18, 30, 49)) == "Rekaman layar 2026-12-05 18.30.49.mp4",
+              "Screen recording: file named by date and time, sortable");
+
+        var odd = Activator.CreateInstance(rec, "x.mp4", new Rectangle(10, 20, 1367, 769), 0, false, false, true);
+        var area = (Rectangle)rec.GetField("Area").GetValue(odd);
+        Check(area == new Rectangle(10, 20, 1366, 768) && (int)rec.GetField("Fps").GetValue(odd) == 30,
+              "Screen recording: odd sizes round down to even for H.264, frame rate defaults to 30");
+
+        var defs = (Array)islandType.GetField("Hotkeys").GetValue(null);
+        string combo = null;
+        var used = new Dictionary<string, string>();
+        bool clash = false;
+        foreach (var d in defs)
+        {
+            string key = (string)d.GetType().GetField("Key").GetValue(d), fb = (string)d.GetType().GetField("Fallback").GetValue(d);
+            if (key == "key.screenrec") combo = fb;
+            if (string.IsNullOrEmpty(fb)) continue;
+            if (used.ContainsKey(fb.ToLowerInvariant())) clash = true;
+            used[fb.ToLowerInvariant()] = key;
+        }
+        Check(combo == "Ctrl+Alt+Shift+R" && !clash, "Screen recording: Ctrl+Alt+Shift+R by default, no clash with other shortcuts");
+
+        bool portable = true;
+        foreach (var k in new[] { "screenrec.area", "screenrec.sound", "screenrec.mic", "screenrec.fps", "screenrec.cursor", "screenrec.countdown" })
+            portable &= (bool)InvokeStatic(islandType, "IsPortable", k);
+        Check(portable, "Screen recording: settings are portable");
+
+        Func<string, string> intent = s => (string)InvokeStatic(islandType, "TygIntent", s);
+        Check(intent("rekam layar") == "screenrec:on" && intent("Tyg, mulai rekam layar") == "screenrec:on" && intent("record my screen") == "screenrec:on",
+              "Screen recording: 'rekam layar' starts it");
+        Check(intent("hentikan rekaman layar") == "screenrec:off" && intent("stop screen recording") == "screenrec:off",
+              "Screen recording: 'hentikan rekaman layar' stops it");
+        Check(intent("rekam layar jendela ini") == "screenrec:window" && intent("buka folder rekaman layar") == "screenrec:folder",
+              "Screen recording: window and folder requests");
+        Check(intent("pengaturan layar") == null, "Screen recording: Windows display settings stay Windows'");
+
+        // Real encode: a small corner for a second and a half
+        string dir = Path.Combine(Path.GetTempPath(), "tyg-rekam-" + Guid.NewGuid().ToString("N"));
+        string file = Path.Combine(dir, "uji.mp4");
+        var r = Activator.CreateInstance(rec, file, new Rectangle(0, 0, 320, 240), 30, true, false, true);
+        try
+        {
+            try { rec.GetMethod("Start").Invoke(r, null); }
+            catch (TargetInvocationException ex)
+            {
+                Console.WriteLine("  SKIP: no Media Foundation H.264 encoder here (" + ex.InnerException.Message + ")");
+                return;
+            }
+            Thread.Sleep(1500);
+            bool ok = (bool)rec.GetMethod("Stop").Invoke(r, null);
+            int frames = (int)rec.GetProperty("Frames").GetValue(r);
+            bool sound = (bool)rec.GetProperty("HasSystem").GetValue(r);
+            var bytes = File.Exists(file) ? File.ReadAllBytes(file) : new byte[0];
+            string text = Encoding.ASCII.GetString(bytes);
+            Check(ok && frames >= 35 && frames <= 50, "Screen recording: 1.5 s at 30 fps gives about 45 frames (" + frames + ")");
+            Check(bytes.Length > 1000 && text.Substring(4, 4) == "ftyp" && text.Contains("moov") && text.Contains("avc1"),
+                  "Screen recording: the file is a finished MP4 with H.264 video");
+            if (sound) Check(text.Contains("mp4a"), "Screen recording: system sound goes in as AAC");
+            else Console.WriteLine("  note: no speaker device to record here");
+        }
+        finally
+        {
+            ((IDisposable)r).Dispose();
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
     }
 
     static void TestSupport(Assembly asm)

@@ -29,6 +29,7 @@ namespace Tyg
             Def(ScreenTextHotkey, "key.screentext", "Salin teks dari layar", "", false),
             Def(DictPasteHotkey, "key.dictate.paste", "Tempel dikte terakhir", "", false),
             Def(RapatHotkey, "key.rapat", "Rekam rapat", "Ctrl+Alt+T", false),
+            Def(ScreenRecHotkey, "key.screenrec", "Rekam layar", "Ctrl+Alt+Shift+R", false),
             Def(SuruhHotkey, "key.suruh", "Suruh Tyg", "", false),
             Def(FixHotkey, "key.fix", "Perbaiki teks terpilih", "", false),
             Def(TranslateHotkey, "key.translate", "Terjemahkan teks terpilih", "", false),

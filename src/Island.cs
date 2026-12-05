@@ -344,6 +344,7 @@ namespace Tyg
             hearTick.Stop();
             SafeShut(StopHear, "hear");
             if (RapatOn) SafeShut(AbortRapat, "rapat");
+            SafeShut(FinishScreenRecNow, "rekam layar");
             if (tray != null) SafeShut(delegate { tray.Visible = false; tray.Dispose(); }, "tray");
             SafeShut(() => homeStats.Dispose(), "stats");
             SafeShut(() => thermal.Dispose(), "thermal");
@@ -399,6 +400,7 @@ namespace Tyg
                     else if (m.WParam.ToInt32() == ScreenTextHotkey) BeginInvoke(new Action(ReadScreenText));
                     else if (m.WParam.ToInt32() == DictPasteHotkey) BeginInvoke(new Action(PasteLastDictation));
                     else if (m.WParam.ToInt32() == RapatHotkey) ToggleRapat();
+                    else if (m.WParam.ToInt32() == ScreenRecHotkey) ToggleScreenRec();
                     else if (m.WParam.ToInt32() == SuruhHotkey) BeginInvoke(new Action(OpenSuruh));
                     else if (m.WParam.ToInt32() == FixHotkey) BeginInvoke(new Action(delegate { RewriteSelection(false); }));
                     else if (m.WParam.ToInt32() == TranslateHotkey) BeginInvoke(new Action(delegate { RewriteSelection(true); }));
@@ -604,7 +606,7 @@ namespace Tyg
         // What runs underneath toasts and panel
         View ActivityView()
         {
-            if (RapatOn || rapatWriting) return View.Record;
+            if (ScreenRecShown || RapatOn || rapatWriting) return View.Record;
             if (MeetingOn) return View.Meet;
             if (TimerOn && !MediaVisible()) return View.Timer;
             if (MediaVisible()) return LyricOnIsland() ? View.Lyric : View.Media;
@@ -1987,6 +1989,7 @@ namespace Tyg
             // Running timers tick in their live areas
             TimerTick(nowUtc);
             TickRapat();
+            TickScreenRec();
             TickOneShots();
             redraw |= EdgeTick();
             redraw |= RemindTick(nowUtc);
@@ -2086,6 +2089,7 @@ namespace Tyg
             var focusItem = new ToolStripMenuItem(Lang.T("Timer"));
             var noteItem = new ToolStripMenuItem(Lang.T("Catatan kilat"), null, delegate { OpenNote(); }) { ShortcutKeyDisplayString = HotkeyText(NoteHotkey) };
             var rapatItem = new ToolStripMenuItem(Lang.T("Rekam rapat"), null, delegate { ToggleRapat(); });
+            var screenRecItem = new ToolStripMenuItem(Lang.T("Rekam layar"));
             var suruhItem = new ToolStripMenuItem(Lang.T("Suruh Tyg…"), null, delegate { BeginInvoke(new Action(OpenSuruh)); });
             var mirrorItem = new ToolStripMenuItem(Lang.T("Cermin kamera"), null, delegate { ToggleMirror(); }) { ShortcutKeyDisplayString = HotkeyText(MirrorHotkey) };
             var pickerItem = new ToolStripMenuItem(Lang.T("Ambil warna"), null, delegate { BeginInvoke(new Action(OpenPicker)); });
@@ -2101,7 +2105,7 @@ namespace Tyg
                 catch (Exception ex) { Log.Write("autostart: " + ex.Message); }
             });
             var prefsItem = new ToolStripMenuItem(Lang.T("Pengaturan…"), null, delegate { OpenPrefs(); });
-            menu.Items.AddRange(new ToolStripItem[] { title, new ToolStripSeparator(), updateItem, miniItem, hideItem, keysItem, focusItem, noteItem, suruhItem, rapatItem, mirrorItem, pickerItem, screenTextItem, prompterItem, lyricWinItem, barItem, hookItem, kuliaItem, new ToolStripSeparator(), startupItem, prefsItem, dataItem, exit });
+            menu.Items.AddRange(new ToolStripItem[] { title, new ToolStripSeparator(), updateItem, miniItem, hideItem, keysItem, focusItem, noteItem, suruhItem, rapatItem, screenRecItem, mirrorItem, pickerItem, screenTextItem, prompterItem, lyricWinItem, barItem, hookItem, kuliaItem, new ToolStripSeparator(), startupItem, prefsItem, dataItem, exit });
             menu.Opening += delegate
             {
                 // Style submenus after they're rebuilt
@@ -2114,6 +2118,7 @@ namespace Tyg
                 rapatItem.Text = RapatOn ? Lang.T("Hentikan rekaman rapat") : Lang.T("Rekam rapat");
                 rapatItem.Enabled = !rapatWriting;
                 rapatItem.ShortcutKeyDisplayString = HotkeyText(RapatHotkey);
+                FillScreenRecMenu(screenRecItem);
                 suruhItem.ShortcutKeyDisplayString = HotkeyText(SuruhHotkey);
                 mirrorItem.ShortcutKeyDisplayString = HotkeyText(MirrorHotkey);
                 pickerItem.ShortcutKeyDisplayString = HotkeyText(PickerHotkey);
