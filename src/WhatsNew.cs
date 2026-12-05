@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.6",
+                Items = new[]
+                {
+                    new[] { "Geser 3 jari cuma pengalih Tyg", "Saat gestur 3 jari Tyg menyala, gestur bawaan Windows dimatikan supaya pengalih jendela tidak muncul dua. Berlaku setelah keluar-masuk akun, atau langsung lewat tombol di Pengaturan > Taskbar.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.5",
                 Items = new[]
                 {
