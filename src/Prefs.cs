@@ -1481,6 +1481,18 @@ namespace Tyg
                         add(Row(Lang.T("Ubah format"), Lang.T("Kotak di samping Rak saat berkas diseret ke island"), Switch("convert", true, null)));
                         add(Row(Lang.T("Riwayat clipboard"), Lang.T("Hanya di memori"), Switch("clipboard", false, null)));
                         add(Row(Lang.T("Preview screenshot"), Lang.T("Gambar yang disalin tampil di island"), Switch("shots", true, null)));
+                        cap(Lang.T("Rekam layar"));
+                        bool recBusy = island.ScreenRecOn || island.ScreenRecCounting;
+                        var recBtn = Button(recBusy ? Lang.T("Hentikan") : Lang.T("Mulai rekam"), !recBusy, delegate { island.ToggleScreenRec(); BeginInvoke(new Action(Relayout)); });
+                        recBtn.Enabled = !island.screenRecSaving;
+                        add(Row(Lang.T("Rekam layar"), Lang.F("MP4 ke folder Video › Tyg, lalu masuk Rak. Pintasan {0}", island.HotkeyText(ScreenRecHotkey)), recBtn));
+                        add(Row(Lang.T("Yang direkam"), Lang.T("Jendela paling depan: area jendela itu saat mulai"), Seg(new[] { Lang.T("Seluruh layar"), Lang.T("Jendela") }, settings.Get("screenrec.area", "screen") == "window" ? 1 : 0, i => { settings.Set("screenrec.area", i == 1 ? "window" : "screen"); settings.Save(); })));
+                        add(Row(Lang.T("Suara sistem"), Lang.T("Musik, video, dan suara aplikasi"), Switch("screenrec.sound", true, null)));
+                        add(Row(Lang.T("Mikrofon"), Lang.T("Suaramu ikut direkam"), Switch("screenrec.mic", false, null)));
+                        add(Row(Lang.T("Frame per detik"), Lang.T("60 lebih mulus, berkas lebih besar"), Seg(new[] { "30", "60" }, settings.GetInt("screenrec.fps", 30) == 60 ? 1 : 0, i => { settings.Set("screenrec.fps", i == 1 ? 60 : 30); settings.Save(); })));
+                        add(Row(Lang.T("Tampilkan kursor"), null, Switch("screenrec.cursor", true, null)));
+                        add(Row(Lang.T("Hitung mundur 3 detik"), Lang.T("Klik island untuk membatalkan"), Switch("screenrec.countdown", true, null)));
+                        add(Row(Lang.T("Folder video"), null, Button(Lang.T("Buka"), false, delegate { island.OpenScreenRecFolder(); })));
                         cap(Lang.T("Downloads"));
                         add(Row(Lang.T("Rapikan Downloads"), Lang.T("Berkas lepas dipindah ke folder per jenis; bisa diurungkan 1 jam"), Switch("tidy", false, on => { island.SetFlag("tidy", on); Relayout(); })));
                         add(Row(Lang.T("Susunan folder"), Lang.T("Folder lama tidak diubah"), Seg(new[] { Lang.T("Per jenis"), Lang.T("Tahun, lalu jenis") }, settings.Get("tidy.layout", "type") == "year" ? 1 : 0, i => { settings.Set("tidy.layout", i == 1 ? "year" : "type"); settings.Save(); })));

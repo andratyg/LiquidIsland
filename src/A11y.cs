@@ -69,7 +69,10 @@ namespace Tyg
                     return DescribeConvert();
                 case View.Dictate:
                     return DescribeDictate();
+                case View.RecPick:
+                    return RecPickSay();
                 case View.Record:
+                    if (ScreenRecShown) return ScreenRecTitle();
                     return rapatWriting ? Lang.T("Menulis transkrip…") : RapatTitle();
                 case View.Otp:
                     return Lang.F("Kode dari {0}", otpApp) + ". " + Lang.F("Berakhiran {0}", otpCode.Length > 2 ? otpCode.Substring(otpCode.Length - 2) : "");
