@@ -128,7 +128,7 @@ namespace Tyg
             IntPtr frontHook;
 
             // As tall as the island, so it reads as the notch; taller around the floating pill
-            float BarH { get { return TopBarHeight(isle.PillInBar); } }
+            float BarH { get { return TopBarHeight(isle.PillInBar, isle.RestGap); } }
             const float Pad = 10;
             const int AppBarMsg = Native.WM_APP + 0x33;
 

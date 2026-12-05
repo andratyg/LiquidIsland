@@ -795,6 +795,20 @@ static class VerifyAll
         pill("biasa", false);
         Check(GetProp<float>(island, "ShellTop") == 9 && (float)InvokeStatic(islandType, "RestGapFor", false) == 9,
               "Pill in bar: the floating island in Biasa keeps its 9 px gap");
+
+        // Jarak dari atas: the user's gap for the floating pill
+        Invoke(settings, "Set", "island.gap", (object)20);
+        Check(GetProp<float>(island, "ShellTop") == 20, "Island gap: the floating pill sits at the chosen 20 px");
+        pill("bar", false);
+        Check(GetProp<float>(island, "ShellTop") == 20 && GetProp<float>(island, "TopRoom") >= 20, "Island gap: inside the top bar too, with canvas room for it");
+        float tall = (float)InvokeStatic(islandType, "TopBarHeight", true, 20f);
+        Check(Math.Abs(tall - (idle + 40)) < 0.01f, "Island gap: the bar grows to keep the pill centred (" + tall + " px)");
+        pill("bar", true);
+        Check(GetProp<float>(island, "ShellTop") == 0, "Island gap: the notch still meets the top edge");
+        Check((float)InvokeStatic(islandType, "RestGapFor", false, 1) == 2 && (float)InvokeStatic(islandType, "RestGapFor", true, 99) == 30
+              && (float)InvokeStatic(islandType, "RestGapFor", true, -1) == 4,
+              "Island gap: kept within 2 to 30 px; unset keeps 4 px in the bar");
+        Check((bool)InvokeStatic(islandType, "IsPortable", "island.gap"), "Island gap: setting is portable");
     }
 
     static void TestTopBarAndSettings(Assembly asm)
