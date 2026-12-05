@@ -31,12 +31,109 @@ namespace Tyg
 
         int ScreenRecCount { get { return settings.GetBool("screenrec.countdown", true) ? 3 : 0; } }
 
-        // Hotkey and island: stop when running, cancel the countdown, else start
+        // Hotkey: stop when running, cancel the countdown, start from the open picker,
+        // else open the picker
         void ToggleScreenRec()
         {
             if (ScreenRecCounting) CancelScreenRec();
             else if (ScreenRecOn) StopScreenRec();
-            else StartScreenRec(settings.Get("screenrec.area", "screen") == "window");
+            else if (RecPickShown) StartFromPick();
+            else OpenRecPick();
+        }
+
+        bool RecPickShown { get { return toast != null && toast.View == View.RecPick; } }
+
+        bool RecPickWindow { get { return settings.Get("screenrec.area", "screen") == "window"; } }
+
+        // Choices on the island itself: what to record, sound, then the red button
+        void OpenRecPick()
+        {
+            if (ScreenRecShown) { if (screenRecSaving) ShowInfo(Ink.IcoCam, Lang.T("Video sebelumnya masih disimpan"), "", true); return; }
+            if (hiddenByUser) ToggleHidden();
+            expanded = false;
+            var t = ShowToast(View.RecPick, 12, 3, true, true);
+            if (t != null) t.Glyph = Ink.IcoCam;
+            Kick();
+        }
+
+        void StartFromPick()
+        {
+            if (RecPickShown) DismissToast();
+            StartScreenRec(RecPickWindow);
+        }
+
+        void SetRecPick(string key, string value)
+        {
+            settings.Set(key, value);
+            settings.Save();
+            // Choosing keeps the card up
+            if (RecPickShown) ArmToast(12000);
+            Kick();
+        }
+
+        void FlipRecPick(string key, bool fallback) { SetRecPick(key, settings.GetBool(key, fallback) ? "0" : "1"); }
+
+        const float RecPickH = 108, RecSegPad = 26, RecIconD = 36, RecDotD = 44;
+
+        float RecSegW(string s) { return (p.G == null ? 80 : p.Measure(s, Ink.Semi(13f))) + RecSegPad; }
+
+        float RecPickWidth()
+        {
+            float seg = RecSegW(Lang.T("Seluruh layar")) + RecSegW(Lang.T("Jendela")) + 4;
+            return Math.Max(340, 18 + seg + 14 + RecIconD * 2 + 6 + 18 + RecDotD + 18);
+        }
+
+        string RecPickHint()
+        {
+            string key = HotkeyText(ScreenRecHotkey);
+            return key.Length > 0 ? Lang.F("{0} lagi untuk mulai", key) : Lang.T("Klik tombol merah untuk mulai");
+        }
+
+        void DrawRecPick(float w, float h)
+        {
+            float top = 30, row = h - 40;
+            p.Icon(Ink.IcoCam, 14f, p.T.Negative, 26, top);
+            p.Text(Lang.T("Rekam layar"), Ink.Semi(14f), p.T.Text, 42, top, w * 0.45f, StringAlignment.Near);
+            IconButton(w - 30, top, 28, "recPickClose", Sym.Xmark, DismissToast, false);
+            p.TextRight(RecPickHint(), Ink.Text(12f), p.T.Sub, w - 52, top);
+
+            // Whole screen or window: a two-part switch
+            bool win = RecPickWindow;
+            string a = Lang.T("Seluruh layar"), b = Lang.T("Jendela");
+            float wa = RecSegW(a), wb = RecSegW(b);
+            var track = new RectangleF(18, row - 17, wa + wb + 4, 34);
+            p.Module(track, 17, p.T.Fill);
+            var ra = new RectangleF(track.X + 2, track.Y + 2, wa, 30);
+            var rb = new RectangleF(ra.Right, track.Y + 2, wb, 30);
+            var on = win ? rb : ra;
+            p.FillRound(on, 15, Ink.A(p.T.Text, 0.16f));
+            AddHit(ra, "recPickScreen", delegate { SetRecPick("screenrec.area", "screen"); });
+            AddHit(rb, "recPickWindow", delegate { SetRecPick("screenrec.area", "window"); });
+            p.TextCenter(a, Ink.Semi(13f), !win ? p.T.Text : Ink.Mix(p.T.Sub, p.T.Text, HoverK("recPickScreen")), ra.X + ra.Width / 2, row);
+            p.TextCenter(b, Ink.Semi(13f), win ? p.T.Text : Ink.Mix(p.T.Sub, p.T.Text, HoverK("recPickWindow")), rb.X + rb.Width / 2, row);
+
+            // Sound toggles: lit when on
+            bool sys = settings.GetBool("screenrec.sound", true), mic = settings.GetBool("screenrec.mic", false) && micPresent;
+            float x = track.Right + 14 + RecIconD / 2;
+            IconButton(x, row, RecIconD, "recPickSound", sys ? Ink.IcoVol3 : Ink.IcoMute, delegate { FlipRecPick("screenrec.sound", true); }, sys);
+            x += RecIconD + 6;
+            if (micPresent) IconButton(x, row, RecIconD, "recPickMic", mic ? Ink.IcoMic : IcoMicOff, delegate { FlipRecPick("screenrec.mic", false); }, mic);
+            else p.Icon(IcoMicOff, RecIconD * 0.38f, p.T.Faint, x, row);
+
+            // The red button, like the camera's
+            float cx = w - 18 - RecDotD / 2;
+            var dot = new RectangleF(cx - RecDotD / 2, row - RecDotD / 2, RecDotD, RecDotD);
+            AddHit(dot, "recPickGo", StartFromPick);
+            float s = Squish("recPickGo", dot, 0.9f);
+            p.G.DrawEllipse(p.P(Ink.A(p.T.Text, 0.85f), 2.2f), dot.X + 1.5f, dot.Y + 1.5f, dot.Width - 3, dot.Height - 3);
+            float inner = RecDotD - 12 - 3 * HoverK("recPickGo");
+            p.FillRound(new RectangleF(cx - inner / 2, row - inner / 2, inner, inner), inner / 2, p.T.Negative);
+            Unsquish(dot, s);
+        }
+
+        string RecPickSay()
+        {
+            return Lang.T("Rekam layar") + ". " + (RecPickWindow ? Lang.T("Jendela") : Lang.T("Seluruh layar")) + ". " + RecPickHint();
         }
 
         void StartScreenRec(bool window)
@@ -281,21 +378,10 @@ namespace Tyg
             {
                 item.Text = ScreenRecCounting ? Lang.T("Batalkan rekam layar") : Lang.T("Hentikan rekaman layar");
                 item.Enabled = true;
-                item.DropDownItems.Add(new ToolStripMenuItem(item.Text, null, delegate { ToggleScreenRec(); }));
                 return;
             }
-            item.Text = Lang.T("Rekam layar");
+            item.Text = Lang.T("Rekam layar…");
             item.Enabled = !screenRecSaving;
-            item.DropDownItems.AddRange(new ToolStripItem[]
-            {
-                new ToolStripMenuItem(Lang.T("Seluruh layar"), null, delegate { StartScreenRec(false); }),
-                new ToolStripMenuItem(Lang.T("Jendela paling depan"), null, delegate { StartScreenRec(true); }),
-                new ToolStripSeparator(),
-                new ToolStripMenuItem(Lang.T("Suara sistem"), null, delegate { SetFlag("screenrec.sound", !settings.GetBool("screenrec.sound", true)); }) { Checked = settings.GetBool("screenrec.sound", true) },
-                new ToolStripMenuItem(Lang.T("Mikrofon"), null, delegate { SetFlag("screenrec.mic", !settings.GetBool("screenrec.mic", false)); }) { Checked = settings.GetBool("screenrec.mic", false), Enabled = micPresent },
-                new ToolStripSeparator(),
-                new ToolStripMenuItem(Lang.T("Buka folder video"), null, delegate { OpenScreenRecFolder(); }),
-            });
         }
     }
 }
