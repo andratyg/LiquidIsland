@@ -5,4 +5,4 @@ compatibility_date = "2026-11-01"
 # npx wrangler kv namespace create REPORTS, then paste the id here
 [[kv_namespaces]]
 binding = "REPORTS"
-id = "GANTI_DENGAN_ID_KV"
+id = "f8e4214887cc40c890dc5609c9bb9bcc"
