@@ -15,7 +15,7 @@ namespace Tyg
     static class Reports
     {
         // Filled once the Worker is live; report.url overrides it
-        public const string ReportUrl = "";
+        public const string ReportUrl = "https://tyg-report.andrastoree6.workers.dev";
         public const int MaxReports = 5, MaxBytes = 64 * 1024, MaxTries = 5;
 
         public static string Folder { get { return Path.Combine(Settings.Dir, "reports"); } }
@@ -324,6 +324,99 @@ namespace Tyg
 
         static int sending;
 
+        // Some ISPs point workers.dev elsewhere: ask Cloudflare's DNS, then
+        // talk TLS to that address under the real host name (the certificate
+        // is still checked against it)
+        static WebResult Post(string url, string body, ref bool viaDoh)
+        {
+            var uri = new Uri(url);
+            if (!viaDoh)
+            {
+                WebResult res;
+                try { res = Web.Send("POST", url, null, body, 15000); }
+                catch (Exception) { res = new WebResult(); }
+                if (res.Status != 0 || uri.IsLoopback || uri.Scheme != Uri.UriSchemeHttps) return res;
+            }
+            foreach (var ip in Resolve(uri.Host))
+            {
+                var res = PostTo(ip, uri, body);
+                if (res.Status != 0) { viaDoh = true; return res; }
+            }
+            return new WebResult();
+        }
+
+        internal static List<string> Resolve(string host)
+        {
+            var found = new List<string>();
+            foreach (var server in new[] { "https://1.1.1.1/dns-query", "https://1.0.0.1/dns-query" })
+            {
+                try
+                {
+                    var r = Web.Send("GET", server + "?type=A&name=" + Uri.EscapeDataString(host), new Dictionary<string, string> { { "Accept", "application/dns-json" } }, null, 8000);
+                    if (!r.Ok) continue;
+                    var answers = Json.Arr(Json.Parse(r.Body), "Answer");
+                    if (answers == null) continue;
+                    foreach (var a in answers)
+                    {
+                        System.Net.IPAddress ip;
+                        string data = Json.Str(a, "data");
+                        if (System.Net.IPAddress.TryParse(data, out ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !found.Contains(data)) found.Add(data);
+                    }
+                    if (found.Count > 0) break;
+                }
+                catch (Exception) { }
+            }
+            return found;
+        }
+
+        static readonly string Crlf = new string(new[] { (char)13, (char)10 });
+
+        // TLS 1.3 where Windows has it, else 1.2
+        static WebResult PostTo(string ip, Uri uri, string body)
+        {
+            foreach (var p in new[] { (System.Security.Authentication.SslProtocols)(3072 | 12288), (System.Security.Authentication.SslProtocols)3072 })
+            {
+                var res = PostTo(ip, uri, body, p);
+                if (res.Status != 0) return res;
+            }
+            return new WebResult();
+        }
+
+        static WebResult PostTo(string ip, Uri uri, string body, System.Security.Authentication.SslProtocols protocols)
+        {
+            var result = new WebResult();
+            try
+            {
+                using (var tcp = new System.Net.Sockets.TcpClient())
+                {
+                    var connect = tcp.BeginConnect(ip, uri.Port, null, null);
+                    if (!connect.AsyncWaitHandle.WaitOne(10000)) return result;
+                    tcp.EndConnect(connect);
+                    tcp.ReceiveTimeout = tcp.SendTimeout = 15000;
+                    using (var tls = new System.Net.Security.SslStream(tcp.GetStream(), false))
+                    {
+                        tls.AuthenticateAsClient(uri.Host, null, protocols, true);
+                        var bytes = Encoding.UTF8.GetBytes(body);
+                        string head = string.Join(Crlf, new[] {
+                            "POST " + uri.PathAndQuery + " HTTP/1.1", "Host: " + uri.Host, "User-Agent: Tyg/" + Island.AppVersion,
+                            "Content-Type: application/json", "Content-Length: " + bytes.Length, "Connection: close", "", "" });
+                        var h = Encoding.ASCII.GetBytes(head);
+                        tls.Write(h, 0, h.Length);
+                        tls.Write(bytes, 0, bytes.Length);
+                        tls.Flush();
+                        string reply;
+                        using (var sr = new StreamReader(tls, Encoding.UTF8)) reply = sr.ReadToEnd();
+                        var m = Regex.Match(reply, @"^HTTP/1\.[01] (\d{3})");
+                        if (m.Success) result.Status = int.Parse(m.Groups[1].Value);
+                        int split = reply.IndexOf(Crlf + Crlf, StringComparison.Ordinal);
+                        if (split >= 0) result.Body = reply.Substring(split + 4);
+                    }
+                }
+            }
+            catch (Exception) { }
+            return result;
+        }
+
         // Off the UI thread; failures wait for the next start
         public static void SendAll(string url, Action<int, int> done)
         {
@@ -331,6 +424,7 @@ namespace Tyg
             ThreadPool.QueueUserWorkItem(delegate
             {
                 int sent = 0, kept = 0;
+                bool viaDoh = false;
                 try
                 {
                     foreach (var path in Pending())
@@ -338,8 +432,7 @@ namespace Tyg
                         var r = Read(path);
                         if (r == null) { try { File.Delete(path); } catch (Exception) { } continue; }
                         WebResult res;
-                        try { res = Web.Send("POST", url, null, Encode(r), 15000); }
-                        catch (Exception) { res = new WebResult(); }
+                        res = Post(url, Encode(r), ref viaDoh);
                         if (res.Ok) { try { File.Delete(path); } catch (Exception) { } sent++; continue; }
                         int tries = Int(r, "tries") + 1;
                         lock (gate)
