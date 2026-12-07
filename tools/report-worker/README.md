@@ -46,6 +46,16 @@ Batas: 5 laporan per alamat IP per jam, 200 per hari, badan maksimal 72 KB. Alam
    Balasan `{"ok":true}` dan satu issue baru berlabel `laporan` di repo privat. Tutup issue uji itu sesudahnya.
 7. Isi alamatnya di `Reports.ReportUrl` (`src/Report.cs`), lalu rilis. Sebelum itu, satu komputer bisa mencoba lewat `report.url=<alamat>` di `settings.ini`.
 
+## DNS yang diblokir
+
+Beberapa ISP mengarahkan `*.workers.dev` ke server lain. Kalau kirim biasa tidak mendapat jawaban, Tyg menanyakan IP Worker ke DNS-over-HTTPS Cloudflare (`1.1.1.1`, lalu `1.0.0.1`), lalu tersambung langsung ke IP itu dengan TLS atas nama host asli. Sertifikat tetap diperiksa terhadap nama host, jadi server lain tidak bisa menyamar. Uji cepat dari mesin yang diblokir:
+
+```powershell
+curl.exe -s --resolve tyg-report.<subdomain>.workers.dev:443:<ip-dari-1.1.1.1> -X POST https://tyg-report.<subdomain>.workers.dev -d '{}'
+```
+
+Balasan `{"ok":false}` (400) berarti Worker terjangkau.
+
 ## Uji lokal
 
 ```powershell
