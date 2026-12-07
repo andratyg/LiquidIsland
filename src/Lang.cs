@@ -1568,6 +1568,7 @@ namespace Tyg
             { "Traktir Andra lewat GoPay, OVO, DANA, ShopeePay, atau m-banking", "Treat Andra through GoPay, OVO, DANA, ShopeePay, or mobile banking" },
             { "Tampilkan QRIS", "Show QRIS" },
             { "Laporan masalah", "Problem reports" },
+            { "Kalau Tyg error, berhenti mendadak, atau macet, Tyg menawarkan kirim laporan ke Andra saat dibuka lagi. Isinya hanya data teknis tanpa data pribadi, dan bisa dilihat dulu. Atur di Pengaturan > Tentang > Laporan masalah.", "If Tyg errors, stops suddenly, or hangs, it offers to send a report to Andra the next time it opens. Reports hold only technical data, nothing personal, and you can look first. Set it in Settings > About > Problem reports." },
             { "Error dan macet dikirim ke Andra tanpa isi pribadi", "Errors and hangs go to Andra with nothing personal" },
             { "Tanya", "Ask" },
             { "Jangan kirim", "Don't send" },
