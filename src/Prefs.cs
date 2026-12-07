@@ -1675,6 +1675,10 @@ namespace Tyg
                         if (notes != null) add(Row(Lang.T("Apa yang baru"), Lang.F("Ringkasan Tyg {0}", AppVersion), Button(Lang.T("Lihat"), false, delegate { island.ShowWhatsNew(this, new List<WhatsNew.Note> { notes }); })));
                         add(Row(Lang.T("Tur Tyg"), Lang.T("Kenalan lagi dengan fitur utama Tyg"), Button(Lang.T("Mulai tur"), false, delegate { Close(); island.StartTour(); })));
                         add(Row(Lang.T("Layanan luar"), Lang.T("Lirik, Kulia, GitHub, cuaca, integrasi, dan layanan AI; semua bisa dimatikan"), null));
+                        string reportMode = Reports.Mode(settings);
+                        add(Row(Lang.T("Laporan masalah"), Lang.T("Error dan macet dikirim ke Andra tanpa isi pribadi"),
+                            Seg(new[] { Lang.T("Tanya"), Lang.T("Otomatis"), Lang.T("Mati") }, reportMode == "otomatis" ? 1 : reportMode == "mati" ? 2 : 0,
+                                i => island.SetReportMode(i == 1 ? "otomatis" : i == 2 ? "mati" : "tanya"))));
                         cap(Lang.T("Pembuat"));
                         var maker = Row("Nara Andra Tyaga", Lang.T("Andra (@andratyg) · membuat dan merawat Tyg"), null);
                         maker.Glyph = '';

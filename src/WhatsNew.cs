@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.8",
+                Items = new[]
+                {
+                    new[] { "Laporan masalah", "Kalau Tyg error, berhenti mendadak, atau macet, Tyg menawarkan kirim laporan ke Andra saat dibuka lagi. Isinya hanya data teknis tanpa data pribadi, dan bisa dilihat dulu. Atur di Pengaturan > Tentang > Laporan masalah.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.7",
                 Items = new[]
                 {

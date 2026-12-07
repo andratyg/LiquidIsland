@@ -105,6 +105,7 @@ static class VerifyAll
             TestSupport(asm);
             TestBatteryPercent(asm);
             TestScreenRec(asm);
+            TestReports(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -466,6 +467,95 @@ static class VerifyAll
         Check((bool)InvokeStatic(islandType, "IsPortable", "battery.percent"), "Battery percentage: setting is portable");
         Check((float)islandType.GetField("BatteryPctW").GetValue(null) >= 28, "Battery percentage: room for 100% beside the icon");
     }
+
+    static void TestReports(Assembly asm)
+    {
+        Console.WriteLine("--- Problem reports ---");
+        var t = asm.GetType("Tyg.Reports", true);
+        const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+        Func<string, object[], object> call = (name, args) => t.GetMethod(name, any).Invoke(null, args);
+        string folder = (string)t.GetProperty("Folder", any).GetValue(null, null);
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+
+        // Scrubber: paths, names, emails, tokens, queries
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string raw = home + @"\Documents\a.txt; D:\Users\Budi Santoso\x.txt; https://api.example.com/v1/x?key=abc#f; me@example.co.id; "
+            + new string('a', 20) + new string('Z', 20) + "; user " + Environment.UserName + " on " + Environment.MachineName;
+        string clean = (string)call("Scrub", new object[] { raw });
+        Check(clean.IndexOf(home, StringComparison.OrdinalIgnoreCase) < 0 && clean.Contains(@"C:\Users\<user>\Documents\a.txt"), "Reports: home folder becomes C:\\Users\\<user>");
+        Check(clean.Contains(@"D:\Users\<user>\x.txt") && !clean.Contains("Budi"), "Reports: other user folders lose the name");
+        Check(clean.Contains("https://api.example.com/v1/x?<query>") && !clean.Contains("key=abc"), "Reports: URL queries dropped");
+        Check(clean.Contains("<email>") && !clean.Contains("me@example"), "Reports: email addresses dropped");
+        Check(clean.Contains("<token>") && !clean.Contains(new string('Z', 20)), "Reports: long tokens dropped");
+        Check((Environment.UserName.Length < 3 || !clean.Contains(" " + Environment.UserName + " ")) && (Environment.MachineName.Length < 3 || !clean.Contains(Environment.MachineName)), "Reports: user and computer names dropped");
+
+        var watch = Stopwatch.StartNew();
+        call("Scrub", new object[] { new string('x', 200000) + "@" + new string('y', 5000) + " https://" + new string('h', 100000) });
+        Check(watch.ElapsedMilliseconds < 2000, "Reports: scrubbing long text stays fast (" + watch.ElapsedMilliseconds + " ms)");
+
+        // Fingerprint: build-local numbers ignored, Tyg frames lead
+        string f1 = (string)call("Frame", new object[] { "Tyg.Island+<>c__DisplayClass12_0", "<OnLoad>b__3" });
+        string f2 = (string)call("Frame", new object[] { "Tyg.Island+<>c__DisplayClass7_1", "<OnLoad>b__9" });
+        Check(f1 == f2, "Reports: compiler-generated names compare equal across builds");
+        Func<string, string, List<string>, string> sidik = (k, ty, fr) => (string)call("Sidik", new object[] { k, ty, fr });
+        var a = new List<string> { "System.Linq.Enumerable.First", "Tyg.Dock.Paint", "Tyg.Island.Tick" };
+        var b = new List<string> { "System.Linq.Enumerable.Single", "Tyg.Dock.Paint", "Tyg.Island.Tick" };
+        string sa = sidik("error", "System.InvalidOperationException", a);
+        Check(sa.Length == 12 && sa == sidik("error", "System.InvalidOperationException", b), "Reports: sidik follows Tyg frames, 12 hex chars");
+        Check(sa != sidik("crash", "System.InvalidOperationException", a) && sa != sidik("error", "System.ArgumentException", a), "Reports: sidik differs by kind and type");
+
+        // Log: only lines known to carry no content
+        Check((bool)call("SafeLine", new object[] { "slow 40.0ms Panel" }) && (bool)call("SafeLine", new object[] { "taskbar: hidden again" }), "Reports: timing and state lines are safe");
+        Check(!(bool)call("SafeLine", new object[] { "lyrics 'Song': timeout" }) && !(bool)call("SafeLine", new object[] { "wifi join: Home" }) && !(bool)call("SafeLine", new object[] { "dengar: transkrip" }), "Reports: song, network, and speech lines stay out");
+        string logPath = Path.Combine(Path.GetTempPath(), "tyg-verify-report.log");
+        File.WriteAllText(logPath, "2026-01-02 10:00:00 slow 40ms\r\n2026-01-02 10:00:01 lyrics 'Secret Song': x\r\n   at continuation\r\n2026-01-02 10:00:02 ui: System.Exception: in " + home + "\\x\r\n");
+        var tail = (List<string>)call("LogTail", new object[] { logPath, 25 });
+        File.Delete(logPath);
+        Check(tail.Count == 2 && tail[0] == "10:00:00 slow 40ms" && tail[1].Contains("<user>") && !string.Join("|", tail.ToArray()).Contains("Secret"), "Reports: log tail keeps safe lines, time only, scrubbed");
+
+        // Limits: 5 files, a storm writes once
+        var kinds = new Exception[] { new InvalidOperationException("1"), new ArgumentException("2"), new FormatException("3"), new NotSupportedException("4"), new TimeoutException("5"), new IOException("6"), new KeyNotFoundException("7") };
+        foreach (var ex in kinds) { try { throw ex; } catch (Exception caught) { call("Error", new object[] { caught, false }); } }
+        Check(Directory.GetFiles(folder, "*.json").Length == 5, "Reports: at most 5 waiting");
+        Directory.Delete(folder, true);
+        for (int i = 0; i < 3; i++) { try { throw new ApplicationException("storm"); } catch (Exception caught) { call("Error", new object[] { caught, false }); } }
+        var files = Directory.GetFiles(folder, "*.json");
+        var stored = files.Length == 1 ? (Dictionary<string, object>)call("Read", new object[] { files[0] }) : null;
+        Check(stored != null && Convert.ToInt32(stored["count"]) == 1, "Reports: one error repeated within a minute writes once");
+        string pretty = (string)call("Preview", new object[0]);
+        Check(pretty.Contains("kind: error") && pretty.Contains("storm"), "Reports: preview shows the waiting report");
+
+        // Size cap
+        var big = (Dictionary<string, object>)call("Build", new object[] { "error", "T", "m", new List<string>(), new string('x', 200000), 0.0, "000000000000", 1 });
+        big["log"] = new List<string>(Enumerable(600, new string('l', 200)));
+        string encoded = (string)call("Encode", new object[] { big });
+        Check(Encoding.UTF8.GetByteCount(encoded) <= 64 * 1024, "Reports: one report stays within 64 KB");
+
+        // Where and when it may send
+        var s = Activator.CreateInstance(asm.GetType("Tyg.Settings", true));
+        var set = s.GetType().GetMethod("Set");
+        Check((string)call("Mode", new[] { s }) == "tanya", "Reports: asks by default");
+        Check(call("Url", new[] { s }) == null, "Reports: nowhere to send without an address");
+        set.Invoke(s, new object[] { "report.url", "https://example.com/r" });
+        Check(call("Url", new[] { s }) == null, "Reports: test copies never reach the internet");
+        set.Invoke(s, new object[] { "report.url", "http://127.0.0.1:9/r" });
+        Check((string)call("Url", new[] { s }) == "http://127.0.0.1:9/r", "Reports: test copies may reach loopback");
+        call("Discard", new object[0]);
+        Check(Directory.GetFiles(folder, "*.json").Length == 0, "Reports: don't send deletes them");
+
+        // Hang watch: threshold, once per hang, quiet under a debugger
+        var hw = asm.GetType("Tyg.HangWatch", true);
+        Func<long, bool, bool, bool> quiet = (ms, rep, dbg) => (bool)hw.GetMethod("Quiet", any).Invoke(null, new object[] { ms, rep, dbg });
+        Check(quiet(9000, false, false) && !quiet(7000, false, false) && !quiet(9000, true, false) && !quiet(9000, false, true), "HangWatch: 8 s threshold, once, never under a debugger");
+        var sleeper = new Thread(() => Thread.Sleep(1500)) { IsBackground = true };
+        sleeper.Start();
+        Thread.Sleep(200);
+        var stack = (StackTrace)hw.GetMethod("Capture", any).Invoke(null, new object[] { sleeper });
+        bool sawSleep = stack != null && stack.ToString().Contains("Sleep");
+        Check(sawSleep && sleeper.Join(5000), "HangWatch: reads a busy thread's stack and lets it go");
+    }
+
+    static IEnumerable<string> Enumerable(int n, string s) { for (int i = 0; i < n; i++) yield return s; }
 
     static void TestScreenRec(Assembly asm)
     {

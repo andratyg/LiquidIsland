@@ -63,10 +63,11 @@ namespace Tyg
                 System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
                 try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); }
                 catch (EntryPointNotFoundException) { }
-                Application.ThreadException += (s, e) => Log.Write("ui: " + e.Exception);
+                Application.ThreadException += (s, e) => { Log.Write("ui: " + e.Exception); Reports.Error(e.Exception, false); };
                 AppDomain.CurrentDomain.UnhandledException += (s, e) =>
                 {
                     Log.Write("fatal: " + e.ExceptionObject);
+                    Reports.Error(e.ExceptionObject as Exception, true);
                     // Never leave the user without a taskbar
                     try { Taskbar.Restore(new Settings()); } catch (Exception) { }
                     try { WinFly.ReleaseNative(); } catch (Exception) { }

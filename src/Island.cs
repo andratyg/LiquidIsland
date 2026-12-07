@@ -285,7 +285,7 @@ namespace Tyg
             SyncZones();
             EnsureDisc(64);
             var warm = new WinTimer { Interval = 2500 };
-            warm.Tick += delegate { warm.Stop(); warm.Dispose(); WarmUp(); WarmTabs(); WarmJit(); TrimSoon(); };
+            warm.Tick += delegate { warm.Stop(); warm.Dispose(); WarmUp(); WarmTabs(); WarmJit(); TrimSoon(); StartReports(); };
             warm.Start();
             ReadPower();
             CheckFullscreen();
@@ -328,6 +328,7 @@ namespace Tyg
             if (dockWin != null) { SafeShut(() => dockWin.Shutdown(), "dock"); dockWin = null; }
             if (altTab != null) { SafeShut(() => altTab.Shutdown(), "alttab"); altTab = null; }
             if (touchpad != null) { SafeShut(() => touchpad.Stop(), "touchpad"); touchpad = null; }
+            if (hangWatch != null) { hangWatch.Stop(); hangWatch = null; }
             SafeShut(ShutCompanion, "companion");
             SafeShut(CloseUiSounds, "ui sound");
             SafeShut(StopCorners, "corners");
