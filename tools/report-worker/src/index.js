@@ -70,7 +70,7 @@ export function clean(r) {
 export async function allow(env, ip, now) {
   const hour = now.toISOString().slice(0, 13);
   const day = now.toISOString().slice(0, 10);
-  const ipKey = "ip:" + ip + ":" + hour;
+  const ipKey = "ip:" + (await hashed(ip)) + ":" + hour;
   const dayKey = "day:" + day;
   const [ipN, dayN] = await Promise.all([env.REPORTS.get(ipKey), env.REPORTS.get(dayKey)]);
   const a = Number(ipN || 0), b = Number(dayN || 0);
@@ -80,6 +80,12 @@ export async function allow(env, ip, now) {
     env.REPORTS.put(dayKey, String(b + 1), { expirationTtl: 172800 }),
   ]);
   return true;
+}
+
+// Addresses never stored as they are
+async function hashed(ip) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("tyg-report|" + ip));
+  return [...new Uint8Array(d)].slice(0, 8).map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
 export function newer(a, b) {

@@ -4,7 +4,7 @@ Cloudflare Worker kecil yang menerima laporan error dan macet dari Tyg, lalu mem
 
 Satu issue per sidik (fingerprint 12 karakter). Laporan berikutnya dengan sidik yang sama menambah hitungan `(×N)` di judul dan memberi komentar singkat. Issue yang sudah ditutup hanya dibuka lagi kalau laporan datang dari versi Tyg yang lebih baru daripada versi tertinggi yang pernah tercatat untuk sidik itu.
 
-Batas: 5 laporan per alamat IP per jam, 200 per hari, badan maksimal 72 KB. Balasan ke Tyg hanya `{"ok":true}` atau `{"ok":false}`.
+Batas: 5 laporan per alamat IP per jam, 200 per hari, badan maksimal 72 KB. Alamat IP hanya disimpan sebagai hash di KV dan dibuang setelah 2 jam. Balasan ke Tyg hanya `{"ok":true}` atau `{"ok":false}`.
 
 ## Pasang
 
