@@ -114,12 +114,14 @@ namespace Tyg
         public static string Scrub(string text)
         {
             if (string.IsNullOrEmpty(text)) return "";
+            text = Cut(text, 32 * 1024);
             string home = "";
             try { home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); } catch (Exception) { }
             if (home.Length > 3) text = Regex.Replace(text, Regex.Escape(home), @"C:\Users\<user>", RegexOptions.IgnoreCase);
             text = Regex.Replace(text, @"(?i)\b([a-z]:\\users\\)(?!<user>)[^\\/:*?""<>|\r\n]+", "$1<user>");
-            text = Regex.Replace(text, @"(?i)\b(https?://[^\s?#""'<>]+)[?#][^\s""'<>]*", "$1?<query>");
-            text = Regex.Replace(text, @"[\w.+-]+@[\w-]+(\.[\w-]+)+", "<email>");
+            text = Regex.Replace(text, @"(?i)\b(https?://[^\s?#""'<>]{1,2000})[?#][^\s""'<>]*", "$1?<query>");
+            // Bounded runs: long text never backtracks for long
+            text = Regex.Replace(text, @"[\w.+-]{1,64}@[\w-]{1,63}(\.[\w-]{1,63}){1,6}", "<email>");
             text = Regex.Replace(text, @"[A-Za-z0-9_\-+/=]{32,}", "<token>");
             foreach (var pair in new[] { new[] { Environment.UserName, "<user>" }, new[] { Environment.MachineName, "<pc>" } })
             {
