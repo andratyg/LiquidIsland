@@ -1,0 +1,8 @@
+name = "tyg-report"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# npx wrangler kv namespace create REPORTS, then paste the id here
+[[kv_namespaces]]
+binding = "REPORTS"
+id = "GANTI_DENGAN_ID_KV"
