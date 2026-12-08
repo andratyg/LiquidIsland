@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.9",
+                Items = new[]
+                {
+                    new[] { "Dengarkan terus dihapus", "Perintah suara yang selalu mendengarkan sering salah dengar musik atau suara ruangan, lalu membuka aplikasi, menaikkan volume, dan memutar lagu sendiri, terutama saat laptop baru dibuka. Fitur ini dihapus. Suruh Tyg lewat ketik atau tahan tombol, dikte, dan rekam rapat tetap ada.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.8",
                 Items = new[]
                 {

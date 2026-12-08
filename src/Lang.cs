@@ -1815,6 +1815,8 @@ namespace Tyg
             { "Bentuk notch yang menyatu dengan tepi", "A notch that blends into the edge" },
             { "Jarak dari atas", "Distance from the top" },
             { "Jarak island bisa diatur", "Island distance you can set" },
+            { "Dengarkan terus dihapus", "Always listening removed" },
+            { "Perintah suara yang selalu mendengarkan sering salah dengar musik atau suara ruangan, lalu membuka aplikasi, menaikkan volume, dan memutar lagu sendiri, terutama saat laptop baru dibuka. Fitur ini dihapus. Suruh Tyg lewat ketik atau tahan tombol, dikte, dan rekam rapat tetap ada.", "Always-on voice commands often misheard music or room noise, then opened apps, raised the volume and played music on their own, especially right after the laptop woke up. The feature is gone. Suruh Tyg by typing or push-to-talk, dictation and meeting recording stay." },
             { "Pil mengambang kini bisa diberi jarak dari tepi atas, 2 sampai 30 px. Atur di Pengaturan > Dynamic Island > Bentuk > Jarak dari atas, saat Menempel di tepi layar dimatikan.", "The floating pill can now sit 2 to 30 px from the top edge. Set it in Settings > Dynamic Island > Shape > Distance from the top, with Stick to the screen edge off." },
             { "Jarak pil mengambang dari tepi atas layar", "How far the floating pill sits from the top edge of the screen" },
             { "Mati: pil mengambang di tengah bar atas, seperti MacBook", "Off: a floating pill in the middle of the top bar, like a MacBook" },
