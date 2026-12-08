@@ -187,9 +187,8 @@ namespace Tyg
         void CancelByEsc()
         {
             if (dictState != DictState.Listening) return;
-            string said = hearTurn ? Lang.T("Perintah dibatalkan") : Lang.T("Dikte dibatalkan");
             CancelDictate();
-            DictSay(said, "", true);
+            DictSay(Lang.T("Dikte dibatalkan"), "", true);
         }
 
         // Asks the keyboard itself, so a hook Windows dropped cannot leave the key stuck
@@ -262,7 +261,6 @@ namespace Tyg
 
         void CancelDictate()
         {
-            if (hearTurn) { EndHearTurn(); return; }
             dictCap.Stop();
             finishOnUp = false;
             var rec = dictRec;
@@ -276,12 +274,6 @@ namespace Tyg
 
         void FinishDictate()
         {
-            // "Tyg, …": click ends it early
-            if (hearTurn)
-            {
-                if (dictState == DictState.Listening && hear != null) hear.EndCapture();
-                return;
-            }
             var rec = dictRec;
             var pcm = dictPcm;
             if (dictState != DictState.Listening || rec == null) return;
@@ -546,8 +538,7 @@ namespace Tyg
             if (secs - dictLevelT >= 1.0 / 20)
             {
                 dictLevelT = secs;
-                var h = hear;
-                dictLevels[dictLevelAt] = rec != null ? rec.Level : hearTurn && h != null ? h.Level : 0;
+                dictLevels[dictLevelAt] = rec != null ? rec.Level : 0;
                 dictLevelAt = (dictLevelAt + 1) % dictLevels.Length;
             }
             int n = dictLevels.Length;
@@ -564,7 +555,6 @@ namespace Tyg
 
         string DescribeDictate()
         {
-            if (dictState == DictState.Listening && hearTurn) return Lang.T("Mendengarkan perintah setelah \"Tyg\". Diam sebentar untuk selesai.");
             if (dictState == DictState.Listening) return dictHandsFree ? Lang.T("Mendengarkan tanpa tangan. Tekan tombol dikte lagi untuk selesai, Esc untuk batal.") : Lang.T("Mendengarkan. Lepas tombol untuk selesai, Esc untuk batal.");
             if (dictState == DictState.Working) return WorkingLabel;
             return toast == null ? "" : Lang.F("Ditempel: {0}", toast.Title);

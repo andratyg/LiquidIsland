@@ -135,9 +135,6 @@ namespace Tyg
             return null;
         }
 
-        // Set while a sentence that began with "Tyg" runs
-        bool tygCalled;
-
         // Sections only Tyg has: safe without "tyg"
         static readonly string[] OwnSections = { "dock", "taskbar", "dikte", "agents", "files", "home", "integrasi", "packs", "siap" };
 

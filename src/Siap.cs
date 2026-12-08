@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
@@ -50,17 +48,11 @@ namespace Tyg
             return false;
         }
 
-        // en-US speech, as Windows features
-        public const string SpeechPacks = "Language.Basic~~~en-US~0.0.1.0", SpeechRecognizer = "Language.Speech~~~en-US~0.0.1.0";
         public const string OllamaUrl = "https://ollama.com/download", OllamaPull = "ollama pull llama3.2";
     }
 
     partial class Island
     {
-        // Elevated install; outlives the settings window
-        volatile bool speechInstalling;
-        string speechInstallNote;
-
         void OpenSiap() { OpenPrefs("siap"); }
 
         void OpenMicPrivacy() { OpenSettings("ms-settings:privacy-microphone"); }
@@ -82,44 +74,6 @@ namespace Tyg
             return null;
         }
 
-        void InstallSpeechPack(Action done)
-        {
-            if (speechInstalling) return;
-            speechInstalling = true;
-            speechInstallNote = Lang.T("Memasang, bisa beberapa menit");
-            string cmd = "Add-WindowsCapability -Online -Name " + Needs.SpeechPacks + " | Out-Null; Add-WindowsCapability -Online -Name " + Needs.SpeechRecognizer + " | Out-Null";
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                string note;
-                try
-                {
-                    var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"" + cmd + "\"") { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
-                    using (var p = Process.Start(psi))
-                    {
-                        p.WaitForExit();
-                        note = p.ExitCode != 0 ? Lang.T("Gagal memasang. Coba lewat Pengaturan Windows")
-                            : Hear.Available ? null : Lang.T("Terpasang, tapi belum terbaca. Mulai ulang Windows lalu cek lagi");
-                        Log.Write("pasang ucapan: keluar " + p.ExitCode);
-                    }
-                }
-                // 1223: the UAC prompt was declined
-                catch (Win32Exception ex) { note = ex.NativeErrorCode == 1223 ? Lang.T("Dibatalkan") : Lang.T("Gagal memasang. Coba lewat Pengaturan Windows"); Log.Write("pasang ucapan: " + ex.NativeErrorCode); }
-                catch (Exception ex) { note = Lang.T("Gagal memasang. Coba lewat Pengaturan Windows"); Log.Write("pasang ucapan: " + ex.Message); }
-                Post(delegate
-                {
-                    speechInstalling = false;
-                    speechInstallNote = note;
-                    if (note == null)
-                    {
-                        hearStale = true;
-                        ApplyHear();
-                        DictSay(Lang.T("Pengenal ucapan Inggris terpasang"), HearOn ? Lang.T("Dengarkan terus mulai jalan") : Lang.T("Dengarkan terus siap dinyalakan"), true);
-                    }
-                    if (done != null) done();
-                });
-            });
-        }
-
         partial class PrefsWindow
         {
             // 0 Groq, 1 offline, 2 Ollama, 3 other
@@ -134,8 +88,8 @@ namespace Tyg
                 Func<bool, string> b = v => v ? "1" : "0";
                 return string.Join("|", new[]
                 {
-                    b(island.micPresent), b(island.micMuted), b(Needs.MicDenied()), b(Needs.VcMissing()), b(Hear.Available),
-                    Ai.SttId, Ai.Text.Id, island.DictMissing() ?? "", b(Ai.Ready(Ai.Text)), b(island.speechInstalling),
+                    b(island.micPresent), b(island.micMuted), b(Needs.MicDenied()), b(Needs.VcMissing()),
+                    Ai.SttId, Ai.Text.Id, island.DictMissing() ?? "", b(Ai.Ready(Ai.Text)),
                 });
             }
 
@@ -147,7 +101,6 @@ namespace Tyg
                 add(MicStatus());
                 bool sttOk = SttStatus(add);
                 bool textOk = TextStatus(add);
-                add(RecognizerStatus());
 
                 if (sttOk && textOk)
                 {
@@ -230,22 +183,6 @@ namespace Tyg
                 r.Glyph = '';
                 add(r);
                 return ok;
-            }
-
-            KitRow RecognizerStatus()
-            {
-                KitRow r;
-                string title = Lang.T("Pengenal ucapan Inggris");
-                if (Hear.Available) r = Row(title, Lang.T("Ada, dipakai Dengarkan terus"), null);
-                else if (island.speechInstalling) r = Row(title, island.speechInstallNote ?? "", null);
-                else
-                {
-                    string note = island.speechInstallNote ?? Lang.T("Belum terpasang. Hanya dipakai Dengarkan terus.");
-                    r = Row(title, note, Pair(Button(Lang.T("Pengaturan Windows"), false, delegate { island.OpenSettings("ms-settings:regionlanguage"); }),
-                        Button(Lang.T("Pasang"), true, delegate { island.InstallSpeechPack(Rebuild); Rebuild(); })));
-                }
-                r.Glyph = '';
-                return r;
             }
 
             // Groq covers both: one key

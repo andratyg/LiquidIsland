@@ -265,7 +265,6 @@ namespace Tyg
             StartMic();
             StartControls();
             StartDictate();
-            StartHear();
             LoadOneShots();
             ApplyReserve();
             Perf.Start();
@@ -342,8 +341,6 @@ namespace Tyg
             SafeShut(StopDictate, "dictate");
             SafeShut(StopVolumeKeys, "volume keys");
             SafeShut(StopNativeOsd, "native osd");
-            hearTick.Stop();
-            SafeShut(StopHear, "hear");
             if (RapatOn) SafeShut(AbortRapat, "rapat");
             SafeShut(FinishScreenRecNow, "rekam layar");
             if (tray != null) SafeShut(delegate { tray.Visible = false; tray.Dispose(); }, "tray");

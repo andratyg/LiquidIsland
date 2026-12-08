@@ -366,6 +366,39 @@ namespace Tyg
             return Lang.F("Diingatkan {0}{1}: {2}", day, Fmt.Hm(at), what);
         }
 
+        // A command's result, as a toast that opens the voice page
+        void CmdShow(CmdDone d)
+        {
+            var t = ShowToast(View.Info, 2.8, 3, false, true);
+            if (t == null) return;
+            t.Glyph = d.Glyph;
+            t.Title = d.Text;
+            t.Detail = d.Detail;
+            t.Page = PageVoice;
+            t.Data = d.Fix;
+        }
+
+        // "Tyg, ..." or "hai Tyaga, ...": the name and its common misspellings
+        static readonly Regex WakeLead = new Regex(@"^\W*(?:(?:hey|hei|hai|halo|hi|oke|okay|ok|tolong|coba)\W+)?(?<w>[\p{L}']+)\W*(?<rest>.*)$", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        static readonly string[] WakeSpellings = { "tyg", "tig", "teeg", "tiq", "tigg", "tygg", "tyge", "taig", "tiggy", "teig", "tigs", "tygs", "tik", "teg", "thig", "tyk", "tigi", "tegi", "tiig", "tieg", "tegg", "tyga", "tyaga", "tiaga", "tyaaga", "tiyaga", "teaga", "teaaga", "thiaga" };
+
+        // True only when text explicitly opens with "Tyg" or "Tyaga" (or close phonetic spellings)
+        internal static bool StripWakePrefix(string text, out string rest)
+        {
+            rest = "";
+            text = (text ?? "").Trim();
+            var m = WakeLead.Match(text);
+            if (!m.Success) return false;
+            string w = m.Groups["w"].Value.ToLowerInvariant();
+            string baseWord = w.EndsWith("nya") && w.Length > 4 ? w.Substring(0, w.Length - 3) : w;
+            if (Array.IndexOf(WakeSpellings, w) >= 0 || Array.IndexOf(WakeSpellings, baseWord) >= 0)
+            {
+                rest = m.Groups["rest"].Value.Trim();
+                return true;
+            }
+            return false;
+        }
+
         // Offline: timers, reminders, notes, sums
         ChatMsg TryOffline(string raw)
         {
@@ -424,7 +457,7 @@ namespace Tyg
             }
 
             // Tyg's own features before apps and devices
-            var own = TryTyg(tygCalled || called ? "tyg " + text : text);
+            var own = TryTyg(called ? "tyg " + text : text);
             if (own != null) return own;
 
             var cmd = TryCommand(text);
