@@ -20,6 +20,73 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.0.9",
+                Items = new[]
+                {
+                    new[] { "Dengarkan terus dihapus", "Perintah suara yang selalu mendengarkan sering salah dengar musik atau suara ruangan, lalu membuka aplikasi, menaikkan volume, dan memutar lagu sendiri, terutama saat laptop baru dibuka. Fitur ini dihapus. Suruh Tyg lewat ketik atau tahan tombol, dikte, dan rekam rapat tetap ada.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "3.0.8",
+                Items = new[]
+                {
+                    new[] { "Laporan masalah", "Kalau Tyg error, berhenti mendadak, atau macet, Tyg menawarkan kirim laporan ke Andra saat dibuka lagi. Isinya hanya data teknis tanpa data pribadi, dan bisa dilihat dulu. Atur di Pengaturan > Tentang > Laporan masalah.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "3.0.7",
+                Items = new[]
+                {
+                    new[] { "Jarak island bisa diatur", "Pil mengambang kini bisa diberi jarak dari tepi atas, 2 sampai 30 px. Atur di Pengaturan > Dynamic Island > Bentuk > Jarak dari atas, saat Menempel di tepi layar dimatikan.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "3.0.6",
+                Items = new[]
+                {
+                    new[] { "Geser 3 jari cuma pengalih Tyg", "Saat gestur 3 jari Tyg menyala, gestur bawaan Windows dimatikan supaya pengalih jendela tidak muncul dua. Berlaku setelah keluar-masuk akun, atau langsung lewat tombol di Pengaturan > Taskbar.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "3.0.5",
+                Items = new[]
+                {
+                    new[] { "Rekam layar ke MP4", "Tekan F10, pilih seluruh layar atau satu jendela beserta suara sistem dan mikrofon, lalu F10 lagi untuk mulai. Island menghitung mundur, menampilkan titik merah dan durasi, dan videonya masuk ke folder Video > Tyg serta Rak.", "" },
+                    new[] { "Island mengambang di bar atas", "Dengan Bar atas dan Menempel di tepi layar mati, island jadi pil mengambang di tengah bar, seperti MacBook.", "" },
+                    new[] { "Tombol F jadi pintasan", "F1 sampai F12 kini bisa dipakai sendiri sebagai pintasan, tanpa Ctrl atau Alt. Atur di Pengaturan > Pintasan.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "3.0.4",
+                Items = new[]
+                {
+                    new[] { "Persentase baterai di samping ikon", "Angka baterai bisa tampil di samping ikon baterai di Dock dan bar atas: selalu, atau hanya saat tidak mengecas. Atur di Pengaturan > Sistem > Persentase baterai.", "" },
+                    new[] { "Tyg di Android", "Pengaturan dan tab HP kini menyebut aplikasi pendamping di HP sebagai Tyg di Android.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "3.0.3",
+                Items = new[]
+                {
+                    new[] { "Dock dan Taskbar terpisah", "Pengaturan Dock kini punya dua halaman: Dock untuk tampilan, perilaku, widget, dan aplikasi tersemat; Taskbar untuk pengganti taskbar, bar atas, Alt+Tab, dan gestur.", "" },
+                },
+            },
+            new Note
+            {
+                Version = "3.0.2",
+                Items = new[]
+                {
+                    new[] { "Dukung Tyg lewat QRIS", "Pengaturan > Tentang kini punya QRIS Andra: pindai dari GoPay, OVO, DANA, ShopeePay, atau m-banking apa saja, atau simpan gambarnya.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.1",
                 Items = new[]
                 {

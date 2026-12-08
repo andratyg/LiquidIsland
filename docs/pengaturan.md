@@ -8,8 +8,8 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 
 ### Umum
 
-- **Dasar**: bahasa, format jam (24 jam, atau 12 jam dengan am/pm; jam besar di island tanpa am/pm), mulai bersama Windows (juga tersedia di menu klik kanan tray, otomatis menyinkronkan lokasi `Tyg.exe` dan status Startup Windows), cek versi baru, folder data, ekspor dan impor pengaturan (token agent, port, pasangan HP, dan sesi Kulia tidak pernah ikut; impor hanya menerima kunci yang dikenal Tyg; dikte, Dengarkan terus, dan lagu favorit ikut, hitungan kata tidak), serta setel ulang pengaturan dengan integrasi, agen, dan HP tetap tersambung.
-- **Siapkan suara dan AI**: status mikrofon (dengan **Buka izin** kalau izin mikrofon Windows mati, atau **Nyalakan** kalau mikrofon dimatikan), mesin dikte (dengan **Unduh runtime** kalau mesin offline butuh Visual C++ runtime), layanan teks, dan pengenal ucapan Inggris untuk Dengarkan terus (**Pasang** atau **Pengaturan Windows**). Selama dikte atau layanan teks belum siap, **Pilih cara** memandu langkah demi langkah lewat Groq, Offline, Ollama, atau Lainnya (OpenAI, Claude, Gemini, OpenRouter, DeepSeek, Mistral); setelah key disimpan, hanya bagian yang belum jalan yang dipindah ke layanan itu. Halaman ini dicek ulang setiap jendela Pengaturan kembali aktif.
+- **Dasar**: bahasa, format jam (24 jam, atau 12 jam dengan am/pm; jam besar di island tanpa am/pm), mulai bersama Windows (juga tersedia di menu klik kanan tray, otomatis menyinkronkan lokasi `Tyg.exe` dan status Startup Windows), cek versi baru, folder data, ekspor dan impor pengaturan (token agent, port, pasangan HP, dan sesi Kulia tidak pernah ikut; impor hanya menerima kunci yang dikenal Tyg; dikte dan lagu favorit ikut, hitungan kata tidak), serta setel ulang pengaturan dengan integrasi, agen, dan HP tetap tersambung.
+- **Siapkan suara dan AI**: status mikrofon (dengan **Buka izin** kalau izin mikrofon Windows mati, atau **Nyalakan** kalau mikrofon dimatikan), mesin dikte (dengan **Unduh runtime** kalau mesin offline butuh Visual C++ runtime), dan layanan teks. Selama dikte atau layanan teks belum siap, **Pilih cara** memandu langkah demi langkah lewat Groq, Offline, Ollama, atau Lainnya (OpenAI, Claude, Gemini, OpenRouter, DeepSeek, Mistral); setelah key disimpan, hanya bagian yang belum jalan yang dipindah ke layanan itu. Halaman ini dicek ulang setiap jendela Pengaturan kembali aktif.
 - **AI**: baris panduan ke Siapkan suara dan AI (**Belum siap** dan **Buka panduan** kalau ada yang kurang), layanan teks untuk ringkasan rapat, Suruh Tyg, dan perbaiki atau terjemahkan teks; key, tombol Tes, dan model tiap layanan; alamat server kustom; mesin suara (Groq, OpenAI, kustom, atau offline) beserta unduhan model offline.
 - **HP**: hubungkan HP lewat kode pasangan, ganti HP, serta pilih apakah notifikasi pesan dan kode OTP dari HP ditampilkan.
 - **Integrasi**: Kulia, Notion, Todoist, dan kalender iCal untuk tab Tugas dan Jadwal, dengan tautan **Buat token Notion** dan **Ambil token Todoist**; serta Spotify (Client ID dari **Dashboard Spotify**, butuh akun Premium) supaya lagu yang diminta lewat Suruh Tyg main di Spotify.
@@ -39,14 +39,14 @@ Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **D
 - **Sistem**: HUD Caps Lock, Num Lock dan Scroll Lock, bahasa input, tombol volume (HUD Tyg menggantikan pop-up volume Windows); pengingat cabut charger di 80, 85, atau 90%, flashdisk; suhu laptop (peringatan panas berlebih, satuan °C atau °F, batas 70 sampai 95°C, ingatkan lagi tiap 1, 3, 5, atau 10 menit, suara, dan tombol uji); kelas yang berlangsung, progres unduhan, mode rapat.
 - **Rak dan berkas**: rak berkas, simpan isi rak, kosongkan rak otomatis; ubah format, riwayat clipboard, preview screenshot.
 - **Agen**: hubungkan atau lepas tiap agent, satu sakelar **Kuota agent** untuk kuota semua agent, suara saat agen minta izin atau selesai dan saat `--run` selesai (suara bawaan Windows, diam saat Senyap atau layar penuh), port server hook (termasuk **Ganti port acak**), dan berapa lama izin ditahan.
-- **Dikte**: nyalakan dikte, tombol yang ditahan (Ctrl kanan atau Alt kanan), bahasa ucapan, mesin dikte (diatur di halaman AI; tombol **Siapkan** muncul kalau belum siap), perintah suara (**Dengarkan terus**, **Perintah bebas setelah Tyg**, **Wajib sebut Tyg**, **Peredam gema**, **Kepekaan panggilan Tyg / Tyaga**; Dengarkan terus baru bisa dinyalakan kalau Windows punya pengenal ucapan Inggris, lewat baris **Pasang pengenal ucapan**), kamus dan snippet, buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik, rekam rapat, ringkasan dan to-do, folder transkrip, serta hitungan kata.
+- **Dikte**: nyalakan dikte, tombol yang ditahan (Ctrl kanan atau Alt kanan), bahasa ucapan, mesin dikte (diatur di halaman AI; tombol **Siapkan** muncul kalau belum siap), kamus dan snippet, buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik, rekam rapat, ringkasan dan to-do, folder transkrip, serta hitungan kata.
 - **Pengingat**: sholat (kota dan menit sebelum), cuaca dan hujan, cuaca hidup di island (efek halus sesuai cuaca kota saat island diam; diam di tempat saat Kurangi gerak, Penghemat baterai, atau kursor di atas island), minum (selang dan target), istirahat mata, peregangan, lama istirahat fokus, tahan notifikasi saat fokus, siklus fokus otomatis dan istirahat panjang, penjaga fokus beserta daftar aplikasi pengganggu.
 
 ### Bantuan
 
 - **Aksesibilitas**: tampil di rekaman layar, umumkan ke pembaca layar, kurangi gerak, gerak (Tenang tanpa pantulan, Bawaan, atau Lincah), Senyap, dan Senyap ikut Jangan ganggu Windows.
 - **Pintasan**: ganti atau kosongkan setiap pintasan, termasuk pintasan teleprompter. Klik pintasannya lalu tekan kombinasi baru (Backspace mengosongkan, Esc batal). Kombinasi yang sudah dipakai aplikasi lain ditolak saat itu juga, dan saat Tyg dibuka island memberi tahu kalau ada pintasan yang direbut aplikasi lain. **Kembalikan** memasang lagi semua pintasan bawaan. Di keyboard yang punya AltGr (misalnya Jerman atau Polandia), AltGr tetap mengetik karakternya walau kombinasinya sama dengan pintasan Ctrl+Alt Tyg.
-- **Tentang**: versi, cek pembaruan, **Apa yang baru**, ulangi **Tur Tyg**, serta info pembuat dan tautan portofolio.
+- **Tentang**: versi, cek pembaruan, **Apa yang baru**, ulangi **Tur Tyg**, info pembuat dan tautan portofolio, serta **Dukung Tyg**: tombol **Tampilkan QRIS** membuka QRIS Andra untuk dipindai dari e-wallet atau m-banking apa saja, dengan tombol **Simpan gambar**.
 
 Island yang ikut terekam tidak bisa memakai efek kaca, karena kaca membaca layar di belakangnya dan akan ikut membaca dirinya sendiri. Selama opsi itu menyala, latarnya polos.
 
@@ -84,7 +84,8 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `focus.long` | `15` | Menit istirahat panjang tiap 4 sesi saat siklus nyala |
 | `focus.guard` | `0` | Ingatkan saat aplikasi atau situs pengganggu muncul selama fokus |
 | `focus.apps` | kosong | Daftar pengganggu, dipisah koma, dicocokkan dari judul jendela |
-| `dock` | `1` | Menempel di tepi layar; `0` untuk mengambang |
+| `dock` | `1` | Menempel di tepi layar; `0` untuk mengambang (di Bar atas: pil di tengah bar, bar 42 px) |
+| `island.gap` | kosong | Jarak pil mengambang dari tepi atas, `2` sampai `30` px (**Jarak dari atas**); kosong berarti `9` px, atau `4` px di Bar atas. Di Bar atas, bar ikut meninggi supaya pil tetap di tengah |
 | `position` | `0` | Geser island, `-40` (kiri) sampai `40` (kanan), persen dari ruang kosong |
 | `place` | `top` | Letak island: `top`, `top-left`, `top-right`, `left`, `right` |
 | `place.inset` | `16` | Jarak dari pojok untuk `top-left` dan `top-right`, px |
@@ -183,6 +184,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `keys.caps`, `keys.num`, `keys.lang` | `1`, `0`, `1` | HUD Caps Lock, HUD Num Lock dan Scroll Lock, HUD bahasa input |
 | `keys.volume` | `1` | Tombol volume diurus Tyg: HUD Tyg tampil, pop-up volume Windows tidak |
 | `osd.hide` | `1` | Pop-up kecerahan dan volume Windows disembunyikan begitu muncul, HUD Tyg yang tampil; selama island tersembunyi pop-up Windows tetap muncul |
+| `battery.percent` | `off` | Persentase baterai di samping ikon baterai di Dock dan bar atas: `off`, `battery` (saat tidak mengecas), atau `always` |
 | `battery.unplug` | `0` | Ingatkan cabut charger di `80`, `85`, atau `90` persen; `0` mati |
 | `temp.warn` | `1` | Peringatan panas berlebih; bila mati bersama semua tampilan suhu, suhu tidak dibaca sama sekali |
 | `temp.unit` | `c` | Satuan suhu: `c` atau `f` |
@@ -220,12 +222,11 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `dictate.model` | `seimbang` | Model offline: `cepat` (base), `seimbang` (small), `akurat` (large-v3-turbo) |
 | `dictate.fillers`, `dictate.commands`, `dictate.style`, `dictate.duck` | `1` | Buang kata pengisi, perintah baris baru, gaya per aplikasi, kecilkan musik |
 | `rapat.summary` | `1` | Ringkasan dan to-do di transkrip rapat, lewat layanan teks |
-| `listen` | `0` | Dengarkan terus, dengan pengenal ucapan Inggris dari Windows |
-| `listen.free` | `0` | Perintah bebas setelah Tyg; potongan suaranya ditranskrip mesin suara |
-| `listen.wake` | `1` | Wajib sebut Tyg untuk musik dan volume; perintah lain selalu butuh kata Tyg |
-| `listen.aec` | `1` | Peredam gema, supaya musik dari speaker tidak menutupi suaramu |
-| `listen.sens` | `normal` | Kepekaan panggilan "Tyg" / "Tyaga": `strict` (ketat), `normal` (seimbang), atau `sensitive` (peka) |
-| `listen.debug` | `0` | Catat lebih rinci apa yang didengar Dengarkan terus ke `tyg.log`, termasuk teks transkrip perintah bebas |
+| `screenrec.area` | `screen` | Yang direkam pintasan Rekam layar: `screen` (seluruh layar tempat kursor) atau `window` (jendela paling depan) |
+| `screenrec.sound`, `screenrec.mic` | `1`, `0` | Suara sistem dan mikrofon di rekaman layar |
+| `screenrec.fps` | `30` | Frame per detik rekaman layar: `30` atau `60` |
+| `screenrec.cursor` | `1` | Kursor tampil di rekaman layar |
+| `screenrec.countdown` | `1` | Hitung mundur 3 detik sebelum rekaman layar mulai |
 | `fav.music` | kosong | Tautan YouTube untuk "putar lagu biasa" |
 | `edge.light` | `1` | Garis cahaya progres dan kilau pesan di tepi island |
 | `reserve.top` | `0` | Sisakan ruang di tepi atas; jendela yang dimaksimalkan mulai di bawah island |
@@ -234,6 +235,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `whatsnew.seen` | versi terpasang | Versi terakhir yang ringkasannya sudah tampil; kosongkan untuk melihatnya lagi saat Pengaturan dibuka |
 | `tour.done` | `0` | Tur pengguna baru sudah selesai atau ditutup |
 | `key.rapat`, `key.dictate.paste` | `Ctrl+Alt+T`, kosong | Mulai atau hentikan rekaman rapat; tempel dikte terakhir |
+| `key.screenrec` | `F10` | Mulai, batalkan hitung mundur, atau hentikan rekam layar |
 
 Variabel lingkungan untuk pengembangan:
 
@@ -242,6 +244,6 @@ Variabel lingkungan untuk pengembangan:
 - `TYG_SCALE=<angka>` memaksa skala tampilan.
 - `TYG_HOME=<folder>` memasang dan melepas hook di folder home lain, untuk menguji tanpa menyentuh konfigurasi agent yang asli.
 - `TYG_DIR=<folder>` menjalankan salinan uji dengan data sendiri, berdampingan dengan Tyg yang sedang dipakai. Salinan uji tidak menulis registry autostart, tidak mengecek pembaruan, dan memasang hook di `<folder>\home`.
-- `TYG_SIM=noeng,micdeny,novc,wblock` membuat Tyg bersikap seolah pengenal ucapan Inggris belum ada, izin mikrofon ditolak, Visual C++ runtime belum terpasang, atau whisper.cpp diblokir, untuk menguji pesan dan halaman Siapkan suara dan AI. Boleh dipakai sebagian, misalnya `TYG_SIM=novc`.
+- `TYG_SIM=micdeny,novc,wblock` membuat Tyg bersikap seolah izin mikrofon ditolak, Visual C++ runtime belum terpasang, atau whisper.cpp diblokir, untuk menguji pesan dan halaman Siapkan suara dan AI. Boleh dipakai sebagian, misalnya `TYG_SIM=novc`.
 - `TYG_OPEN=<id>` membuka halaman Pengaturan itu saat Tyg mulai, misalnya `TYG_OPEN=siap`. Hanya berlaku di salinan uji `TYG_DIR`.
 - `build.cmd <keluaran.exe>` membangun ke lokasi lain, supaya exe yang sedang berjalan tidak tersentuh.

@@ -13,7 +13,7 @@ using WinTimer = System.Windows.Forms.Timer;
 
 namespace Tyg
 {
-    enum View { Idle, Media, Lyric, Track, Agent, Approve, Done, Notif, Volume, Power, Network, Privacy, Info, Task, Deadline, Timer, Prompter, Class, Download, Brightness, AudioDevice, ShelfDrop, Pray, Remind, Locks, Shot, Mic, Drive, Run, Meet, Mirror, Convert, Otp, Dictate, Record, Mini, Panel }
+    enum View { Idle, Media, Lyric, Track, Agent, Approve, Done, Notif, Volume, Power, Network, Privacy, Info, Task, Deadline, Timer, Prompter, Class, Download, Brightness, AudioDevice, ShelfDrop, Pray, Remind, Locks, Shot, Mic, Drive, Run, Meet, Mirror, Convert, Otp, Dictate, Record, RecPick, Mini, Panel }
 
     class Toast
     {
@@ -265,7 +265,6 @@ namespace Tyg
             StartMic();
             StartControls();
             StartDictate();
-            StartHear();
             LoadOneShots();
             ApplyReserve();
             Perf.Start();
@@ -285,7 +284,7 @@ namespace Tyg
             SyncZones();
             EnsureDisc(64);
             var warm = new WinTimer { Interval = 2500 };
-            warm.Tick += delegate { warm.Stop(); warm.Dispose(); WarmUp(); WarmTabs(); WarmJit(); TrimSoon(); };
+            warm.Tick += delegate { warm.Stop(); warm.Dispose(); WarmUp(); WarmTabs(); WarmJit(); TrimSoon(); StartReports(); };
             warm.Start();
             ReadPower();
             CheckFullscreen();
@@ -328,6 +327,7 @@ namespace Tyg
             if (dockWin != null) { SafeShut(() => dockWin.Shutdown(), "dock"); dockWin = null; }
             if (altTab != null) { SafeShut(() => altTab.Shutdown(), "alttab"); altTab = null; }
             if (touchpad != null) { SafeShut(() => touchpad.Stop(), "touchpad"); touchpad = null; }
+            if (hangWatch != null) { hangWatch.Stop(); hangWatch = null; }
             SafeShut(ShutCompanion, "companion");
             SafeShut(CloseUiSounds, "ui sound");
             SafeShut(StopCorners, "corners");
@@ -341,9 +341,8 @@ namespace Tyg
             SafeShut(StopDictate, "dictate");
             SafeShut(StopVolumeKeys, "volume keys");
             SafeShut(StopNativeOsd, "native osd");
-            hearTick.Stop();
-            SafeShut(StopHear, "hear");
             if (RapatOn) SafeShut(AbortRapat, "rapat");
+            SafeShut(FinishScreenRecNow, "rekam layar");
             if (tray != null) SafeShut(delegate { tray.Visible = false; tray.Dispose(); }, "tray");
             SafeShut(() => homeStats.Dispose(), "stats");
             SafeShut(() => thermal.Dispose(), "thermal");
@@ -399,6 +398,7 @@ namespace Tyg
                     else if (m.WParam.ToInt32() == ScreenTextHotkey) BeginInvoke(new Action(ReadScreenText));
                     else if (m.WParam.ToInt32() == DictPasteHotkey) BeginInvoke(new Action(PasteLastDictation));
                     else if (m.WParam.ToInt32() == RapatHotkey) ToggleRapat();
+                    else if (m.WParam.ToInt32() == ScreenRecHotkey) ToggleScreenRec();
                     else if (m.WParam.ToInt32() == SuruhHotkey) BeginInvoke(new Action(OpenSuruh));
                     else if (m.WParam.ToInt32() == FixHotkey) BeginInvoke(new Action(delegate { RewriteSelection(false); }));
                     else if (m.WParam.ToInt32() == TranslateHotkey) BeginInvoke(new Action(delegate { RewriteSelection(true); }));
@@ -504,7 +504,7 @@ namespace Tyg
         }
 
         // Teleprompter may stand taller than panels
-        int TallPx() { return (int)Math.Ceiling((Gap + (PrompterOn ? Math.Max(MaxH, PrompterMaxH) : MaxH) + Pad + 20) * scale) + 4; }
+        int TallPx() { return (int)Math.Ceiling((TopRoom + (PrompterOn ? Math.Max(MaxH, PrompterMaxH) : MaxH) + Pad + 20) * scale) + 4; }
 
         bool NeedTall()
         {
@@ -533,7 +533,7 @@ namespace Tyg
             }
             canvasHalf = WantHalf;
             canvasW = (int)Math.Ceiling(2 * (canvasHalf + Pad) * scale) + 4;
-            canvasH = canvasTall ? TallPx() : (int)Math.Ceiling((Gap + CompactH + Pad + 20) * scale) + 4;
+            canvasH = canvasTall ? TallPx() : (int)Math.Ceiling((TopRoom + CompactH + Pad + 20) * scale) + 4;
             surface = new DibCanvas(canvasW, canvasH);
             dibBits = surface.Bits;
             slotCount = 0;
@@ -604,7 +604,7 @@ namespace Tyg
         // What runs underneath toasts and panel
         View ActivityView()
         {
-            if (RapatOn || rapatWriting) return View.Record;
+            if (ScreenRecShown || RapatOn || rapatWriting) return View.Record;
             if (MeetingOn) return View.Meet;
             if (TimerOn && !MediaVisible()) return View.Timer;
             if (MediaVisible()) return LyricOnIsland() ? View.Lyric : View.Media;
@@ -667,7 +667,7 @@ namespace Tyg
             if (GlassOn && current != View.Prompter) NeedFrost(size.Height);
             if (current != View.Panel) { DropBackdrop(); DropCorner(); }
             sr.Target = ViewRadius(current, size);
-            topGap.Target = current == View.Mini && !Docked ? 0 : Gap;
+            topGap.Target = current == View.Mini && !Docked ? 0 : RestGap;
             bubble.Target = BubbleKind() != View.Idle ? 1 : 0;
             opacity.Target = (fullscreen || hiddenByUser) && current != View.Approve && current != View.Dictate ? 0 : 1;
             spectrum.SetActive((VisualizerVisible() || EyesDancing) && !spectrum.Failed);
@@ -700,7 +700,8 @@ namespace Tyg
                 case View.Otp:
                 case View.Remind:
                 case View.Pray:
-                case View.Shot: return false;
+                case View.Shot:
+                case View.RecPick: return false;
             }
             return true;
         }
@@ -1802,6 +1803,41 @@ namespace Tyg
 
         bool Docked { get { return settings.GetBool("dock", true); } }
 
+        // Bar atas with the floating pill: the island sits inside the bar, centred, like a
+        // MacBook menu bar around a Dynamic Island; the bar grows by this much above and below
+        public const float BarPillGap = 4f;
+        bool PillInBar { get { return TopBarOn && !Docked && !OnSide; } }
+
+        // Floating island's distance from the top edge at rest: the user's choice (island.gap),
+        // else 4 px inside the bar and 9 px on its own. The notch and the sides keep theirs
+        public const int GapMin = 2, GapMax = 30;
+        float RestGap { get { return Docked || OnSide ? Gap : RestGapFor(PillInBar, settings.GetInt("island.gap", -1)); } }
+        public static float RestGapFor(bool pillInBar) { return RestGapFor(pillInBar, -1); }
+        public static float RestGapFor(bool pillInBar, int chosen)
+        {
+            if (chosen >= 0) return Math.Max(GapMin, Math.Min(GapMax, chosen));
+            return pillInBar ? BarPillGap : Gap;
+        }
+
+        // Canvas room above the shell: enough for the widest gap in use
+        float TopRoom { get { return Math.Max(Gap, RestGap); } }
+
+        public void SetIslandGap(int px)
+        {
+            settings.Set("island.gap", Math.Max(GapMin, Math.Min(GapMax, px)));
+            settings.Save();
+            CreateCanvas();
+            ResetFrost();
+            ApplyReserve();
+            if (topBar != null) topBar.Changed();
+            Kick();
+        }
+
+        // Top bar height: the island's, or the island's plus the gap above and below the pill
+        public static float TopBarHeight(bool pillInBar) { return TopBarHeight(pillInBar, BarPillGap); }
+        public static float TopBarHeight(bool pillInBar, float gap) { return pillInBar ? IdleH + 2 * gap : IdleH; }
+        const float IdleH = 34;
+
         // Hide on demand; permission cards still show
         const int HideHotkey = 1;
         bool hiddenByUser;
@@ -1974,6 +2010,7 @@ namespace Tyg
             // Running timers tick in their live areas
             TimerTick(nowUtc);
             TickRapat();
+            TickScreenRec();
             TickOneShots();
             redraw |= EdgeTick();
             redraw |= RemindTick(nowUtc);
@@ -2016,6 +2053,12 @@ namespace Tyg
             battery = level;
             if (baseline || !hb) return;
             if (!ac) unplugWarned = false;
+            // Percentage only while unplugged: the Dock's status group changes width
+            if (acChanged && settings.Get("battery.percent", "off") == "battery")
+            {
+                if (dockWin != null) dockWin.Changed();
+                RefreshTopBar();
+            }
             // Battery care: unplug at the chosen level
             int unplugAt = settings.GetInt("battery.unplug", 0);
             bool enough = ac && !acChanged && unplugAt > 0 && level >= unplugAt && prev < unplugAt && !unplugWarned;
@@ -2068,6 +2111,7 @@ namespace Tyg
             var focusItem = new ToolStripMenuItem(Lang.T("Timer"));
             var noteItem = new ToolStripMenuItem(Lang.T("Catatan kilat"), null, delegate { OpenNote(); }) { ShortcutKeyDisplayString = HotkeyText(NoteHotkey) };
             var rapatItem = new ToolStripMenuItem(Lang.T("Rekam rapat"), null, delegate { ToggleRapat(); });
+            var screenRecItem = new ToolStripMenuItem(Lang.T("Rekam layar…"), null, delegate { BeginInvoke(new Action(ToggleScreenRec)); });
             var suruhItem = new ToolStripMenuItem(Lang.T("Suruh Tyg…"), null, delegate { BeginInvoke(new Action(OpenSuruh)); });
             var mirrorItem = new ToolStripMenuItem(Lang.T("Cermin kamera"), null, delegate { ToggleMirror(); }) { ShortcutKeyDisplayString = HotkeyText(MirrorHotkey) };
             var pickerItem = new ToolStripMenuItem(Lang.T("Ambil warna"), null, delegate { BeginInvoke(new Action(OpenPicker)); });
@@ -2083,7 +2127,7 @@ namespace Tyg
                 catch (Exception ex) { Log.Write("autostart: " + ex.Message); }
             });
             var prefsItem = new ToolStripMenuItem(Lang.T("Pengaturan…"), null, delegate { OpenPrefs(); });
-            menu.Items.AddRange(new ToolStripItem[] { title, new ToolStripSeparator(), updateItem, miniItem, hideItem, keysItem, focusItem, noteItem, suruhItem, rapatItem, mirrorItem, pickerItem, screenTextItem, prompterItem, lyricWinItem, barItem, hookItem, kuliaItem, new ToolStripSeparator(), startupItem, prefsItem, dataItem, exit });
+            menu.Items.AddRange(new ToolStripItem[] { title, new ToolStripSeparator(), updateItem, miniItem, hideItem, keysItem, focusItem, noteItem, suruhItem, rapatItem, screenRecItem, mirrorItem, pickerItem, screenTextItem, prompterItem, lyricWinItem, barItem, hookItem, kuliaItem, new ToolStripSeparator(), startupItem, prefsItem, dataItem, exit });
             menu.Opening += delegate
             {
                 // Style submenus after they're rebuilt
@@ -2096,6 +2140,7 @@ namespace Tyg
                 rapatItem.Text = RapatOn ? Lang.T("Hentikan rekaman rapat") : Lang.T("Rekam rapat");
                 rapatItem.Enabled = !rapatWriting;
                 rapatItem.ShortcutKeyDisplayString = HotkeyText(RapatHotkey);
+                FillScreenRecMenu(screenRecItem);
                 suruhItem.ShortcutKeyDisplayString = HotkeyText(SuruhHotkey);
                 mirrorItem.ShortcutKeyDisplayString = HotkeyText(MirrorHotkey);
                 pickerItem.ShortcutKeyDisplayString = HotkeyText(PickerHotkey);

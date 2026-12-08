@@ -18,7 +18,8 @@ namespace Tyg
         // Prefs sections by the words people use
         static readonly string[][] PrefsWords =
         {
-            new[] { "dock", "dock", "taskbar", "bar atas", "top bar" },
+            new[] { "taskbar", "taskbar", "bar atas", "top bar", "alt+tab", "alt tab" },
+            new[] { "dock", "dock" },
             new[] { "music", "musik", "lirik", "lagu", "visualizer", "music", "lyrics" },
             new[] { "look", "tema", "warna", "kaca", "material", "theme", "color" },
             new[] { "packs", "paket tema", "theme pack" },
@@ -112,6 +113,13 @@ namespace Tyg
 
             if (Has(s, @"teleprompter|prompter") && !close) return "prompter";
 
+            if (Has(s, @"rekam(?:an)? layar|merekam layar|screen ?record(?:ing|er)?|record (?:the |my )?screen|perekam layar"))
+            {
+                if (Has(s, @"stop|berhenti|hentikan|sudahi|selesai|matikan|end|finish") || close || off) return "screenrec:off";
+                if (Has(s, @"folder|hasil|video")) return "screenrec:folder";
+                return Has(s, @"jendela|window") ? "screenrec:window" : "screenrec:on";
+            }
+
             foreach (var row in PageWords)
                 for (int i = 2; i < row.Length; i++)
                 {
@@ -128,11 +136,8 @@ namespace Tyg
             return null;
         }
 
-        // Set while a sentence that began with "Tyg" runs
-        bool tygCalled;
-
         // Sections only Tyg has: safe without "tyg"
-        static readonly string[] OwnSections = { "dock", "dikte", "agents", "files", "home", "integrasi", "packs", "siap" };
+        static readonly string[] OwnSections = { "dock", "taskbar", "dikte", "agents", "files", "home", "integrasi", "packs", "siap" };
 
         ChatMsg TryTyg(string raw)
         {
@@ -173,6 +178,18 @@ namespace Tyg
                 case "prompter":
                     OpenPrompter();
                     return Did(Ink.IcoOpen, Lang.T("Teleprompter dibuka"));
+                case "screenrec":
+                    if (arg == "folder") { OpenScreenRecFolder(); return Did(Ink.IcoOpen, Lang.T("Folder video dibuka")); }
+                    if (arg == "off")
+                    {
+                        if (ScreenRecCounting) { CancelScreenRec(); return Did(Ink.IcoCam, Lang.T("Rekam layar dibatalkan")); }
+                        if (!ScreenRecOn) return Said(Lang.T("Layar sedang tidak direkam"));
+                        StopScreenRec();
+                        return Did(Ink.IcoCam, Lang.T("Rekaman layar dihentikan"));
+                    }
+                    if (ScreenRecOn || ScreenRecCounting) return Said(Lang.T("Layar sudah sedang direkam"));
+                    StartScreenRec(arg == "window");
+                    return Did(Ink.IcoCam, arg == "window" ? Lang.T("Merekam jendela paling depan") : Lang.T("Merekam layar"));
                 case "tab":
                     int pg;
                     if (!int.TryParse(arg, out pg) || pg < 0 || pg >= PageNames.Length) return null;
@@ -195,7 +212,8 @@ namespace Tyg
         {
             switch (id)
             {
-                case "dock": return Lang.T("Dock dan taskbar");
+                case "dock": return Lang.T("Dock");
+                case "taskbar": return Lang.T("Taskbar");
                 case "music": return Lang.T("Musik");
                 case "look": return Lang.T("Tema dan warna");
                 case "packs": return Lang.T("Paket tema");
@@ -223,8 +241,8 @@ namespace Tyg
         }
 
         // AI path: the same actions as one tool
-        static readonly string[] TygActions = { "open_settings", "open_chat", "lyric_window_open", "lyric_window_close", "top_bar_on", "top_bar_off", "top_bar_autohide_on", "top_bar_autohide_off", "dock_on", "dock_off", "mini_on", "mini_off", "open_tab", "close_panel", "hide_island", "show_island", "open_teleprompter" };
-        static readonly string[] TygSections = { "general", "siap", "ai", "phone", "integrasi", "look", "packs", "island", "behave", "idle", "eyes", "home", "tabs", "dock", "music", "messages", "system", "files", "agents", "dikte", "remind", "access", "keys", "about" };
+        static readonly string[] TygActions = { "open_settings", "open_chat", "lyric_window_open", "lyric_window_close", "top_bar_on", "top_bar_off", "top_bar_autohide_on", "top_bar_autohide_off", "dock_on", "dock_off", "mini_on", "mini_off", "open_tab", "close_panel", "hide_island", "show_island", "open_teleprompter", "screen_record_start", "screen_record_window", "screen_record_stop" };
+        static readonly string[] TygSections = { "general", "siap", "ai", "phone", "integrasi", "look", "packs", "island", "behave", "idle", "eyes", "home", "tabs", "dock", "taskbar", "music", "messages", "system", "files", "agents", "dikte", "remind", "access", "keys", "about" };
         static readonly string[] TygTabs = { "home", "music", "agents", "class", "messages", "shelf", "control", "remind", "phone", "convert", "voice" };
 
         ChatAct DoTygTool(string action, string section, string tab)
@@ -249,6 +267,9 @@ namespace Tyg
                 case "hide_island": intent = "island:off"; break;
                 case "show_island": intent = "island:on"; break;
                 case "open_teleprompter": intent = "prompter"; break;
+                case "screen_record_start": intent = "screenrec:on"; break;
+                case "screen_record_window": intent = "screenrec:window"; break;
+                case "screen_record_stop": intent = "screenrec:off"; break;
                 default: intent = null; break;
             }
             var msg = intent == null ? null : RunTyg(intent);

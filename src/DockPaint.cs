@@ -906,7 +906,10 @@ namespace Tyg
                 Hit(r, "status", delegate { ToggleSheet("quick"); }, null);
                 SpanPlate(r, "status", HotK("status"));
                 // The icon group, centred: Wi-Fi to the battery's cap
-                float span = isle.hasBattery ? 66 : 36.5f;
+                bool pct = isle.BatteryPercentShown;
+                string pctText = pct ? Ink.Percent(isle.battery) : null;
+                var pctFont = Ink.Semi(11.5f);
+                float span = isle.hasBattery ? 66 + (pct ? 4 + p.Measure(pctText, pctFont) : 0) : 36.5f;
                 float cx = r.X + (r.Width - span) / 2 + 7.25f, cy = r.Y + r.Height / 2;
                 var net = isle.net.Current;
                 char netGlyph = !net.Any ? Ink.IcoNoNet : net.Wifi ? Ink.IcoWifi : '\uE839';
@@ -917,7 +920,10 @@ namespace Tyg
                 if (isle.hasBattery)
                 {
                     cx += 24;
-                    p.Battery(cx - 9, cy, isle.battery / 100f, isle.battery <= 20 && !isle.onAc ? p.T.Negative : p.T.Text, isle.onAc);
+                    var ink = isle.battery <= 20 && !isle.onAc ? p.T.Negative : p.T.Text;
+                    p.Battery(cx - 9, cy, isle.battery / 100f, ink, isle.onAc);
+                    // Percentage after the icon, as on the Windows taskbar
+                    if (pct) p.Text(pctText, pctFont, ink, cx + 27, cy);
                 }
             }
 

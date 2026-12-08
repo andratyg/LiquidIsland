@@ -45,9 +45,9 @@ $requiredKeys = @(
     "Tombol volume", "Pop-up kecerahan Windows", "Disembunyikan, HUD Tyg yang tampil",
     "Pop-up volume Windows hilang", "Taskbar Windows tetap tersembunyi", "Mulai otomatis lebih awet",
     "Pintasan Win+X seperti Windows", "Alt+Tab bertingkat", "Ikon mengecas selalu terlihat",
-    "Island lebih mulus", "Pop-up kecerahan Windows hilang", "Lirik tepat waktu",
+    "Island lebih mulus", "Pop-up kecerahan Windows hilang", "Lirik tepat waktu", "Dukung Tyg", "Tampilkan QRIS", "Simpan gambar", "Dukung Tyg lewat QRIS", "Persentase baterai", "Saat tidak mengecas", "Persentase baterai di samping ikon", "Tyg di Android", "Jarak dari atas", "Jarak island bisa diatur", "Dengarkan terus dihapus", "Rekam layar ke MP4", "Island mengambang di bar atas", "Tombol F jadi pintasan", "Mati: pil mengambang di tengah bar atas, seperti MacBook",
     "Gerak lebih mulus", "Mode terang putih susu", "Gaya tampilan", "Mata yang bisa diajak main", "Pojok layar", "Zona jendela", "Waktu layar", "Cuaca hidup", "Aksen dari wallpaper", "Sapaan dan animasi cas", "Suara UI halus",
-    "Agen tetap tersambung sesudah pembaruan"
+    "Agen tetap tersambung sesudah pembaruan", "Dock dan Taskbar terpisah", "Geser 3 jari cuma pengalih Tyg", "Laporan masalah"
 )
 $missing = @($requiredKeys | Where-Object { -not $seen.Contains($_) })
 if ($missing.Count -gt 0) { throw ("Missing Lang keys: " + ($missing -join ", ")) }

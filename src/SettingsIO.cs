@@ -14,21 +14,22 @@ namespace Tyg
         static readonly HashSet<string> Portable = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "material", "theme", "lyrics", "lyrics.online", "visualizer", "music.view", "notif", "notif.content", "notif.apps", "notif.vip",
-            "agent.wait", "agent.quota", "update.check", "accent", "monitor", "focus.break", "focus.hold", "focus.cycle", "focus.long", "focus.guard", "focus.apps", "dock", "position", "panel.width", "panel.tabs",
+            "agent.wait", "agent.quota", "update.check", "accent", "monitor", "focus.break", "focus.hold", "focus.cycle", "focus.long", "focus.guard", "focus.apps", "dock", "island.gap", "position", "panel.width", "panel.tabs",
             "place", "place.inset", "place.y", "home.cards", "home.sort", "tabs.trigger",
             "desk", "bar.hide", "bar.winbtns", "bar.menus", "bar.disk", "bar.net", "bar.system", "bar.gpu", "bar.temp", "bar.fps",
             "dockbar.on", "dockbar.replace", "dockbar.reserve", "dockbar.magnify", "dockbar.pins", "dockbar.topwidgets", "dockbar.desktop", "dockbar.shelf", "dockbar.downloads", "dockbar.trash", "dockbar.winkey", "dockbar.alttab", "dockbar.alttab.group", "dockbar.alttab.layout", "dockbar.alttab.size", "dockbar.alttab.radius", "dockbar.alttab.anim", "dockbar.alttab.pos", "dockbar.alttab.monitor", "dockbar.alttab.perrow", "dockbar.touchpad",
             "dockbar.w.clock", "dockbar.w.media", "dockbar.w.ai", "dockbar.w.timer", "dockbar.w.weather", "dockbar.w.battery", "dockbar.w.system", "dockbar.w.gpu", "dockbar.w.temp", "dockbar.w.fps", "dockbar.w.disk", "dockbar.w.net", "dockbar.w.pray", "dockbar.w.notes", "dockbar.style", "dockbar.size", "dockbar.mag", "dockbar.hide", "dockbar.previews", "dockbar.clickmin", "dockbar.fly", "dockbar.badges", "dockbar.search", "dockbar.taskview", "dockbar.capture",
             "panel.first", "panel.open", "panel.delay", "tabs.style", "mini", "mini.notif", "island.eyes", "island.eyes.style", "island.eyes.play", "island.eyes.color", "island.eyes.size", "island.eyes.gap", "island.eyes.mood.size", "island.eyes.mood.hold", "island.eyes.blink", "island.eyes.glance", "island.eyes.sleep", "island.eyes.sleep.after", "island.eyes.music", "island.eyes.react", "island.greet", "island.chargefx", "island.weatherfx", "sound.ui", "sound.ui.volume", "corners.tl", "corners.tr", "corners.bl", "corners.br", "screentime.on", "zones.on", "zones.layout", "island.follow", "idle.face", "island.except",
-            "prompter.wpm", "prompter.size", "prompter.mirror", "prompter.width", "prompter.height", "prompter.bg", "lang", "capture.show",
+            "prompter.wpm", "prompter.size", "prompter.mirror", "prompter.width", "prompter.height", "prompter.bg", "lang", "report.mode", "capture.show",
             "a11y.announce", "clipboard", "downloads", "class.island", "shelf", "shelf.keep", "shelf.expire", "convert", "shots", "drives",
-            "meeting", "keys.caps", "keys.num", "keys.lang", "keys.volume", "osd.hide", "battery.unplug", "temp.warn", "temp.unit", "temp.limit", "temp.cooldown", "temp.sound", "note.to", "dnd", "dnd.follow", "motion.reduce", "motion.feel", "look.round", "look.clear", "dockbar.tiles",
+            "meeting", "keys.caps", "keys.num", "keys.lang", "keys.volume", "osd.hide", "battery.unplug", "battery.percent", "temp.warn", "temp.unit", "temp.limit", "temp.cooldown", "temp.sound", "note.to", "dnd", "dnd.follow", "motion.reduce", "motion.feel", "look.round", "look.clear", "dockbar.tiles",
             "pray", "pray.city", "pray.before", "drink", "drink.every", "drink.goal", "eyes", "stretch", "stretch.every", "theme.pack",
             "theme.voice", "weather", "clock.24", "look.custom", "look.bg", "look.text", "look.accent", "sound.agent", "phone.notifs", "phone.otp",
             "sound.drink", "sound.eyes", "sound.stretch", "sound.pray", "sound.pray.before", "ibadah.count",
             "notif.banner", "share.mode", "idle.left", "idle.right", "tidy", "tidy.layout", "tidy.nudge", "ai.text", "ai.stt",
             "dictate", "dictate.key", "dictate.lang", "dictate.model", "dictate.engine", "dictate.fillers", "dictate.commands", "dictate.style", "dictate.duck",
-            "listen", "listen.free", "listen.wake", "listen.aec", "listen.sens", "fav.music", "rapat.summary",
+            "fav.music", "rapat.summary",
+            "screenrec.area", "screenrec.sound", "screenrec.mic", "screenrec.fps", "screenrec.cursor", "screenrec.countdown",
         };
 
         // Kept on reset: identity, links, internal state

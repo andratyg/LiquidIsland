@@ -78,6 +78,7 @@ static class VerifyAll
             TestTelemetry(asm);
             TestNotes(asm, tempTygDir);
             TestTopBarAndSettings(asm);
+            TestPillInBar(asm);
             TestUpdate(asm);
             TestAltTab(asm);
             TestAltTabLook(asm);
@@ -94,12 +95,17 @@ static class VerifyAll
             TestLook(asm);
             TestSingleCopy(asm);
             TestNoInherit(asm);
+            TestWinSwipe(asm);
             TestBatteryBolt(asm);
             TestIslandMotion(asm);
             TestVolumeKeys(asm);
             TestNativeOsd(asm);
             TestLyricTiming(asm);
             TestWinXMenu(asm);
+            TestSupport(asm);
+            TestBatteryPercent(asm);
+            TestScreenRec(asm);
+            TestReports(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -449,6 +455,218 @@ static class VerifyAll
         Check(!differs(at(60000), at(60100)), "Lyric timing: tiny jitter does not wake the island");
     }
 
+    static void TestBatteryPercent(Assembly asm)
+    {
+        Console.WriteLine("--- Battery percentage ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        Func<string, bool, bool> shows = (mode, ac) => (bool)InvokeStatic(islandType, "ShowsBatteryPercent", mode, ac);
+        Check(!shows("off", false) && !shows("off", true), "Battery percentage: off by default");
+        Check(shows("battery", false) && !shows("battery", true), "Battery percentage: 'when not charging' hides it on the charger");
+        Check(shows("always", false) && shows("always", true), "Battery percentage: 'always' shows it charging or not");
+        Check(!shows("", false) && !shows("nonsense", false), "Battery percentage: unknown values stay off");
+        Check((bool)InvokeStatic(islandType, "IsPortable", "battery.percent"), "Battery percentage: setting is portable");
+        Check((float)islandType.GetField("BatteryPctW").GetValue(null) >= 28, "Battery percentage: room for 100% beside the icon");
+    }
+
+    static void TestReports(Assembly asm)
+    {
+        Console.WriteLine("--- Problem reports ---");
+        var t = asm.GetType("Tyg.Reports", true);
+        const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+        Func<string, object[], object> call = (name, args) => t.GetMethod(name, any).Invoke(null, args);
+        string folder = (string)t.GetProperty("Folder", any).GetValue(null, null);
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+
+        // Scrubber: paths, names, emails, tokens, queries
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string raw = home + @"\Documents\a.txt; D:\Users\Budi Santoso\x.txt; https://api.example.com/v1/x?key=abc#f; me@example.co.id; "
+            + new string('a', 20) + new string('Z', 20) + "; user " + Environment.UserName + " on " + Environment.MachineName;
+        string clean = (string)call("Scrub", new object[] { raw });
+        Check(clean.IndexOf(home, StringComparison.OrdinalIgnoreCase) < 0 && clean.Contains(@"C:\Users\<user>\Documents\a.txt"), "Reports: home folder becomes C:\\Users\\<user>");
+        Check(clean.Contains(@"D:\Users\<user>\x.txt") && !clean.Contains("Budi"), "Reports: other user folders lose the name");
+        Check(clean.Contains("https://api.example.com/v1/x?<query>") && !clean.Contains("key=abc"), "Reports: URL queries dropped");
+        Check(clean.Contains("<email>") && !clean.Contains("me@example"), "Reports: email addresses dropped");
+        Check(clean.Contains("<token>") && !clean.Contains(new string('Z', 20)), "Reports: long tokens dropped");
+        Check((Environment.UserName.Length < 3 || !clean.Contains(" " + Environment.UserName + " ")) && (Environment.MachineName.Length < 3 || !clean.Contains(Environment.MachineName)), "Reports: user and computer names dropped");
+
+        var watch = Stopwatch.StartNew();
+        call("Scrub", new object[] { new string('x', 200000) + "@" + new string('y', 5000) + " https://" + new string('h', 100000) });
+        Check(watch.ElapsedMilliseconds < 2000, "Reports: scrubbing long text stays fast (" + watch.ElapsedMilliseconds + " ms)");
+
+        // Fingerprint: build-local numbers ignored, Tyg frames lead
+        string f1 = (string)call("Frame", new object[] { "Tyg.Island+<>c__DisplayClass12_0", "<OnLoad>b__3" });
+        string f2 = (string)call("Frame", new object[] { "Tyg.Island+<>c__DisplayClass7_1", "<OnLoad>b__9" });
+        Check(f1 == f2, "Reports: compiler-generated names compare equal across builds");
+        Func<string, string, List<string>, string> sidik = (k, ty, fr) => (string)call("Sidik", new object[] { k, ty, fr });
+        var a = new List<string> { "System.Linq.Enumerable.First", "Tyg.Dock.Paint", "Tyg.Island.Tick" };
+        var b = new List<string> { "System.Linq.Enumerable.Single", "Tyg.Dock.Paint", "Tyg.Island.Tick" };
+        string sa = sidik("error", "System.InvalidOperationException", a);
+        Check(sa.Length == 12 && sa == sidik("error", "System.InvalidOperationException", b), "Reports: sidik follows Tyg frames, 12 hex chars");
+        Check(sa != sidik("crash", "System.InvalidOperationException", a) && sa != sidik("error", "System.ArgumentException", a), "Reports: sidik differs by kind and type");
+
+        // Log: only lines known to carry no content
+        Check((bool)call("SafeLine", new object[] { "slow 40.0ms Panel" }) && (bool)call("SafeLine", new object[] { "taskbar: hidden again" }), "Reports: timing and state lines are safe");
+        Check(!(bool)call("SafeLine", new object[] { "lyrics 'Song': timeout" }) && !(bool)call("SafeLine", new object[] { "wifi join: Home" }) && !(bool)call("SafeLine", new object[] { "dengar: transkrip" }), "Reports: song, network, and speech lines stay out");
+        string logPath = Path.Combine(Path.GetTempPath(), "tyg-verify-report.log");
+        File.WriteAllText(logPath, "2026-01-02 10:00:00 slow 40ms\r\n2026-01-02 10:00:01 lyrics 'Secret Song': x\r\n   at continuation\r\n2026-01-02 10:00:02 ui: System.Exception: in " + home + "\\x\r\n");
+        var tail = (List<string>)call("LogTail", new object[] { logPath, 25 });
+        File.Delete(logPath);
+        Check(tail.Count == 2 && tail[0] == "10:00:00 slow 40ms" && tail[1].Contains("<user>") && !string.Join("|", tail.ToArray()).Contains("Secret"), "Reports: log tail keeps safe lines, time only, scrubbed");
+
+        // Limits: 5 files, a storm writes once
+        var kinds = new Exception[] { new InvalidOperationException("1"), new ArgumentException("2"), new FormatException("3"), new NotSupportedException("4"), new TimeoutException("5"), new IOException("6"), new KeyNotFoundException("7") };
+        foreach (var ex in kinds) { try { throw ex; } catch (Exception caught) { call("Error", new object[] { caught, false }); } }
+        Check(Directory.GetFiles(folder, "*.json").Length == 5, "Reports: at most 5 waiting");
+        Directory.Delete(folder, true);
+        for (int i = 0; i < 3; i++) { try { throw new ApplicationException("storm"); } catch (Exception caught) { call("Error", new object[] { caught, false }); } }
+        var files = Directory.GetFiles(folder, "*.json");
+        var stored = files.Length == 1 ? (Dictionary<string, object>)call("Read", new object[] { files[0] }) : null;
+        Check(stored != null && Convert.ToInt32(stored["count"]) == 1, "Reports: one error repeated within a minute writes once");
+        string pretty = (string)call("Preview", new object[0]);
+        Check(pretty.Contains("kind: error") && pretty.Contains("storm"), "Reports: preview shows the waiting report");
+
+        // Size cap
+        var big = (Dictionary<string, object>)call("Build", new object[] { "error", "T", "m", new List<string>(), new string('x', 200000), 0.0, "000000000000", 1 });
+        big["log"] = new List<string>(Enumerable(600, new string('l', 200)));
+        string encoded = (string)call("Encode", new object[] { big });
+        Check(Encoding.UTF8.GetByteCount(encoded) <= 64 * 1024, "Reports: one report stays within 64 KB");
+
+        // Where and when it may send
+        var s = Activator.CreateInstance(asm.GetType("Tyg.Settings", true));
+        var set = s.GetType().GetMethod("Set");
+        Check((string)call("Mode", new[] { s }) == "tanya", "Reports: asks by default");
+        Check(call("Url", new[] { s }) == null, "Reports: nowhere to send without an address");
+        set.Invoke(s, new object[] { "report.url", "https://example.com/r" });
+        Check(call("Url", new[] { s }) == null, "Reports: test copies never reach the internet");
+        set.Invoke(s, new object[] { "report.url", "http://127.0.0.1:9/r" });
+        Check((string)call("Url", new[] { s }) == "http://127.0.0.1:9/r", "Reports: test copies may reach loopback");
+        call("Discard", new object[0]);
+        Check(Directory.GetFiles(folder, "*.json").Length == 0, "Reports: don't send deletes them");
+
+        // Hang watch: threshold, once per hang, quiet under a debugger
+        var hw = asm.GetType("Tyg.HangWatch", true);
+        Func<long, bool, bool, bool> quiet = (ms, rep, dbg) => (bool)hw.GetMethod("Quiet", any).Invoke(null, new object[] { ms, rep, dbg });
+        Check(quiet(9000, false, false) && !quiet(7000, false, false) && !quiet(9000, true, false) && !quiet(9000, false, true), "HangWatch: 8 s threshold, once, never under a debugger");
+        var sleeper = new Thread(() => Thread.Sleep(1500)) { IsBackground = true };
+        sleeper.Start();
+        Thread.Sleep(200);
+        var stack = (StackTrace)hw.GetMethod("Capture", any).Invoke(null, new object[] { sleeper });
+        bool sawSleep = stack != null && stack.ToString().Contains("Sleep");
+        Check(sawSleep && sleeper.Join(5000), "HangWatch: reads a busy thread's stack and lets it go");
+    }
+
+    static IEnumerable<string> Enumerable(int n, string s) { for (int i = 0; i < n; i++) yield return s; }
+
+    static void TestScreenRec(Assembly asm)
+    {
+        Console.WriteLine("--- Screen recording ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var rec = asm.GetType("Tyg.ScreenRecorder", true);
+
+        var a = new byte[] { 0xFF, 0x7F, 0x00, 0x80, 0x10, 0x00 };
+        var b = new byte[] { 0x01, 0x00, 0xFF, 0xFF, 0x20, 0x00 };
+        InvokeStatic(rec, "Mix", a, b, a.Length);
+        Check(BitConverter.ToInt16(a, 0) == 32767 && BitConverter.ToInt16(a, 2) == -32768 && BitConverter.ToInt16(a, 4) == 0x30,
+              "Screen recording: system sound and mic add up, clipped instead of wrapping");
+
+        Func<int, int, int, int> rate = (w, h, fps) => (int)InvokeStatic(rec, "BitrateFor", w, h, fps);
+        Check(rate(320, 240, 30) == 2000000 && rate(3840, 2160, 60) == 16000000 && rate(1920, 1080, 30) > 6000000 && rate(1920, 1080, 30) < 9000000,
+              "Screen recording: bitrate follows size and frame rate, 2 to 16 Mbps");
+        Check((string)InvokeStatic(rec, "FileName", new DateTime(2026, 12, 5, 18, 30, 49)) == "Rekaman layar 2026-12-05 18.30.49.mp4",
+              "Screen recording: file named by date and time, sortable");
+
+        var odd = Activator.CreateInstance(rec, "x.mp4", new Rectangle(10, 20, 1367, 769), 0, false, false, true);
+        var area = (Rectangle)rec.GetField("Area").GetValue(odd);
+        Check(area == new Rectangle(10, 20, 1366, 768) && (int)rec.GetField("Fps").GetValue(odd) == 30,
+              "Screen recording: odd sizes round down to even for H.264, frame rate defaults to 30");
+
+        var defs = (Array)islandType.GetField("Hotkeys").GetValue(null);
+        string combo = null;
+        var used = new Dictionary<string, string>();
+        bool clash = false;
+        foreach (var d in defs)
+        {
+            string key = (string)d.GetType().GetField("Key").GetValue(d), fb = (string)d.GetType().GetField("Fallback").GetValue(d);
+            if (key == "key.screenrec") combo = fb;
+            if (string.IsNullOrEmpty(fb)) continue;
+            if (used.ContainsKey(fb.ToLowerInvariant())) clash = true;
+            used[fb.ToLowerInvariant()] = key;
+        }
+        Check(combo == "F10" && !clash, "Screen recording: F10 by default, no clash with other shortcuts");
+        Func<string, bool> parses = s =>
+        {
+            var args = new object[] { s, 0u, Keys.None };
+            return (bool)islandType.GetMethod("ParseCombo").Invoke(null, args);
+        };
+        Check(parses("F10") && parses("F1") && parses("F24") && parses("Shift+F10"), "Shortcuts: function keys work on their own");
+        Check(!parses("R") && !parses("Shift+R") && !parses("Space") && parses("Ctrl+Alt+Shift+R"), "Shortcuts: letters and Space still need Ctrl, Alt, or Win");
+
+        bool portable = true;
+        foreach (var k in new[] { "screenrec.area", "screenrec.sound", "screenrec.mic", "screenrec.fps", "screenrec.cursor", "screenrec.countdown" })
+            portable &= (bool)InvokeStatic(islandType, "IsPortable", k);
+        Check(portable, "Screen recording: settings are portable");
+
+        Func<string, string> intent = s => (string)InvokeStatic(islandType, "TygIntent", s);
+        Check(intent("rekam layar") == "screenrec:on" && intent("Tyg, mulai rekam layar") == "screenrec:on" && intent("record my screen") == "screenrec:on",
+              "Screen recording: 'rekam layar' starts it");
+        Check(intent("hentikan rekaman layar") == "screenrec:off" && intent("stop screen recording") == "screenrec:off",
+              "Screen recording: 'hentikan rekaman layar' stops it");
+        Check(intent("rekam layar jendela ini") == "screenrec:window" && intent("buka folder rekaman layar") == "screenrec:folder",
+              "Screen recording: window and folder requests");
+        Check(intent("pengaturan layar") == null, "Screen recording: Windows display settings stay Windows'");
+
+        // Real encode: a small corner for a second and a half
+        string dir = Path.Combine(Path.GetTempPath(), "tyg-rekam-" + Guid.NewGuid().ToString("N"));
+        string file = Path.Combine(dir, "uji.mp4");
+        var r = Activator.CreateInstance(rec, file, new Rectangle(0, 0, 320, 240), 30, true, false, true);
+        try
+        {
+            try { rec.GetMethod("Start").Invoke(r, null); }
+            catch (TargetInvocationException ex)
+            {
+                Console.WriteLine("  SKIP: no Media Foundation H.264 encoder here (" + ex.InnerException.Message + ")");
+                return;
+            }
+            Thread.Sleep(1500);
+            bool ok = (bool)rec.GetMethod("Stop").Invoke(r, null);
+            int frames = (int)rec.GetProperty("Frames").GetValue(r);
+            bool sound = (bool)rec.GetProperty("HasSystem").GetValue(r);
+            var bytes = File.Exists(file) ? File.ReadAllBytes(file) : new byte[0];
+            string text = Encoding.ASCII.GetString(bytes);
+            Check(ok && frames >= 35 && frames <= 50, "Screen recording: 1.5 s at 30 fps gives about 45 frames (" + frames + ")");
+            Check(bytes.Length > 1000 && text.Substring(4, 4) == "ftyp" && text.Contains("moov") && text.Contains("avc1"),
+                  "Screen recording: the file is a finished MP4 with H.264 video");
+            if (sound) Check(text.Contains("mp4a"), "Screen recording: system sound goes in as AAC");
+            else Console.WriteLine("  note: no speaker device to record here");
+        }
+        finally
+        {
+            ((IDisposable)r).Dispose();
+            try { Directory.Delete(dir, true); } catch (Exception) { }
+        }
+    }
+
+    static void TestSupport(Assembly asm)
+    {
+        Console.WriteLine("--- Support QRIS ---");
+        var support = asm.GetType("Tyg.Support", true);
+        using (var s = (System.IO.Stream)InvokeStatic(support, "QrisStream"))
+            Check(s != null && s.Length > 50000, "Support: the QRIS image is built into Tyg.exe");
+        using (var img = (Bitmap)InvokeStatic(support, "LoadQris"))
+            Check(img != null && img.Width == 640 && img.Height == 740 && Image.IsAlphaPixelFormat(img.PixelFormat) && img.GetPixel(0, 0).A == 0 && img.GetPixel(320, 370).A == 255,
+                  "Support: the card loads whole, rounded corners clear");
+        var win = (Form)Activator.CreateInstance(asm.GetType("Tyg.QrisWindow", true));
+        try
+        {
+            var h = win.Handle;
+            var pic = (Rectangle)win.GetType().GetField("picture", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(win);
+            var area = Screen.FromHandle(h).WorkingArea;
+            Check(pic.Width > 200 && pic.Bottom < win.ClientSize.Height && win.Height <= area.Height,
+                  "Support: the window shows the QR large and fits the screen (" + pic.Width + "x" + pic.Height + ")");
+        }
+        finally { win.Dispose(); }
+    }
+
     static void TestVolumeKeys(Assembly asm)
     {
         Console.WriteLine("--- Volume keys ---");
@@ -641,6 +859,48 @@ static class VerifyAll
         return bmp;
     }
 
+    static void TestPillInBar(Assembly asm)
+    {
+        Console.WriteLine("--- Island pill in the top bar ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var settings = Activator.CreateInstance(asm.GetType("Tyg.Settings", true));
+        var island = FormatterServices.GetUninitializedObject(islandType);
+        SetField(island, "settings", settings);
+        Func<string, bool, bool> pill = (desk, dock) =>
+        {
+            Invoke(settings, "Set", "desk", (object)desk);
+            Invoke(settings, "Set", "dock", (object)dock);
+            return GetProp<bool>(island, "PillInBar");
+        };
+        Check(pill("bar", false) && !pill("bar", true) && !pill("biasa", false) && !pill("biasa", true),
+              "Pill in bar: only Bar atas with Menempel di tepi layar off");
+        pill("bar", false);
+        float top = GetProp<float>(island, "ShellTop"), idle = (float)InvokeStatic(islandType, "TopBarHeight", false);
+        float barH = (float)InvokeStatic(islandType, "TopBarHeight", true);
+        Check(Math.Abs(top - (barH - idle) / 2) < 0.01f && barH > idle,
+              "Pill in bar: the pill sits centred in a taller bar (" + top + " above, " + (barH - top - idle) + " below, bar " + barH + ")");
+        pill("bar", true);
+        Check(GetProp<float>(island, "ShellTop") == 0 && (float)InvokeStatic(islandType, "TopBarHeight", false) == 34,
+              "Pill in bar: the notch still meets the top edge in a 34 px bar");
+        pill("biasa", false);
+        Check(GetProp<float>(island, "ShellTop") == 9 && (float)InvokeStatic(islandType, "RestGapFor", false) == 9,
+              "Pill in bar: the floating island in Biasa keeps its 9 px gap");
+
+        // Jarak dari atas: the user's gap for the floating pill
+        Invoke(settings, "Set", "island.gap", (object)20);
+        Check(GetProp<float>(island, "ShellTop") == 20, "Island gap: the floating pill sits at the chosen 20 px");
+        pill("bar", false);
+        Check(GetProp<float>(island, "ShellTop") == 20 && GetProp<float>(island, "TopRoom") >= 20, "Island gap: inside the top bar too, with canvas room for it");
+        float tall = (float)InvokeStatic(islandType, "TopBarHeight", true, 20f);
+        Check(Math.Abs(tall - (idle + 40)) < 0.01f, "Island gap: the bar grows to keep the pill centred (" + tall + " px)");
+        pill("bar", true);
+        Check(GetProp<float>(island, "ShellTop") == 0, "Island gap: the notch still meets the top edge");
+        Check((float)InvokeStatic(islandType, "RestGapFor", false, 1) == 2 && (float)InvokeStatic(islandType, "RestGapFor", true, 99) == 30
+              && (float)InvokeStatic(islandType, "RestGapFor", true, -1) == 4,
+              "Island gap: kept within 2 to 30 px; unset keeps 4 px in the bar");
+        Check((bool)InvokeStatic(islandType, "IsPortable", "island.gap"), "Island gap: setting is portable");
+    }
+
     static void TestTopBarAndSettings(Assembly asm)
     {
         Console.WriteLine("--- TopBar & Settings ---");
@@ -782,7 +1042,7 @@ static class VerifyAll
                     var typedAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), typedList, rowListType.GetMethod("Add"));
 
                     SetField(pw, "building", false);
-                    Invoke(pw, "DockRows", cap, typedAdd);
+                    Invoke(pw, "TaskbarRows", cap, typedAdd);
 
                     var byTitle = new Dictionary<string, CheckBox>();
                     foreach (var r in (System.Collections.IEnumerable)typedList)
@@ -1067,7 +1327,7 @@ static class VerifyAll
                 var typedList = Activator.CreateInstance(rowListType);
                 var typedAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), typedList, rowListType.GetMethod("Add"));
                 SetField(pw, "building", false);
-                Invoke(pw, "DockRows", cap, typedAdd);
+                Invoke(pw, "TaskbarRows", cap, typedAdd);
 
                 var fields = new Dictionary<string, Control>();
                 foreach (var r in (System.Collections.IEnumerable)typedList)
@@ -1100,7 +1360,7 @@ static class VerifyAll
                 Invoke(settings, "Set", "dockbar.alttab", (object)false);
                 var offList = Activator.CreateInstance(rowListType);
                 var offAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), offList, rowListType.GetMethod("Add"));
-                Invoke(pw, "DockRows", cap, offAdd);
+                Invoke(pw, "TaskbarRows", cap, offAdd);
                 bool allDisabled = true;
                 string[] dependentTitles = { "Pratinjau pengalih jendela", "Pengelompokan Alt+Tab", "Bentuk Alt+Tab", "Ukuran Alt+Tab", "Sudut Alt+Tab", "Kartu per baris", "Animasi Alt+Tab", "Posisi Alt+Tab", "Layar tampil" };
                 var offFields = new Dictionary<string, Control>();
@@ -1112,6 +1372,18 @@ static class VerifyAll
                 }
                 foreach (var dt in dependentTitles) allDisabled &= !offFields[dt].Enabled;
                 Check(allDisabled, "AltTabLook: turning Alt+Tab off disables all dependent look controls");
+
+                // Dock and Taskbar are separate pages: no row on both
+                var dockList = Activator.CreateInstance(rowListType);
+                var dockAdd = Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(kitRowType), dockList, rowListType.GetMethod("Add"));
+                Invoke(pw, "DockRows", cap, dockAdd);
+                var dockTitles = new HashSet<string>();
+                foreach (var r in (System.Collections.IEnumerable)dockList) dockTitles.Add(Field<string>(r, "Title"));
+                bool shared = false;
+                foreach (var t in offFields.Keys) shared |= dockTitles.Contains(t);
+                Check(dockTitles.Contains("Ukuran ikon") && dockTitles.Contains("Dock") && !dockTitles.Contains("Ganti taskbar Windows") &&
+                      !dockTitles.Contains("Tampilan desktop") && !dockTitles.Contains("Bentuk Alt+Tab") && offFields.ContainsKey("Ganti taskbar Windows") && !shared,
+                    "Prefs: Dock page holds the Dock, Taskbar page the taskbar, top bar, and Alt+Tab");
             }
 
             Invoke(card, "CloseNow");
@@ -1831,6 +2103,49 @@ static class VerifyAll
 
         // 5. Move or resize
         Check(!(bool)InvokeStatic(t, "ZoneResizeHit", 2) && (bool)InvokeStatic(t, "ZoneResizeHit", 10) && (bool)InvokeStatic(t, "ZoneResizeHit", 17) && !(bool)InvokeStatic(t, "ZoneResizeHit", 0), "Zones: a grab on a border or corner is a resize, not a move");
+    }
+
+    static void TestWinSwipe(Assembly asm)
+    {
+        Console.WriteLine("--- Windows 3-finger swipe ---");
+        var t = asm.GetType("Tyg.WinSwipe", true);
+        var keyField = t.GetField("KeyPath", BindingFlags.NonPublic | BindingFlags.Static);
+        string realKey = (string)keyField.GetValue(null);
+        const string testKey = @"Software\TygVerify\PrecisionTouchPad";
+        keyField.SetValue(null, testKey);
+        var s = Activator.CreateInstance(asm.GetType("Tyg.Settings", true));
+        Func<bool> own = () => (bool)t.GetMethod("Own", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new[] { s });
+        Action release = () => t.GetMethod("Release", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new[] { s });
+        Func<object> read = () => { using (var k = Registry.CurrentUser.OpenSubKey(testKey)) return k == null ? null : k.GetValue("ThreeFingerSlideEnabled"); };
+        try
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\TygVerify", false);
+            // Unset (Windows default): off while Tyg owns it, unset again after
+            bool told = own();
+            bool off = Equals(read(), 0);
+            bool again = own();
+            release();
+            Check(told && off && !again && read() == null, "WinSwipe: an unset swipe goes off, then back to unset");
+
+            // A chosen value comes back as it was
+            using (var k = Registry.CurrentUser.CreateSubKey(testKey)) k.SetValue("ThreeFingerSlideEnabled", 2, RegistryValueKind.DWord);
+            own();
+            bool off2 = Equals(read(), 0);
+            release();
+            Check(off2 && Equals(read(), 2), "WinSwipe: a chosen swipe (2) comes back after Tyg lets go");
+
+            // Already off by the user: Tyg leaves it, and never turns it on later
+            using (var k = Registry.CurrentUser.CreateSubKey(testKey)) k.SetValue("ThreeFingerSlideEnabled", 0, RegistryValueKind.DWord);
+            bool told3 = own();
+            release();
+            Check(!told3 && Equals(read(), 0), "WinSwipe: a swipe the user turned off stays off");
+        }
+        finally
+        {
+            keyField.SetValue(null, realKey);
+            Invoke(s, "Remove", "touchpad.winslide");
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\TygVerify", false);
+        }
     }
 
     [DllImport("kernel32.dll")] static extern bool GetHandleInformation(IntPtr h, out uint flags);

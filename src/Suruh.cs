@@ -345,7 +345,7 @@ namespace Tyg
                 Fn("set_volume", "Set the system volume or mute it.", new Dictionary<string, object> { { "percent", P("integer", "Volume to set, 0-100") }, { "change", P("integer", "Relative step in points, e.g. 10 or -10") }, { "mute", P("boolean", "True mutes, false unmutes") } }, new string[0]),
                 Fn("open_app", "Open an installed app by name, e.g. Spotify, Brave, Calculator. \"browser\" opens the default browser.", new Dictionary<string, object> { { "name", P("string", "App name as the user said it") } }, new[] { "name" }),
                 Fn("control_device", "Switch Wi-Fi, Bluetooth, dark mode, screen brightness, the microphone, do not disturb, keep awake, or lock the screen.", new Dictionary<string, object> { { "action", Pick("What to do", new List<string>(DeviceTools.Keys).ToArray()) }, { "percent", P("integer", "Brightness 0-100 for brightness_set, or the step for brightness_up and brightness_down") } }, new[] { "action" }),
-                Fn("tyg", "Control Tyg itself: its settings (optionally one section), the Suruh Tyg chat, the lyric window, the top bar look, the dock, Mini mode, a panel tab, the panel, hiding the island, the teleprompter. Use this, not open_app, when the user means Tyg's own features.", new Dictionary<string, object> { { "action", Pick("What to do", TygActions) }, { "section", Pick("Settings section for open_settings", TygSections) }, { "tab", Pick("Panel tab for open_tab", TygTabs) } }, new[] { "action" }),
+                Fn("tyg", "Control Tyg itself: its settings (optionally one section), the Suruh Tyg chat, the lyric window, the top bar look, the dock, Mini mode, a panel tab, the panel, hiding the island, the teleprompter, screen recording to MP4 (whole screen or the front window; stop). Use this, not open_app, when the user means Tyg's own features.", new Dictionary<string, object> { { "action", Pick("What to do", TygActions) }, { "section", Pick("Settings section for open_settings", TygSections) }, { "tab", Pick("Panel tab for open_tab", TygTabs) } }, new[] { "action" }),
                 Fn("reply", "Talk to the user: answers, follow-ups, or what the other tools cannot do.", new Dictionary<string, object> { { "text", P("string", "Plain text in the user's language") } }, new[] { "text" }),
             };
             tools.Add(Fn("play_song", "Play a specific song by title: on Spotify when connected with Premium, else the top result on YouTube Music in the browser. Use control_music for play, pause, or skip without a title.", new Dictionary<string, object> { { "query", P("string", "Song title, with the artist if the user named one") } }, new[] { "query" }));
@@ -364,6 +364,39 @@ namespace Tyg
         {
             string day = at.Date == DateTime.Today ? "" : at.Date == DateTime.Today.AddDays(1) ? Lang.T("besok ") : at.ToString("d MMM ", Lang.English ? CultureInfo.InvariantCulture : new CultureInfo("id-ID"));
             return Lang.F("Diingatkan {0}{1}: {2}", day, Fmt.Hm(at), what);
+        }
+
+        // A command's result, as a toast that opens the voice page
+        void CmdShow(CmdDone d)
+        {
+            var t = ShowToast(View.Info, 2.8, 3, false, true);
+            if (t == null) return;
+            t.Glyph = d.Glyph;
+            t.Title = d.Text;
+            t.Detail = d.Detail;
+            t.Page = PageVoice;
+            t.Data = d.Fix;
+        }
+
+        // "Tyg, ..." or "hai Tyaga, ...": the name and its common misspellings
+        static readonly Regex WakeLead = new Regex(@"^\W*(?:(?:hey|hei|hai|halo|hi|oke|okay|ok|tolong|coba)\W+)?(?<w>[\p{L}']+)\W*(?<rest>.*)$", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        static readonly string[] WakeSpellings = { "tyg", "tig", "teeg", "tiq", "tigg", "tygg", "tyge", "taig", "tiggy", "teig", "tigs", "tygs", "tik", "teg", "thig", "tyk", "tigi", "tegi", "tiig", "tieg", "tegg", "tyga", "tyaga", "tiaga", "tyaaga", "tiyaga", "teaga", "teaaga", "thiaga" };
+
+        // True only when text explicitly opens with "Tyg" or "Tyaga" (or close phonetic spellings)
+        internal static bool StripWakePrefix(string text, out string rest)
+        {
+            rest = "";
+            text = (text ?? "").Trim();
+            var m = WakeLead.Match(text);
+            if (!m.Success) return false;
+            string w = m.Groups["w"].Value.ToLowerInvariant();
+            string baseWord = w.EndsWith("nya") && w.Length > 4 ? w.Substring(0, w.Length - 3) : w;
+            if (Array.IndexOf(WakeSpellings, w) >= 0 || Array.IndexOf(WakeSpellings, baseWord) >= 0)
+            {
+                rest = m.Groups["rest"].Value.Trim();
+                return true;
+            }
+            return false;
         }
 
         // Offline: timers, reminders, notes, sums
@@ -424,7 +457,7 @@ namespace Tyg
             }
 
             // Tyg's own features before apps and devices
-            var own = TryTyg(tygCalled || called ? "tyg " + text : text);
+            var own = TryTyg(called ? "tyg " + text : text);
             if (own != null) return own;
 
             var cmd = TryCommand(text);

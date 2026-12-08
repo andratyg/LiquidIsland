@@ -82,7 +82,7 @@ namespace Tyg
         {
             settings.Set(key, on);
             settings.Save();
-            if (key == "dock") ResetFrost();
+            if (key == "dock") { ResetFrost(); if (topBar != null) topBar.Changed(); }
             else if (key == "notif") notifWatcher.Enabled = NotifOn;
             else if (key == "lyrics.online") { lyrics = null; SyncLyrics(); }
             else if (key == "lyrics.win") { SyncLyricWin(); Kick(); }
@@ -119,6 +119,7 @@ namespace Tyg
             else if (key == "tabs.style") tabSnap = true;
             else if (key == "share.mode") ApplyShare();
             else if (key.StartsWith("island.eyes", StringComparison.Ordinal) && topBar != null) topBar.Changed();
+            else if (key == "battery.percent") { ApplyDock(); RefreshTopBar(); }
             Kick();
         }
 
@@ -272,7 +273,7 @@ namespace Tyg
             static readonly string[][] Categories =
             {
                 new[] { "Umum", "" }, new[] { "Tampilan", "" }, new[] { "Dynamic Island", "" },
-                new[] { "Dock", "" }, new[] { "Fitur", "" }, new[] { "Bantuan", "" },
+                new[] { "Dock dan taskbar", "" }, new[] { "Fitur", "" }, new[] { "Bantuan", "" },
             };
 
             // Under each category title on its page list
@@ -319,7 +320,7 @@ namespace Tyg
                 new[] { "general", "Dasar", "", "0" }, new[] { "siap", "Siapkan suara dan AI", "", "0" }, new[] { "ai", "AI","", "0" }, new[] { "phone", "HP", "", "0" }, new[] { "integrasi", "Integrasi", "", "0" },
                 new[] { "look", "Tema dan warna", "", "1" }, new[] { "packs", "Paket tema", "", "1" },
                 new[] { "island", "Letak dan bentuk", "", "2" }, new[] { "behave", "Perilaku", "", "2" }, new[] { "idle", "Saat diam", "", "2" }, new[] { "eyes", "Mata", "", "2" }, new[] { "home", "Ringkasan", "", "2" }, new[] { "tabs", "Tab panel", "", "2" },
-                new[] { "dock", "Dock dan taskbar", "", "3" },
+                new[] { "dock", "Dock", "", "3" }, new[] { "taskbar", "Taskbar", "", "3" },
                 new[] { "music", "Musik", "", "4" }, new[] { "messages", "Pesan", "", "4" }, new[] { "system", "Sistem", "", "4" }, new[] { "files", "Rak dan berkas", "", "4" },
                 new[] { "agents", "Agen", "", "4" }, new[] { "dikte", "Dikte", "", "4" }, new[] { "remind", "Pengingat", "", "4" },
                 new[] { "access", "Aksesibilitas", "", "5" }, new[] { "keys", "Pintasan", "", "5" }, new[] { "about", "Tentang", "", "5" },
@@ -334,7 +335,8 @@ namespace Tyg
                 { "look", "Tema, material kaca, dan warna aksen" }, { "packs", "Gambar, sapaan, dan suara dari paket tema" },
                 { "island", "Di mana island tinggal dan bagaimana ia menempel" }, { "behave", "Kapan island menyingkir dan bagaimana panel terbuka" },
                 { "idle", "Isi island saat tidak ada aktivitas" }, { "eyes", "Tampilan, ekspresi, dan perilaku mata Tyg" }, { "home", "Kartu yang tampil di Ringkasan dan urutannya" },
-                { "tabs", "Tab di panel island dan urutannya" }, { "dock", "Bar aplikasi dan widget, atau pengganti taskbar" },
+                { "tabs", "Tab di panel island dan urutannya" }, { "dock", "Aplikasi, widget, dan jam di tepi bawah layar" },
+                { "taskbar", "Pengganti taskbar, bar atas, Alt+Tab, dan gestur" },
                 { "music", "Lirik dan visualizer" }, { "messages", "Notifikasi pesan dan siapa yang menampilkannya" },
                 { "system", "HUD keyboard, perangkat, dan aktivitas sistem" }, { "files", "Rak, ubah format, clipboard, dan screenshot" },
                 { "agents", "Claude Code, Codex, dan agent lain" }, { "dikte", "Bicara, lalu teksnya ditempel" },
@@ -803,11 +805,11 @@ namespace Tyg
                 new[] { "Bahasa", "\uE774" }, new[] { "Mulai bersama Windows", "\uE7E8" }, new[] { "Cek versi baru", "\uE72C" },
                 new[] { "Folder data", "\uE8B7" }, new[] { "Folder paket", "\uE8B7" }, new[] { "Tema", "\uE706" }, new[] { "Material", "\uE81E" },
                 new[] { "Aksen", "\uE790" }, new[] { "Paket", "\uE7B8" }, new[] { "Suara sapaan paket tema", "\uE767" },
-                new[] { "Mode", "\uE8A0" }, new[] { "Notifikasi saat mini", "\uEA8F" }, new[] { "Mata", "\uE890" }, new[] { "Ikuti kursor", "\uE7C9" },
+                new[] { "Mode", "\uE8A0" }, new[] { "Notifikasi saat mini", "\uEA8F" }, new[] { "Mata", "\uE890" }, new[] { "Ikuti kursor", "\uE7C9" }, new[] { "Saat diam", "\uE890" }, new[] { "Buka panel", "\uE8A7" }, new[] { "Jeda buka", "\uE916" },
                 new[] { "Gaya mata", "\uE771" }, new[] { "Warna mata", "\uE790" }, new[] { "Warna sendiri", "\uE790" }, new[] { "Ukuran mata", "\uE740" }, new[] { "Jarak mata", "\uE759" },
                 new[] { "Kekuatan ekspresi", "\uE76E" }, new[] { "Lama ekspresi", "\uE916" }, new[] { "Kedipan", "\uE890" }, new[] { "Lirikan acak", "\uE7B3" }, new[] { "Main dengan mata", "\uE768" },
-                new[] { "Ngantuk dan tidur", "\uE708" }, new[] { "Tidur setelah", "\uE916" }, new[] { "Ikut irama musik", "\uE8D6" }, new[] { "Reaksi ke kejadian", "\uEA8F" }, new[] { "Saat diam", "\uE890" }, new[] { "Buka panel", "\uE8A7" }, new[] { "Jeda buka", "\uE916" },
-                new[] { "Menempel di tepi atas", "\uE840" }, new[] { "Menempel di tepi layar", "\uE840" }, new[] { "Sisakan ruang di tepi atas", "\uE73F" },
+                new[] { "Ngantuk dan tidur", "\uE708" }, new[] { "Tidur setelah", "\uE916" }, new[] { "Ikut irama musik", "\uE8D6" }, new[] { "Reaksi ke kejadian", "\uEA8F" },
+                new[] { "Menempel di tepi atas", "\uE840" }, new[] { "Menempel di tepi layar", "\uE840" }, new[] { "Jarak dari atas", "\uE759" }, new[] { "Sisakan ruang di tepi atas", "\uE73F" },
                 new[] { "Dock", "\uE90E" }, new[] { "Sisakan ruang untuk dock", "\uE73F" }, new[] { "Perbesar ikon", "\uE71E" }, new[] { "Ganti taskbar Windows", "\uE90E" },
                 new[] { "Letak", "\uE759" }, new[] { "Geser", "\uE759" }, new[] { "Jarak dari pojok", "\uE759" }, new[] { "Tinggi", "\uE759" }, new[] { "Urutan kartu", "\uE8CB" }, new[] { "Garis cahaya", "\uE781" }, new[] { "Posisi", "\uE759" }, new[] { "Lebar panel", "\uE740" }, new[] { "Layar", "\uE7F4" },
                 new[] { "Gaya tab", "\uECA5" }, new[] { "Dibuka di", "\uE8A7" }, new[] { "Pindah tab", "\uE8A9" },
@@ -831,7 +833,7 @@ namespace Tyg
                 new[] { "Sembunyikan island", "\uED1A" }, new[] { "Navigasi keyboard", "\uE765" }, new[] { "Mini", "\uE898" }, new[] { "Mikrofon", "\uE720" },
                 new[] { "Catatan kilat", "\uE70B" }, new[] { "Cermin kamera", "\uE714" }, new[] { "Jeda dan lanjut", "\uE769" }, new[] { "Ulang dari awal", "\uE72C" },
                 new[] { "Mundur 5 detik", "\uE76B" }, new[] { "Maju 5 detik", "\uE76C" }, new[] { "Lebih cepat", "\uE710" }, new[] { "Lebih lambat", "\uE738" },
-                new[] { "Buka jendela teleprompter", "\uE8A7" }, new[] { "Hentikan", "\uE71A" }, new[] { "Pintasan bawaan", "\uE765" }, new[] { "Tambah aplikasi", "\uE710" }, new[] { "Format jam", "\uE823" }, new[] { "Pakai warna sendiri", "\uE790" }, new[] { "Simpan jadi paket", "\uE74E" }, new[] { "Pindai dari HP", "\uED14" }, new[] { "Aplikasi chat tambahan", "\uE8BD" }, new[] { "Pengirim prioritas", "\uE77B" }, new[] { "Senyap ikut Windows", "\uE708" }, new[] { "Suara", "\uE767" }, new[] { "Simpan isi rak", "\uE74E" }, new[] { "Kosongkan rak otomatis", "\uE916" }, new[] { "Ambil warna", "\uE790" }, new[] { "Ekspor pengaturan", "\uEDE1" }, new[] { "Dikte", "\uE720" }, new[] { "Dengarkan terus", "\uE720" }, new[] { "Wajib sebut Tyg", "\uE765" }, new[] { "Peredam gema", "\uE767" },new[] { "Tombol dikte", "\uE765" }, new[] { "Bahasa ucapan", "\uE774" }, new[] { "Mesin dikte", "\uE720" }, new[] { "Key Groq", "\uE8D7" }, new[] { "Buat key Groq", "\uE774" }, new[] { "Model offline", "\uE896" }, new[] { "Siap dipakai", "\uE73E" }, new[] { "Mengunduh", "\uE896" }, new[] { "Unduh model", "\uE896" }, new[] { "Kamus dan snippet", "\uE70B" }, new[] { "Buang kata pengisi", "\uE74D" }, new[] { "Perintah baris baru", "\uE751" }, new[] { "Gaya per aplikasi", "\uE71D" }, new[] { "Kecilkan musik", "\uE8D6" }, new[] { "Tempel dikte terakhir", "\uE77F" }, new[] { "Rekam rapat", "\uE7C8" }, new[] { "Ringkasan dan to-do", "\uE8A5" }, new[] { "Folder transkrip", "\uE8B7" }, new[] { "Apa yang baru", "\uE789" }, new[] { "Tur Tyg", "\uE7C1" }, new[] { "GitHub", "\uE943" }, new[] { "Bicara", "\uE720" }, new[] { "Suruh Tyg", "\uE765" }, new[] { "Impor pengaturan", "\uE8B5" }, new[] { "Setel ulang pengaturan", "\uE72C" },
+                new[] { "Buka jendela teleprompter", "\uE8A7" }, new[] { "Hentikan", "\uE71A" }, new[] { "Pintasan bawaan", "\uE765" }, new[] { "Tambah aplikasi", "\uE710" }, new[] { "Format jam", "\uE823" }, new[] { "Pakai warna sendiri", "\uE790" }, new[] { "Simpan jadi paket", "\uE74E" }, new[] { "Pindai dari HP", "\uED14" }, new[] { "Aplikasi chat tambahan", "\uE8BD" }, new[] { "Pengirim prioritas", "\uE77B" }, new[] { "Senyap ikut Windows", "\uE708" }, new[] { "Suara", "\uE767" }, new[] { "Simpan isi rak", "\uE74E" }, new[] { "Kosongkan rak otomatis", "\uE916" }, new[] { "Ambil warna", "\uE790" }, new[] { "Ekspor pengaturan", "\uEDE1" }, new[] { "Dikte", "\uE720" },new[] { "Tombol dikte", "\uE765" }, new[] { "Bahasa ucapan", "\uE774" }, new[] { "Mesin dikte", "\uE720" }, new[] { "Key Groq", "\uE8D7" }, new[] { "Buat key Groq", "\uE774" }, new[] { "Model offline", "\uE896" }, new[] { "Siap dipakai", "\uE73E" }, new[] { "Mengunduh", "\uE896" }, new[] { "Unduh model", "\uE896" }, new[] { "Kamus dan snippet", "\uE70B" }, new[] { "Buang kata pengisi", "\uE74D" }, new[] { "Perintah baris baru", "\uE751" }, new[] { "Gaya per aplikasi", "\uE71D" }, new[] { "Kecilkan musik", "\uE8D6" }, new[] { "Tempel dikte terakhir", "\uE77F" }, new[] { "Rekam rapat", "\uE7C8" }, new[] { "Ringkasan dan to-do", "\uE8A5" }, new[] { "Folder transkrip", "\uE8B7" }, new[] { "Apa yang baru", "\uE789" }, new[] { "Tur Tyg", "\uE7C1" }, new[] { "GitHub", "\uE943" }, new[] { "Bicara", "\uE720" }, new[] { "Suruh Tyg", "\uE765" }, new[] { "Impor pengaturan", "\uE8B5" }, new[] { "Setel ulang pengaturan", "\uE72C" },
                 new[] { "Banner pesan", "\uE8BD" }, new[] { "Banner Windows masih nyala", "\uE7BA" }, new[] { "Tyg penerima utama", "\uEA8F" }, new[] { "Mode berbagi layar", "\uE7F4" }, new[] { "Isi kiri", "\uE8A0" }, new[] { "Isi kanan", "\uE8A0" },
                 new[] { "Rapikan Downloads", "\uE8B7" }, new[] { "Susunan folder", "\uE8B7" }, new[] { "Tawarkan saat", "\uEA8F" }, new[] { "Rapikan sekarang", "\uE8B7" }, new[] { "Urungkan rapikan terakhir", "\uE7A7" },
                 new[] { "Layanan teks", "\uE8F2" }, new[] { "Mesin suara", "\uE720" }, new[] { "Yang dikirim", "\uE72E" }, new[] { "Perbaiki teks terpilih", "\uE8AC" }, new[] { "Terjemahkan teks terpilih", "\uE8C1" },
@@ -1218,7 +1220,13 @@ namespace Tyg
                         else
                             add(Row(Lang.T("Tinggi"), Lang.T("Dari tepi atas layar"), Slider(0, 100, 2, (int)Math.Round(island.placeY * 100), v => v + "%", v => island.SetPlaceValue("place.y", v))));
                         cap(Lang.T("Bentuk"));
-                        add(Row(Lang.T("Menempel di tepi layar"), Lang.T("Bentuk notch yang menyatu dengan tepi"), Switch("dock", true, null)));
+                        add(Row(Lang.T("Menempel di tepi layar"), island.TopBarOn ? Lang.T("Mati: pil mengambang di tengah bar atas, seperti MacBook") : Lang.T("Bentuk notch yang menyatu dengan tepi"), Switch("dock", true, v => { island.SetFlag("dock", v); Relayout(); })));
+                        if (!island.Docked && place != PlaceLeft && place != PlaceRight)
+                        {
+                            int gapNow = (int)Math.Round(island.RestGap);
+                            add(Row(Lang.T("Jarak dari atas"), Lang.T("Jarak pil mengambang dari tepi atas layar"),
+                                Slider(GapMin, GapMax, 1, gapNow, v => v + " px", v => island.SetIslandGap(v))));
+                        }
                         add(Row(Lang.T("Garis cahaya"), Lang.T("Progres timer, unduhan, dan cas di tepi island; kilau saat pesan masuk"), Switch("edge.light", true, null)));
                         cap(Lang.T("Ukuran dan layar"));
                         add(Row(Lang.T("Lebar panel"), null, Slider(440, 640, 8, (int)island.PanelW, v => v + " px", v => { island.SetLayout("panel.width", v); Preview(); })));
@@ -1354,6 +1362,9 @@ namespace Tyg
                     case "dock":
                         DockRows(cap, add);
                         break;
+                    case "taskbar":
+                        TaskbarRows(cap, add);
+                        break;
                     case "home":
                         add(Row(Lang.T("Urutan kartu"), Lang.T("Otomatis: yang sedang berjalan naik ke atas"),
                             Seg(new[] { Lang.T("Otomatis"), Lang.T("Sesuai daftar") }, island.HomeAuto ? 0 : 1, i => { island.SetChoice("home.sort", i == 1 ? "list" : "auto"); Preview(PageHome); })));
@@ -1414,6 +1425,14 @@ namespace Tyg
                         add(Row(Lang.T("Tombol volume"), Lang.T("HUD Tyg menggantikan pop-up volume Windows"), Switch("keys.volume", true, null)));
                         add(Row(Lang.T("Pop-up kecerahan Windows"), Lang.T("Disembunyikan, HUD Tyg yang tampil"), Switch("osd.hide", true, null)));
                         cap(Lang.T("Perangkat"));
+                        if (island.hasBattery)
+                        {
+                            string[] pctModes = { "off", "battery", "always" };
+                            var pctRow = Row(Lang.T("Persentase baterai"), Lang.T("Angka di samping ikon baterai di Dock dan bar atas"),
+                                Popup(new[] { Lang.T("Mati"), Lang.T("Saat tidak mengecas"), Lang.T("Selalu") }, Math.Max(0, Array.IndexOf(pctModes, settings.Get("battery.percent", "off"))), i => island.SetChoice("battery.percent", pctModes[i])));
+                            pctRow.Glyph = '';
+                            add(pctRow);
+                        }
                         int[] unplugAt = { 0, 80, 85, 90 };
                         add(Row(Lang.T("Ingatkan cabut charger"), Lang.T("Menjaga umur baterai"), Popup(new[] { Lang.T("Mati"), "80%", "85%", "90%" }, Math.Max(0, Array.IndexOf(unplugAt, settings.GetInt("battery.unplug", 0))), i => { settings.Set("battery.unplug", unplugAt[i]); settings.Save(); })));
                         add(Row(Lang.T("Flashdisk"), Lang.T("Saat dicolok, dengan tombol Buka dan Keluarkan"), Switch("drives", true, null)));
@@ -1461,6 +1480,18 @@ namespace Tyg
                         add(Row(Lang.T("Ubah format"), Lang.T("Kotak di samping Rak saat berkas diseret ke island"), Switch("convert", true, null)));
                         add(Row(Lang.T("Riwayat clipboard"), Lang.T("Hanya di memori"), Switch("clipboard", false, null)));
                         add(Row(Lang.T("Preview screenshot"), Lang.T("Gambar yang disalin tampil di island"), Switch("shots", true, null)));
+                        cap(Lang.T("Rekam layar"));
+                        bool recBusy = island.ScreenRecOn || island.ScreenRecCounting;
+                        var recBtn = Button(recBusy ? Lang.T("Hentikan") : Lang.T("Mulai rekam"), !recBusy, delegate { island.ToggleScreenRec(); BeginInvoke(new Action(Relayout)); });
+                        recBtn.Enabled = !island.screenRecSaving;
+                        add(Row(Lang.T("Rekam layar"), Lang.F("MP4 ke folder Video › Tyg, lalu masuk Rak. Pintasan {0}", island.HotkeyText(ScreenRecHotkey)), recBtn));
+                        add(Row(Lang.T("Yang direkam"), Lang.T("Jendela paling depan: area jendela itu saat mulai"), Seg(new[] { Lang.T("Seluruh layar"), Lang.T("Jendela") }, settings.Get("screenrec.area", "screen") == "window" ? 1 : 0, i => { settings.Set("screenrec.area", i == 1 ? "window" : "screen"); settings.Save(); })));
+                        add(Row(Lang.T("Suara sistem"), Lang.T("Musik, video, dan suara aplikasi"), Switch("screenrec.sound", true, null)));
+                        add(Row(Lang.T("Mikrofon"), Lang.T("Suaramu ikut direkam"), Switch("screenrec.mic", false, null)));
+                        add(Row(Lang.T("Frame per detik"), Lang.T("60 lebih mulus, berkas lebih besar"), Seg(new[] { "30", "60" }, settings.GetInt("screenrec.fps", 30) == 60 ? 1 : 0, i => { settings.Set("screenrec.fps", i == 1 ? 60 : 30); settings.Save(); })));
+                        add(Row(Lang.T("Tampilkan kursor"), null, Switch("screenrec.cursor", true, null)));
+                        add(Row(Lang.T("Hitung mundur 3 detik"), Lang.T("Klik island untuk membatalkan"), Switch("screenrec.countdown", true, null)));
+                        add(Row(Lang.T("Folder video"), null, Button(Lang.T("Buka"), false, delegate { island.OpenScreenRecFolder(); })));
                         cap(Lang.T("Downloads"));
                         add(Row(Lang.T("Rapikan Downloads"), Lang.T("Berkas lepas dipindah ke folder per jenis; bisa diurungkan 1 jam"), Switch("tidy", false, on => { island.SetFlag("tidy", on); Relayout(); })));
                         add(Row(Lang.T("Susunan folder"), Lang.T("Folder lama tidak diubah"), Seg(new[] { Lang.T("Per jenis"), Lang.T("Tahun, lalu jenis") }, settings.Get("tidy.layout", "type") == "year" ? 1 : 0, i => { settings.Set("tidy.layout", i == 1 ? "year" : "type"); settings.Save(); })));
@@ -1516,7 +1547,7 @@ namespace Tyg
                             BeginInvoke(new Action(Relayout));
                         });
                         if (island.phone != null) phoneSw.Checked = true;
-                        add(Row(Lang.T("Hubungkan HP"), Lang.T("Tepi di Android, lewat Wi-Fi yang sama"), phoneSw));
+                        add(Row(Lang.T("Hubungkan HP"), Lang.T("Tyg di Android, lewat Wi-Fi yang sama"), phoneSw));
                         if (island.phone != null)
                         {
                             if (island.phone.Error != null) add(Row(island.phone.Error, null, null));
@@ -1637,12 +1668,20 @@ namespace Tyg
                         if (notes != null) add(Row(Lang.T("Apa yang baru"), Lang.F("Ringkasan Tyg {0}", AppVersion), Button(Lang.T("Lihat"), false, delegate { island.ShowWhatsNew(this, new List<WhatsNew.Note> { notes }); })));
                         add(Row(Lang.T("Tur Tyg"), Lang.T("Kenalan lagi dengan fitur utama Tyg"), Button(Lang.T("Mulai tur"), false, delegate { Close(); island.StartTour(); })));
                         add(Row(Lang.T("Layanan luar"), Lang.T("Lirik, Kulia, GitHub, cuaca, integrasi, dan layanan AI; semua bisa dimatikan"), null));
+                        string reportMode = Reports.Mode(settings);
+                        add(Row(Lang.T("Laporan masalah"), Lang.T("Error dan macet dikirim ke Andra tanpa isi pribadi"),
+                            Seg(new[] { Lang.T("Tanya"), Lang.T("Otomatis"), Lang.T("Mati") }, reportMode == "otomatis" ? 1 : reportMode == "mati" ? 2 : 0,
+                                i => island.SetReportMode(i == 1 ? "otomatis" : i == 2 ? "mati" : "tanya"))));
                         cap(Lang.T("Pembuat"));
                         var maker = Row("Nara Andra Tyaga", Lang.T("Andra (@andratyg) · membuat dan merawat Tyg"), null);
                         maker.Glyph = '';
                         add(maker);
                         add(Row("GitHub", "@andratyg · " + Lang.T("kode Tyg dan proyek lainnya"), Button(Lang.T("Buka profil"), false, delegate { OpenUrl("https://github.com/andratyg"); })));
                         add(Row(Lang.T("Portofolio"), "naraandratyaga.my.id", Button(Lang.T("Buka"), false, delegate { OpenUrl("https://www.naraandratyaga.my.id/"); })));
+                        cap(Lang.T("Dukung Tyg"));
+                        var support = Row("QRIS", Lang.T("Traktir Andra lewat GoPay, OVO, DANA, ShopeePay, atau m-banking"), Button(Lang.T("Tampilkan QRIS"), true, delegate { using (var w = new QrisWindow()) w.ShowDialog(this); }));
+                        support.Glyph = '';
+                        add(support);
                         break;
                 }
                 flush();

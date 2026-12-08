@@ -578,6 +578,7 @@ namespace Tyg
                 foreach (var h in headers)
                 {
                     if (h.Key == "Content-Type") req.ContentType = h.Value;
+                    else if (h.Key == "Accept") req.Accept = h.Value;
                     else req.Headers[h.Key] = h.Value;
                 }
             try

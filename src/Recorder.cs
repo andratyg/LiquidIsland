@@ -6,10 +6,13 @@ using System.Threading;
 
 namespace Tyg
 {
-    // Mic or loopback to 16 kHz PCM
+    // Mic or loopback to 16-bit PCM: 16 kHz mono by default, or any rate in stereo
     sealed class Recorder : IDisposable
     {
         public const int Rate = 16000;
+
+        // Output format; frames are interleaved when stereo
+        readonly int outRate, outCh;
 
         readonly bool loopback;
         readonly Stream sink;
@@ -24,12 +27,17 @@ namespace Tyg
         readonly bool comms;
 
         // comms: Windows' call mode, echo and noise cut by the driver
-        public Recorder(bool loopback, Stream sink, bool comms = false)
+        public Recorder(bool loopback, Stream sink, bool comms = false, int rate = Rate, int channels = 1)
         {
             this.loopback = loopback;
             this.sink = sink;
             this.comms = comms;
+            outRate = rate;
+            outCh = channels == 2 ? 2 : 1;
         }
+
+        public int OutRate { get { return outRate; } }
+        public int OutChannels { get { return outCh; } }
 
         // Smoothed loudness 0..1 for the island
         public float Level { get { return level; } }
@@ -38,7 +46,7 @@ namespace Tyg
         public float Peak { get { return peak; } }
         volatile float peak;
 
-        public double Seconds { get { return Interlocked.Read(ref written) / (double)Rate; } }
+        public double Seconds { get { return Interlocked.Read(ref written) / (double)outRate; } }
 
         // Blocks until the device opens
         public bool Start()
@@ -73,8 +81,9 @@ namespace Tyg
                 opened.Set();
                 if (!openOk) return;
                 var clock = Stopwatch.StartNew();
-                double step = rate / (double)Rate, pos = 0;
-                float prev = 0;
+                double step = rate / (double)outRate, pos = 0;
+                var prev = new float[outCh];
+                // Interleaved at the device rate, outCh wide
                 float[] mono = new float[0];
                 var buf = new byte[0];
                 while (!stop)
@@ -86,29 +95,34 @@ namespace Tyg
                         IntPtr data; uint frames, flags; ulong dp, qp;
                         if (capture.GetBuffer(out data, out frames, out flags, out dp, out qp) != 0) break;
                         int n = (int)frames;
-                        if (mono.Length < n) mono = new float[n];
+                        if (mono.Length < n * outCh) mono = new float[n * outCh];
                         Downmix(data, n, channels, isFloat, (flags & 2) != 0, mono);
                         capture.ReleaseBuffer(frames);
                         // Linear resample, phase carried across packets
                         int outN = 0;
-                        if (buf.Length < (int)(n / step + 4) * 2) buf = new byte[(int)(n / step + 4) * 2];
+                        int room = (int)(n / step + 4) * 2 * outCh;
+                        if (buf.Length < room) buf = new byte[room];
                         float sum = 0;
                         while (pos < n)
                         {
                             int i = (int)pos;
-                            float a = i == 0 ? prev : mono[i - 1], b = mono[i];
-                            float v = a + (b - a) * (float)(pos - i);
-                            short s = (short)Math.Max(-32768, Math.Min(32767, v * 32767));
-                            buf[outN * 2] = (byte)s;
-                            buf[outN * 2 + 1] = (byte)(s >> 8);
-                            sum += v * v;
+                            for (int ch = 0; ch < outCh; ch++)
+                            {
+                                float a = i == 0 ? prev[ch] : mono[(i - 1) * outCh + ch], b = mono[i * outCh + ch];
+                                float v = a + (b - a) * (float)(pos - i);
+                                short s = (short)Math.Max(-32768, Math.Min(32767, v * 32767));
+                                int at = (outN * outCh + ch) * 2;
+                                buf[at] = (byte)s;
+                                buf[at + 1] = (byte)(s >> 8);
+                                sum += v * v;
+                            }
                             outN++;
                             pos += step;
                         }
                         pos -= n;
-                        if (n > 0) prev = mono[n - 1];
+                        if (n > 0) for (int ch = 0; ch < outCh; ch++) prev[ch] = mono[(n - 1) * outCh + ch];
                         Write(buf, outN);
-                        if (outN > 0) Meter(sum / outN);
+                        if (outN > 0) Meter(sum / (outN * outCh));
                         if (capture.GetNextPacketSize(out packet) != 0) break;
                     }
                     // Silent loopback: pad to wall time
@@ -120,24 +134,26 @@ namespace Tyg
             finally { Release(ref client, ref capture); }
         }
 
-        void Write(byte[] buf, int samples)
+        // frames: one sample per channel each
+        void Write(byte[] buf, int frames)
         {
-            if (samples <= 0) return;
-            lock (gate) sink.Write(buf, 0, samples * 2);
-            Interlocked.Add(ref written, samples);
+            if (frames <= 0) return;
+            lock (gate) sink.Write(buf, 0, frames * 2 * outCh);
+            Interlocked.Add(ref written, frames);
         }
 
-        static readonly byte[] zeros = new byte[Rate / 5 * 2];
+        byte[] zeros;
 
         void PadTo(double seconds)
         {
-            long want = (long)(seconds * Rate), have = Interlocked.Read(ref written);
+            long want = (long)(seconds * outRate), have = Interlocked.Read(ref written);
             // Under 120 ms behind is normal buffering
-            if (want - have < Rate * 12 / 100) return;
-            long gap = want - have - Rate / 20;
+            if (want - have < outRate * 12 / 100) return;
+            long gap = want - have - outRate / 20;
+            if (zeros == null) zeros = new byte[outRate / 5 * 2 * outCh];
             while (gap > 0)
             {
-                int n = (int)Math.Min(gap, zeros.Length / 2);
+                int n = (int)Math.Min(gap, zeros.Length / (2 * outCh));
                 Write(zeros, n);
                 gap -= n;
             }
@@ -157,16 +173,25 @@ namespace Tyg
         float[] floats = new float[0];
         short[] shorts = new short[0];
 
+        // Device frames to outCh wide: mono averages every channel, stereo keeps front left and right
         void Downmix(IntPtr data, int frames, int channels, bool isFloat, bool silent, float[] mono)
         {
-            if (silent) { Array.Clear(mono, 0, frames); return; }
+            if (silent) { Array.Clear(mono, 0, frames * outCh); return; }
             int n = frames * channels;
             if (isFloat) { if (floats.Length < n) floats = new float[n]; Marshal.Copy(data, floats, 0, n); }
             else { if (shorts.Length < n) shorts = new short[n]; Marshal.Copy(data, shorts, 0, n); }
             for (int f = 0; f < frames; f++)
             {
-                float v = 0;
                 int i = f * channels;
+                if (outCh == 2)
+                {
+                    float l = isFloat ? floats[i] : shorts[i] / 32768f;
+                    float r = channels > 1 ? (isFloat ? floats[i + 1] : shorts[i + 1] / 32768f) : l;
+                    mono[f * 2] = l;
+                    mono[f * 2 + 1] = r;
+                    continue;
+                }
+                float v = 0;
                 for (int ch = 0; ch < channels; ch++) v += isFloat ? floats[i + ch] : shorts[i + ch] / 32768f;
                 mono[f] = v / channels;
             }

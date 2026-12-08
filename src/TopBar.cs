@@ -127,8 +127,9 @@ namespace Tyg
             Native.WinEventProc onFront;
             IntPtr frontHook;
 
-            // As tall as the island, so it reads as the notch
-            const float BarH = 34, Pad = 10;
+            // As tall as the island, so it reads as the notch; taller around the floating pill
+            float BarH { get { return TopBarHeight(isle.PillInBar, isle.RestGap); } }
+            const float Pad = 10;
             const int AppBarMsg = Native.WM_APP + 0x33;
 
             [StructLayout(LayoutKind.Sequential)] struct Margins { public int L, R, T, B; }
@@ -775,9 +776,13 @@ namespace Tyg
 
             float DrawBattery(float right, float cy, float H)
             {
-                var r = new RectangleF(right - 38, 4, 38, H - 8);
+                float pct = isle.BatteryPercentShown ? Island.BatteryPctW : 0;
+                var r = new RectangleF(right - 38 - pct, 4, 38 + pct, H - 8);
                 Spot(r, "battery", delegate { dock.OpenSheetFrom("quick", spots["battery"]); });
-                p.Battery(r.X + 8, cy, isle.battery / 100f, isle.battery <= 20 && !isle.onAc ? p.T.Negative : p.T.Text, isle.onAc);
+                var ink = isle.battery <= 20 && !isle.onAc ? p.T.Negative : p.T.Text;
+                // Percentage before the icon, as on macOS
+                if (pct > 0) p.TextRight(Ink.Percent(isle.battery), Ink.Semi(12f), ink, r.X + 4 + pct, cy);
+                p.Battery(r.X + 8 + pct, cy, isle.battery / 100f, ink, isle.onAc);
                 return r.X;
             }
 

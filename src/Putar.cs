@@ -397,7 +397,7 @@ namespace Tyg
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string said, err = PlaySong(query, "", out said);
-                Post(delegate { HearShow(err == null ? Done(IcoPlaySong, said) : Failed(err)); });
+                Post(delegate { CmdShow(err == null ? Done(IcoPlaySong, said) : Failed(err)); });
             });
             return new ChatAct { Glyph = IcoPlaySong, Text = Lang.F("Mencari {0}", query) };
         }

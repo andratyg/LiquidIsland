@@ -121,7 +121,7 @@ namespace Tyg
         {
             var nowUtc = DateTime.UtcNow;
             if (!GreetDue(settings.GetBool("island.greet", true), true, nowUtc, greetUtc, lockedUtc)) return;
-            if (fullscreen || hiddenByUser || RapatOn || Sharing) return;
+            if (fullscreen || hiddenByUser || RapatOn || ScreenRecShown || Sharing) return;
             greetUtc = nowUtc;
             int hour = DateTime.Now.Hour;
             ShowInfo(hour >= 18 || hour < 4 ? Ink.IcoQuiet : Ink.IcoSun, Greeting(Lang.T(DayWord(hour))), GreetDetail());
