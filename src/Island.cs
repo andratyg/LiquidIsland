@@ -233,7 +233,7 @@ namespace Tyg
             bool now = locked || screenOff;
             if (now == dormant) return;
             dormant = now;
-            if (!now) NudgeFrost();
+            if (!now) { NudgeFrost(); HearHush(HearWakeSecs, "layar kembali"); }
             Kick();
         }
 
@@ -367,6 +367,7 @@ namespace Tyg
                         var setting = (Guid)Marshal.PtrToStructure(m.LParam, typeof(Guid));
                         if (setting == DisplayGuid) { SetDormant(locked, Marshal.ReadInt32(m.LParam, 20) == 0); m.Result = (IntPtr)1; return; }
                     }
+                    HearPower(m.WParam.ToInt64());
                     ReadPower();
                     m.Result = (IntPtr)1;
                     return;

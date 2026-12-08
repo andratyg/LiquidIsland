@@ -2103,6 +2103,8 @@ namespace Tyg
             { "Dengarkan terus gagal mulai", "Always listening didn't start" },
             { "Dicoba lagi tiap 30 detik", "Trying again every 30 seconds" },
             { "Perintah bebas belum jalan", "Free commands aren't working yet" },
+            { "Dengarkan terus dijeda sebentar", "Always listening paused for a minute" },
+            { "Terlalu banyak perintah beruntun", "Too many commands in a row" },
             { "Klik untuk menyiapkan", "Click to set it up" },
             { "Klik untuk membuka izinnya", "Click to open the setting" },
             { "Panduan langkah demi langkah", "Step-by-step setup" },

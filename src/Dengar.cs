@@ -21,13 +21,47 @@ namespace Tyg
         // Sentences after "Tyg" go to dictation
         bool HearFree { get { return settings.GetBool("listen.free", false) && DictMissing() == null; } }
 
-        // Quiet whenever something else holds the mic
-        bool HearWanted { get { return HearOn && micPresent && !micMuted && (dictState == DictState.Off || hearTurn) && !RapatOn && micHolders.Length == 0; } }
+        // Quiet whenever something else holds the mic, and behind the lock screen
+        bool HearWanted { get { return HearOn && micPresent && !micMuted && !locked && (dictState == DictState.Off || hearTurn) && !RapatOn && micHolders.Length == 0; } }
 
         void StartHear()
         {
             hearTick.Tick += delegate { HearCheck(); };
+            HearHush(HearWakeSecs, "mulai");
             ApplyHear();
+        }
+
+        // Waking up: fans, chimes and resumed audio are no one talking to Tyg
+        const double HearWakeSecs = 45, HearBurstSecs = 20, HearCalmSecs = 60;
+        // A person says one command and waits; three in a row is music or noise
+        const int HearBurstN = 3;
+        DateTime hearHushUtc = DateTime.MinValue, hearSeenUtc;
+        string hearSeenCmd;
+        readonly List<DateTime> hearSeen = new List<DateTime>();
+
+        // Nothing heard acts until then; a longer hush wins
+        void HearHush(double secs, string why)
+        {
+            var now = DateTime.UtcNow;
+            var until = now.AddSeconds(secs);
+            if (until <= hearHushUtc) return;
+            if (now >= hearHushUtc && HearOn) Log.Write("dengar: jeda " + (int)secs + " dtk, " + why);
+            hearHushUtc = until;
+        }
+
+        // Counts every distinct hearing, clear or not
+        internal static bool HearBurst(List<DateTime> seen, DateTime now, int n, double secs)
+        {
+            seen.Add(now);
+            seen.RemoveAll(t => (now - t).TotalSeconds > secs || t > now);
+            return seen.Count >= n;
+        }
+
+        // Sleep: the old recognizer would wake to stale audio and a stale clock
+        void HearPower(long evt)
+        {
+            if (evt == 0x4) { StopHear(); hearRetryUtc = DateTime.UtcNow.AddSeconds(15); }
+            else if (evt == 0x7 || evt == 0x12) { hearRetryUtc = DateTime.MinValue; HearHush(HearWakeSecs, "bangun dari tidur"); }
         }
 
         // Each problem warned once per setting change
@@ -138,9 +172,21 @@ namespace Tyg
             var known = Perintah.Find(key);
             int n = known != null ? known.Default : 1;
             if (eq > 0 && arg == null) int.TryParse(cmd.Substring(eq + 1), out n);
+            var now = DateTime.UtcNow;
+            if (cmd != hearSeenCmd || (now - hearSeenUtc).TotalSeconds >= 1.5)
+            {
+                hearSeenCmd = cmd;
+                hearSeenUtc = now;
+                if (HearBurst(hearSeen, now, HearBurstN, HearBurstSecs))
+                {
+                    bool quiet = now < hearHushUtc;
+                    HearHush(HearCalmSecs, "perintah beruntun");
+                    if (!quiet) DictSay(Lang.T("Dengarkan terus dijeda sebentar"), Lang.T("Terlalu banyak perintah beruntun"), false);
+                }
+            }
+            if (now < hearHushUtc) { Log.Write("dengar: abaikan " + cmd + " " + conf.ToString("0.00")); return; }
             if (Math.Round(conf, 2) < HearNeed(key)) return;
             // One utterance, sometimes reported twice
-            var now = DateTime.UtcNow;
             if (cmd == hearLastCmd && (now - hearLastUtc).TotalSeconds < 1.5) return;
             // Known command beats the sentence path
             if (hearTurn)
@@ -153,7 +199,8 @@ namespace Tyg
             hearLastCmd = cmd;
             hearLastUtc = now;
             hearLastSecs = secs;
-            Log.Write("dengar: " + cmd + " " + conf.ToString("0.00"));
+            // "musik": the speakers were playing, so the mic may have heard them
+            Log.Write("dengar: " + cmd + " " + conf.ToString("0.00") + (mediaInfo.Present && mediaInfo.Playing ? " musik" : ""));
             var done = RunCmd(key, n, arg);
             if (done == null) return;
             LogVoice("suruh", cmd, done.Text);
@@ -177,6 +224,7 @@ namespace Tyg
             if (h != hear || !HearWanted || hearTurn || dictState != DictState.Off || suruhBusy || !HearFree) return;
             // The fast path already took these words
             var now = DateTime.UtcNow;
+            if (now < hearHushUtc) return;
             float said = (end - start) / (float)Recorder.Rate;
             if ((now - hearLastUtc).TotalSeconds < 1.5 && said < hearLastSecs + 0.6f) return;
             if (!h.Capture(start, end, pcm => Post(delegate { OnCaptured(h, pcm); }))) return;

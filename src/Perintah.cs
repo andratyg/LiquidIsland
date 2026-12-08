@@ -123,7 +123,8 @@ namespace Tyg
             new VoiceCmd { Key = "timer.stop", Wake = true, Say = new[] { "stop the timer", "stop timer", "cancel the timer", "cancel timer" } },
             new VoiceCmd { Key = "focus", Wake = true, Say = new[] { "start focus", "focus mode", "start a focus session", "start focusing" } },
             new VoiceCmd { Key = "timer", Wake = true },
-            new VoiceCmd { Key = "open", Wake = true },
+            // Music and noise matched app names often; opening the wrong app costs the most
+            new VoiceCmd { Key = "open", Wake = true, Need = 0.82f },
         };
 
         public static VoiceCmd Find(string key)

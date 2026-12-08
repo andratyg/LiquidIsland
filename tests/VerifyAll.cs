@@ -86,6 +86,7 @@ static class VerifyAll
             TestCompanion(asm);
             TestAccent(asm);
             TestGreet(asm);
+            TestHearGuard(asm);
             TestWeatherFx(asm);
             TestUiSound(asm);
             TestCorners(asm);
@@ -1835,6 +1836,55 @@ static class VerifyAll
         bool listed = false;
         foreach (var row in accents) if (row[1] == "wallpaper") listed = true;
         Check(listed, "Accent: Pengaturan offers Dari wallpaper");
+    }
+
+    static void TestHearGuard(Assembly asm)
+    {
+        Console.WriteLine("--- Voice commands after waking ---");
+        var t = asm.GetType("Tyg.Island", true);
+        var flags = BindingFlags.NonPublic | BindingFlags.Static;
+        double wake = (double)t.GetField("HearWakeSecs", flags).GetValue(null), burstSecs = (double)t.GetField("HearBurstSecs", flags).GetValue(null), calm = (double)t.GetField("HearCalmSecs", flags).GetValue(null);
+        int burstN = (int)t.GetField("HearBurstN", flags).GetValue(null);
+        var cmdType = asm.GetType("Tyg.Perintah", true);
+        var openCmd = InvokeStatic(cmdType, "Find", "open");
+        float openNeed = (float)openCmd.GetType().GetField("Need").GetValue(openCmd);
+        var t0 = new DateTime(2026, 12, 8, 6, 26, 21, DateTimeKind.Utc);
+
+        // Replays OnHeard's hush on a timeline: seconds after waking, command, confidence; returns how many ran
+        Func<double[], string[], float[], int> replay = (secs, cmds, confs) =>
+        {
+            var seen = new List<DateTime>();
+            var hush = t0.AddSeconds(wake);
+            int ran = 0;
+            for (int i = 0; i < secs.Length; i++)
+            {
+                var now = t0.AddSeconds(secs[i]);
+                if ((bool)InvokeStatic(t, "HearBurst", seen, now, burstN, burstSecs) && now.AddSeconds(calm) > hush) hush = now.AddSeconds(calm);
+                if (now < hush) continue;
+                if (cmds[i] == "open" && confs[i] < openNeed) continue;
+                ran++;
+            }
+            return ran;
+        };
+
+        // 1. The morning of 8 Dec: nobody spoke, the recognizer heard 18 commands in 90 s
+        var morning = new double[] { 24, 25, 29, 50, 53, 56, 62, 64, 68, 75, 77, 78, 94, 96, 101, 103, 106, 112 };
+        var morningCmd = new[] { "volup", "pause", "play", "next", "open", "open", "prev", "next", "pause", "volmax", "mute", "play", "open", "unmute", "mute", "timer", "open", "prev" };
+        var morningConf = new[] { 0.80f, 0.92f, 0.91f, 0.89f, 0.77f, 0.67f, 0.70f, 0.73f, 0.72f, 0.83f, 0.85f, 0.80f, 0.80f, 0.89f, 0.89f, 0.75f, 0.89f, 0.89f };
+        Check(replay(morning, morningCmd, morningConf) == 0, "Voice: the wake-up burst of 8 Dec runs nothing");
+
+        // 2. A person: one command, a pause, another
+        Check(replay(new double[] { 60, 75, 95 }, new[] { "play", "next", "mute" }, new[] { 0.7f, 0.7f, 0.7f }) == 3, "Voice: commands 15 s apart after waking all run");
+        Check(replay(new double[] { 60, 63 }, new[] { "prev", "prev" }, new[] { 0.9f, 0.9f }) == 2, "Voice: \"back, back\" still runs twice");
+        Check(replay(new double[] { 10 }, new[] { "play" }, new[] { 0.95f }) == 0, "Voice: nothing runs in the first seconds after waking");
+
+        // 3. Three in a row pauses listening for a while
+        Check(replay(new double[] { 60, 62, 64, 70, 100, 140 }, new[] { "mute", "unmute", "play", "next", "pause", "play" }, new[] { 0.9f, 0.9f, 0.9f, 0.9f, 0.9f, 0.9f }) == 3, "Voice: a third command in a row starts a calm minute");
+        var seen2 = new List<DateTime>();
+        Check(!(bool)InvokeStatic(t, "HearBurst", seen2, t0, 3, 20.0) && !(bool)InvokeStatic(t, "HearBurst", seen2, t0.AddSeconds(30), 3, 20.0) && seen2.Count == 1, "Voice: old hearings drop out of the count");
+
+        // 4. Opening an app needs a clear voice
+        Check(openNeed >= 0.8f, "Voice: opening apps needs 0.8 or more");
     }
 
     static void TestGreet(Assembly asm)

@@ -172,6 +172,16 @@ namespace Tyg
             }
         }
 
+        // Raw mic loudness of a stretch, before the gain lifts it: dBFS of its loud frames
+        public int Db(long from, long to)
+        {
+            lock (gate)
+            {
+                double rms = Percentile(from, Math.Min(to, total), 0.8);
+                return (int)Math.Round(20 * Math.Log10(Math.Max(rms, 1) / 32768.0));
+            }
+        }
+
         double Rms(long at)
         {
             double sum = 0;
@@ -397,6 +407,16 @@ namespace Tyg
             return " telat " + (int)(DateTime.UtcNow - end).TotalMilliseconds + " ms antre " + (p == null ? 0 : p.QueuedMs) + " ms";
         }
 
+        // How loud the words really were: AGC lifts a faint hum to speech level
+        string Loud(RecognitionResult r, PcmPipe p)
+        {
+            var t = tap;
+            if (r.Audio == null || t == null) return "";
+            long start = (long)(r.Audio.AudioPosition.TotalSeconds * Recorder.Rate) + (p == null ? 0 : p.Dropped);
+            long end = start + (long)(r.Audio.Duration.TotalSeconds * Recorder.Rate);
+            return " keras " + t.Db(start, end) + " dB";
+        }
+
         // Peak of the mic over the last stretch, 0..1
         public float Level { get { var r = rec; return r == null ? 0 : r.Level; } }
 
@@ -455,7 +475,7 @@ namespace Tyg
         {
             var r = e.Result;
             if (r == null || r.Grammar == null) return;
-            Say(r.Grammar.Name + " " + r.Confidence.ToString("0.00") + " \"" + r.Text + "\" mic " + Level.ToString("0.00") + Lag(r, pipe));
+            Say(r.Grammar.Name + " " + r.Confidence.ToString("0.00") + " \"" + r.Text + "\" mic " + Level.ToString("0.00") + Loud(r, pipe) + Lag(r, pipe));
             if (r.Confidence < minConf) return;
             string cmd = CommandOf(r);
             var h = Heard;
