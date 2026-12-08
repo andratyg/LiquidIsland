@@ -4,19 +4,14 @@ using System.Text.RegularExpressions;
 
 namespace Tyg
 {
-    // One command, spoken and typed
+    // One command Tyg understands without the AI
     sealed class VoiceCmd
     {
         public string Key;
-        // Always needs "Tyg"
-        public bool Wake;
-        public float Need = 0.65f;
-        // English phrases for the offline recognizer
-        public string[] Say;
         // Typed or transcribed, Indonesian or English
         public Regex Typed;
         public Func<Match, int> Arg;
-        // Spoken without a number
+        // Said without a number
         public int Default = 1;
     }
 
@@ -72,59 +67,38 @@ namespace Tyg
 
         public static readonly VoiceCmd[] All =
         {
-            new VoiceCmd { Key = "play", Say = new[] { "play", "resume", "play music", "turn on music", "start music", "resume music", "play the music", "turn on the music", "start the music", "resume the music", "play the song", "music on" },
-                Typed = R(@"^(?:play|resume|putar|puter|lanjut|lanjutkan|lanjutin|mainkan|(?:play|resume|putar|puter|nyalakan|nyalain|lanjutkan|lanjutin|mainkan|start|turn on)" + Song + @")$") },
-            new VoiceCmd { Key = "pause", Say = new[] { "pause", "stop", "pause it", "stop it", "pause music", "stop music", "turn off music", "pause the music", "stop the music", "turn off the music", "pause the song", "stop the song", "music off" },
-                Typed = R(@"^(?:pause|stop|jeda|berhenti|(?:pause|stop|jeda|hentikan|matikan|matiin|stopin|pausein)" + Song + @")$") },
-            new VoiceCmd { Key = "next", Say = new[] { "next", "skip", "next song", "next track", "skip song", "skip this song", "skip track", "skip it" },
-                Typed = R(@"^(?:next|skip|maju|ganti|lewati|skipin)" + Song + Times + @"$|^(?:lagu|song)\s+(?:berikutnya|selanjutnya|next)" + Times + "$"), Arg = Count },
-            new VoiceCmd { Key = "prev", Say = new[] { "previous", "back", "go back", "previous song", "previous track", "last song", "go back one song", "back one song" },
-                Typed = R(@"^(?:previous|prev|back|go back|balik|mundur|kembali)" + Song + Times + @"$|^(?:lagu|song)\s+(?:sebelumnya|tadi|previous)" + Times + @"$|^(?:balik|kembali)(?:\s+ke)?\s+lagu\s+(?:tadi|sebelumnya)$"), Arg = Count },
-            new VoiceCmd { Key = "volup", Default = 10, Say = new[] { "louder", "volume up", "turn it up", "turn up the volume", "turn the volume up", "increase volume", "increase the volume" },
-                Typed = R(@"^(?:volume up|louder|turn (?:it|the volume) up|turn up the volume|increase (?:the )?volume|(?:naikkan|naikin|keraskan|kerasin|gedein|besarkan|besarin|gedekan)\s+(?:volume|suara|volumenya|suaranya)|(?:volume|suara)\s+(?:naik|naikin|gedein|kerasin|keraskan))" + Bit + "$"), Arg = Step },
-            new VoiceCmd { Key = "voldown", Default = 10, Say = new[] { "quieter", "softer", "volume down", "turn it down", "turn down the volume", "turn the volume down", "lower the volume", "decrease volume", "decrease the volume" },
-                Typed = R(@"^(?:volume down|quieter|softer|turn (?:it|the volume) down|turn down the volume|lower (?:the )?volume|decrease (?:the )?volume|(?:turunkan|turunin|kecilkan|kecilin|pelankan|pelanin)\s+(?:volume|suara|volumenya|suaranya)|(?:volume|suara)\s+(?:turun|turunin|kecilin|kecilkan|pelanin))" + Bit + "$"), Arg = Step },
+            new VoiceCmd { Key = "play", Typed = R(@"^(?:play|resume|putar|puter|lanjut|lanjutkan|lanjutin|mainkan|(?:play|resume|putar|puter|nyalakan|nyalain|lanjutkan|lanjutin|mainkan|start|turn on)" + Song + @")$") },
+            new VoiceCmd { Key = "pause", Typed = R(@"^(?:pause|stop|jeda|berhenti|(?:pause|stop|jeda|hentikan|matikan|matiin|stopin|pausein)" + Song + @")$") },
+            new VoiceCmd { Key = "next", Typed = R(@"^(?:next|skip|maju|ganti|lewati|skipin)" + Song + Times + @"$|^(?:lagu|song)\s+(?:berikutnya|selanjutnya|next)" + Times + "$"), Arg = Count },
+            new VoiceCmd { Key = "prev", Typed = R(@"^(?:previous|prev|back|go back|balik|mundur|kembali)" + Song + Times + @"$|^(?:lagu|song)\s+(?:sebelumnya|tadi|previous)" + Times + @"$|^(?:balik|kembali)(?:\s+ke)?\s+lagu\s+(?:tadi|sebelumnya)$"), Arg = Count },
+            new VoiceCmd { Key = "volup", Default = 10, Typed = R(@"^(?:volume up|louder|turn (?:it|the volume) up|turn up the volume|increase (?:the )?volume|(?:naikkan|naikin|keraskan|kerasin|gedein|besarkan|besarin|gedekan)\s+(?:volume|suara|volumenya|suaranya)|(?:volume|suara)\s+(?:naik|naikin|gedein|kerasin|keraskan))" + Bit + "$"), Arg = Step },
+            new VoiceCmd { Key = "voldown", Default = 10, Typed = R(@"^(?:volume down|quieter|softer|turn (?:it|the volume) down|turn down the volume|lower (?:the )?volume|decrease (?:the )?volume|(?:turunkan|turunin|kecilkan|kecilin|pelankan|pelanin)\s+(?:volume|suara|volumenya|suaranya)|(?:volume|suara)\s+(?:turun|turunin|kecilin|kecilkan|pelanin))" + Bit + "$"), Arg = Step },
             new VoiceCmd { Key = "vol", Typed = R(@"^(?:set\s+)?(?:the\s+)?(?:volume|vol|suara|volumenya|suaranya)(?:\s+(?:to|ke|jadi|di|at))?\s+(?<p>\d{1,3})\s*(?:%|percent|persen)?$"), Arg = Percent },
-            new VoiceCmd { Key = "volmax", Say = new[] { "max volume", "full volume", "volume max", "volume full" },
-                Typed = R(@"^(?:max volume|full volume|(?:volume|suara)\s+(?:max|full|maksimal|penuh))$") },
-            new VoiceCmd { Key = "mute", Say = new[] { "mute", "mute it", "mute the sound", "mute volume", "sound off" },
-                Typed = R(@"^(?:mute|bisukan|(?:mute|matikan|matiin)\s+(?:the\s+)?(?:sound|volume|suara|suaranya))$") },
-            new VoiceCmd { Key = "unmute", Say = new[] { "unmute", "unmute it", "unmute the sound", "sound on" },
-                Typed = R(@"^(?:unmute|(?:unmute|nyalakan|nyalain)\s+(?:the\s+)?(?:sound|volume|suara|suaranya))$") },
+            new VoiceCmd { Key = "volmax", Typed = R(@"^(?:max volume|full volume|(?:volume|suara)\s+(?:max|full|maksimal|penuh))$") },
+            new VoiceCmd { Key = "mute", Typed = R(@"^(?:mute|bisukan|(?:mute|matikan|matiin)\s+(?:the\s+)?(?:sound|volume|suara|suaranya))$") },
+            new VoiceCmd { Key = "unmute", Typed = R(@"^(?:unmute|(?:unmute|nyalakan|nyalain)\s+(?:the\s+)?(?:sound|volume|suara|suaranya))$") },
 
-            new VoiceCmd { Key = "wifi.on", Wake = true, Say = new[] { "turn on wifi", "turn on the wifi", "wifi on", "enable wifi" }, Typed = Switch(@"wi[- ]?fi", true) },
-            new VoiceCmd { Key = "wifi.off", Wake = true, Need = 0.7f, Say = new[] { "turn off wifi", "turn off the wifi", "wifi off", "disable wifi" }, Typed = Switch(@"wi[- ]?fi", false) },
-            new VoiceCmd { Key = "bt.on", Wake = true, Say = new[] { "turn on bluetooth", "bluetooth on", "enable bluetooth" }, Typed = Switch(@"(?:bluetooth|blutut)", true) },
-            new VoiceCmd { Key = "bt.off", Wake = true, Say = new[] { "turn off bluetooth", "bluetooth off", "disable bluetooth" }, Typed = Switch(@"(?:bluetooth|blutut)", false) },
-            new VoiceCmd { Key = "dark.on", Wake = true, Need = 0.68f, Say = new[] { "dark mode", "dark mode on", "turn on dark mode", "switch to dark mode" },
-                Typed = R(@"^(?:(?:" + On + @"|pakai|ganti ke|pindah ke|switch to|use)\s+)?(?:the\s+)?(?:mode gelap|dark mode|tema gelap)(?:\s+(?:on|nyala))?$") },
-            new VoiceCmd { Key = "dark.off", Wake = true, Need = 0.68f, Say = new[] { "light mode", "dark mode off", "turn off dark mode", "switch to light mode" },
-                Typed = R(@"^(?:(?:" + On + @"|pakai|ganti ke|pindah ke|switch to|use)\s+)?(?:the\s+)?(?:mode terang|light mode|tema terang)$|^" + Off + @"\s+(?:the\s+)?(?:mode gelap|dark mode)$|^(?:mode gelap|dark mode)\s+(?:off|mati)$") },
-            new VoiceCmd { Key = "bright.up", Default = 10, Wake = true, Say = new[] { "brighter", "brightness up", "increase brightness", "increase the brightness", "turn up the brightness" },
-                Typed = R(@"^(?:(?:naikkan|naikin|tambah|terangkan|terangin|increase|turn up)\s+(?:the\s+)?(?:kecerahan(?: layar)?|brightness|layar)(?:nya)?|(?:kecerahan|brightness)\s+(?:naik|up)|brighter|(?:layar\s+)?lebih terang)" + Bit + "$"), Arg = Step },
-            new VoiceCmd { Key = "bright.down", Default = 10, Wake = true, Say = new[] { "dimmer", "brightness down", "decrease brightness", "decrease the brightness", "turn down the brightness" },
-                Typed = R(@"^(?:(?:turunkan|turunin|kurangi|redupkan|redupin|decrease|turn down|lower)\s+(?:the\s+)?(?:kecerahan(?: layar)?|brightness|layar)(?:nya)?|(?:kecerahan|brightness)\s+(?:turun|down)|dimmer|(?:layar\s+)?lebih redup)" + Bit + "$"), Arg = Step },
-            new VoiceCmd { Key = "bright", Wake = true, Typed = R(@"^(?:set\s+)?(?:the\s+)?(?:kecerahan(?: layar)?|brightness)(?:nya)?(?:\s+(?:to|ke|jadi|di|at))?\s+(?<p>\d{1,3})\s*(?:%|percent|persen)?$"), Arg = Percent },
-            new VoiceCmd { Key = "mic.off", Wake = true, Need = 0.7f, Say = new[] { "mute the microphone", "mute microphone", "mute my microphone", "microphone off" },
-                Typed = R(@"^(?:" + Off + @"|bisukan|mute)\s+" + Mic + @"$|^(?:mic|mikrofon|microphone)\s+(?:off|mati)$") },
-            // Voice can't hear while the mic is off
-            new VoiceCmd { Key = "mic.on", Wake = true, Typed = R(@"^(?:" + On + @"|unmute)\s+" + Mic + @"$|^(?:mic|mikrofon|microphone)\s+(?:on|nyala)$") },
-            new VoiceCmd { Key = "lock", Wake = true, Need = 0.72f, Say = new[] { "lock the screen", "lock screen", "lock the computer", "lock my computer", "lock the laptop" },
-                Typed = R(@"^(?:kunci|lock)\s+(?:the\s+|my\s+)?(?:layar|laptop|komputer|pc|screen|computer)(?:nya)?$") },
-            new VoiceCmd { Key = "quiet.on", Wake = true, Say = new[] { "do not disturb", "do not disturb on", "turn on do not disturb", "quiet mode" },
-                Typed = R(@"^(?:" + On + @"\s+)?" + Quiet + @"(?:\s+(?:on|nyala))?$") },
-            new VoiceCmd { Key = "quiet.off", Wake = true, Say = new[] { "turn off do not disturb", "do not disturb off", "quiet mode off" },
-                Typed = R(@"^" + Off + @"\s+(?:the\s+)?" + Quiet + @"$|^" + Quiet + @"\s+(?:off|mati)$") },
-            new VoiceCmd { Key = "awake.on", Wake = true, Say = new[] { "keep awake", "stay awake", "keep the laptop awake", "keep the computer awake" },
-                Typed = R(@"^(?:(?:" + On + @"|tetap|keep)\s+)?(?:terjaga|awake)$|^(?:jangan tidur|stay awake|keep (?:the )?(?:laptop|computer|pc) awake)$") },
-            new VoiceCmd { Key = "awake.off", Wake = true, Say = new[] { "stop keeping awake", "let it sleep", "allow sleep" },
-                Typed = R(@"^" + Off + @"\s+(?:terjaga|keep awake)$|^(?:laptop\s+)?boleh tidur$|^(?:let it sleep|allow sleep|stop keeping awake)$") },
+            new VoiceCmd { Key = "wifi.on", Typed = Switch(@"wi[- ]?fi", true) },
+            new VoiceCmd { Key = "wifi.off", Typed = Switch(@"wi[- ]?fi", false) },
+            new VoiceCmd { Key = "bt.on", Typed = Switch(@"(?:bluetooth|blutut)", true) },
+            new VoiceCmd { Key = "bt.off", Typed = Switch(@"(?:bluetooth|blutut)", false) },
+            new VoiceCmd { Key = "dark.on", Typed = R(@"^(?:(?:" + On + @"|pakai|ganti ke|pindah ke|switch to|use)\s+)?(?:the\s+)?(?:mode gelap|dark mode|tema gelap)(?:\s+(?:on|nyala))?$") },
+            new VoiceCmd { Key = "dark.off", Typed = R(@"^(?:(?:" + On + @"|pakai|ganti ke|pindah ke|switch to|use)\s+)?(?:the\s+)?(?:mode terang|light mode|tema terang)$|^" + Off + @"\s+(?:the\s+)?(?:mode gelap|dark mode)$|^(?:mode gelap|dark mode)\s+(?:off|mati)$") },
+            new VoiceCmd { Key = "bright.up", Default = 10, Typed = R(@"^(?:(?:naikkan|naikin|tambah|terangkan|terangin|increase|turn up)\s+(?:the\s+)?(?:kecerahan(?: layar)?|brightness|layar)(?:nya)?|(?:kecerahan|brightness)\s+(?:naik|up)|brighter|(?:layar\s+)?lebih terang)" + Bit + "$"), Arg = Step },
+            new VoiceCmd { Key = "bright.down", Default = 10, Typed = R(@"^(?:(?:turunkan|turunin|kurangi|redupkan|redupin|decrease|turn down|lower)\s+(?:the\s+)?(?:kecerahan(?: layar)?|brightness|layar)(?:nya)?|(?:kecerahan|brightness)\s+(?:turun|down)|dimmer|(?:layar\s+)?lebih redup)" + Bit + "$"), Arg = Step },
+            new VoiceCmd { Key = "bright", Typed = R(@"^(?:set\s+)?(?:the\s+)?(?:kecerahan(?: layar)?|brightness)(?:nya)?(?:\s+(?:to|ke|jadi|di|at))?\s+(?<p>\d{1,3})\s*(?:%|percent|persen)?$"), Arg = Percent },
+            new VoiceCmd { Key = "mic.off", Typed = R(@"^(?:" + Off + @"|bisukan|mute)\s+" + Mic + @"$|^(?:mic|mikrofon|microphone)\s+(?:off|mati)$") },
+            new VoiceCmd { Key = "mic.on", Typed = R(@"^(?:" + On + @"|unmute)\s+" + Mic + @"$|^(?:mic|mikrofon|microphone)\s+(?:on|nyala)$") },
+            new VoiceCmd { Key = "lock", Typed = R(@"^(?:kunci|lock)\s+(?:the\s+|my\s+)?(?:layar|laptop|komputer|pc|screen|computer)(?:nya)?$") },
+            new VoiceCmd { Key = "quiet.on", Typed = R(@"^(?:" + On + @"\s+)?" + Quiet + @"(?:\s+(?:on|nyala))?$") },
+            new VoiceCmd { Key = "quiet.off", Typed = R(@"^" + Off + @"\s+(?:the\s+)?" + Quiet + @"$|^" + Quiet + @"\s+(?:off|mati)$") },
+            new VoiceCmd { Key = "awake.on", Typed = R(@"^(?:(?:" + On + @"|tetap|keep)\s+)?(?:terjaga|awake)$|^(?:jangan tidur|stay awake|keep (?:the )?(?:laptop|computer|pc) awake)$") },
+            new VoiceCmd { Key = "awake.off", Typed = R(@"^" + Off + @"\s+(?:terjaga|keep awake)$|^(?:laptop\s+)?boleh tidur$|^(?:let it sleep|allow sleep|stop keeping awake)$") },
             // Typed timers parse richer text in Suruh
-            new VoiceCmd { Key = "timer.stop", Wake = true, Say = new[] { "stop the timer", "stop timer", "cancel the timer", "cancel timer" } },
-            new VoiceCmd { Key = "focus", Wake = true, Say = new[] { "start focus", "focus mode", "start a focus session", "start focusing" } },
-            new VoiceCmd { Key = "timer", Wake = true },
-            // Music and noise matched app names often; opening the wrong app costs the most
-            new VoiceCmd { Key = "open", Wake = true, Need = 0.82f },
+            new VoiceCmd { Key = "timer.stop" },
+            new VoiceCmd { Key = "focus" },
+            new VoiceCmd { Key = "timer" },
+            new VoiceCmd { Key = "open" },
         };
 
         public static VoiceCmd Find(string key)

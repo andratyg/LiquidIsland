@@ -161,28 +161,5 @@ namespace Tyg
             msg.Acts.Add(OpenApp(m.Groups["app"].Value));
             return msg;
         }
-
-        // Names the English recognizer can say
-        internal static List<KeyValuePair<string, string>> SpeakableApps()
-        {
-            var said = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            Action<string, string> add = (words, app) =>
-            {
-                words = Regex.Replace(words.Replace("&", " and ").Replace("+", " plus "), @"\s+", " ").Trim();
-                if (words.Length < 2 || words.Split(' ').Length > 4 || !Regex.IsMatch(words, @"^[A-Za-z][A-Za-z' .-]*$") || said.ContainsKey(words)) return;
-                said[words] = app;
-            };
-            foreach (var app in InstalledApps())
-            {
-                string plain = Regex.Replace(app.Key, @"\([^)]*\)", "").Trim();
-                add(plain, app.Key);
-                // "Google Chrome" is also just "Chrome"
-                var vendor = Regex.Match(plain, @"^(?:Microsoft|Google|Adobe|Mozilla|Apple)\s+(.+)$");
-                if (vendor.Success) add(vendor.Groups[1].Value, app.Key);
-                if (said.Count >= 400) break;
-            }
-            foreach (var w in new[] { "browser", "web browser", "calculator", "settings", "file explorer", "terminal", "task manager", "camera", "calendar", "photos" }) add(w, w);
-            return new List<KeyValuePair<string, string>>(said);
-        }
     }
 }

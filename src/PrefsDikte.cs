@@ -64,37 +64,6 @@ namespace Tyg
                 add(Row(Lang.T("Mesin dikte"), Lang.F("{0} · diatur di halaman AI", engine),
                     engineReady ? Button(Lang.T("Buka AI"), false, delegate { Go("ai"); }) : Button(Lang.T("Siapkan"), true, delegate { Go("siap"); })));
 
-                cap(Lang.T("Perintah suara"));
-                bool canHear = Hear.Available;
-                var listen = Switch("listen", false, on => { settings.Set("listen", on); settings.Save(); island.ApplyHear(); Rebuild(); });
-                // Stays switchable so it can turn off
-                listen.Enabled = canHear || listen.Checked;
-                add(Row(Lang.T("Dengarkan terus"), canHear ? Lang.T("Ucapkan \"Tyg, pause\", \"Tyaga, open Spotify\", atau \"Tyg, turn on wifi\". Dikenali offline di laptop ini, bahasa Inggris.") : Lang.T("Butuh pengenal ucapan Inggris dari Windows"), listen));
-                if (!canHear)
-                {
-                    var get = Row(Lang.T("Pasang pengenal ucapan"), Lang.T("Sekali pasang, lalu Dengarkan terus bisa dinyalakan"), Button(Lang.T("Siapkan"), true, delegate { Go("siap"); }));
-                    get.Glyph = '';
-                    add(get);
-                }
-                // Off by default: audio may leave
-                string freeMissing = island.DictMissing();
-                string freeNote = freeMissing != null ? freeMissing + ". " + Lang.T("Siapkan dulu di halaman Siapkan suara dan AI.")
-                    : Ai.SttId == Ai.Offline ? Lang.T("Kalimat biasa setelah \"Tyg\", bahasa Indonesia juga: \"Tyg, buka Brave\", \"Tyg, ingetin minum jam 4\". Ditranskrip offline di laptop ini.")
-                    : Lang.F("Kalimat biasa setelah \"Tyg\", bahasa Indonesia juga: \"Tyg, buka Brave\", \"Tyg, ingetin minum jam 4\". Potongan suara sesudah \"Tyg\" dikirim ke {0}.", engine);
-                add(Row(Lang.T("Perintah bebas setelah Tyg"), freeNote, Switch("listen.free", false, on => { settings.Set("listen.free", on); settings.Save(); island.ApplyHear(); })));
-                add(Row(Lang.T("Wajib sebut Tyg"), Lang.T("Hanya untuk musik dan volume. Perintah lain selalu butuh kata Tyg."), Switch("listen.wake", true, on => { settings.Set("listen.wake", on); settings.Save(); island.ApplyHear(); })));
-
-                add(Row(Lang.T("Peredam gema"), Lang.T("Musik dari speaker tidak menutupi suaramu. Matikan kalau perintah malah tidak terdengar."), Switch("listen.aec", true, on => { settings.Set("listen.aec", on); settings.Save(); island.ApplyHear(); })));
-                string sens = Hear.NormalizeSens(settings.Get("listen.sens", "normal"));
-                var sensSeg = Seg(new[] { Lang.T("Ketat"), Lang.T("Seimbang"), Lang.T("Peka") }, sens == "strict" ? 0 : sens == "sensitive" ? 2 : 1, i =>
-                {
-                    settings.Set("listen.sens", i == 0 ? "strict" : i == 2 ? "sensitive" : "normal");
-                    settings.Save();
-                    island.ApplyHear();
-                });
-                sensSeg.Enabled = canHear || listen.Checked;
-                add(Row(Lang.T("Kepekaan panggilan Tyg / Tyaga"), Lang.T("Pilih Peka bila kata Tyg atau Tyaga sering terlewat, atau Ketat untuk mengurangi salah panggil"), sensSeg));
-
                 cap(Lang.T("Hasil"));
                 add(Row(Lang.T("Kamus dan snippet"), Lang.F("{0} istilah, {1} pengganti, {2} snippet", words.Terms.Count, words.Swaps.Count, words.Snippets.Count),
                     Button(Lang.T("Ubah…"), false, delegate { using (var w = new WordsWindow()) w.ShowDialog(this); island.ApplyDictate(); Rebuild(); })));
