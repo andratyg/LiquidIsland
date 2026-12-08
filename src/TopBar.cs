@@ -492,7 +492,7 @@ namespace Tyg
                 bool frontValid = frontH != IntPtr.Zero && IsWindow(frontH);
                 sb.Append(Fmt.Clock(DateTime.Now)).Append(appName).Append(hotId).Append(pressId).Append(menuId)
                   .Append(ShowWinBtns).Append(ShowMenus).Append(frontValid).Append(frontValid && IsZoomed(frontH))
-                  .Append(isle.vol).Append(isle.muted).Append(isle.battery).Append(isle.onAc).Append(Ink.Epoch).Append(isle.EyeStyle);
+                  .Append(isle.vol).Append(isle.muted).Append(isle.battery).Append(isle.onAc).Append(Ink.Epoch).Append(isle.EyeStyle).Append(isle.Look.Tint).Append(isle.Look.Own.ToArgb());
                 var net = isle.net.Current;
                 sb.Append(net.Any).Append(net.Wifi).Append(net.Online);
                 if (ShowNet) sb.Append(NetText(dock.NetDown)).Append(NetText(dock.NetUp));

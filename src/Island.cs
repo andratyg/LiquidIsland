@@ -670,7 +670,7 @@ namespace Tyg
             topGap.Target = current == View.Mini && !Docked ? 0 : RestGap;
             bubble.Target = BubbleKind() != View.Idle ? 1 : 0;
             opacity.Target = (fullscreen || hiddenByUser) && current != View.Approve && current != View.Dictate ? 0 : 1;
-            spectrum.SetActive(VisualizerVisible() && !spectrum.Failed);
+            spectrum.SetActive((VisualizerVisible() || EyesDancing) && !spectrum.Failed);
             if (!animating)
             {
                 if (!ambientTimer.Enabled) lastT = clock.Elapsed.TotalSeconds;
@@ -2062,6 +2062,7 @@ namespace Tyg
             // Battery care: unplug at the chosen level
             int unplugAt = settings.GetInt("battery.unplug", 0);
             bool enough = ac && !acChanged && unplugAt > 0 && level >= unplugAt && prev < unplugAt && !unplugWarned;
+            EyesPower(acChanged, ac, ac && level >= 100 && prev < 100, !ac && CrossedLow(prev, level));
             Toast t = null;
             if (acChanged) t = ShowToast(View.Power, 3.2, 2, false);
             else if (enough) { unplugWarned = true; t = ShowToast(View.Power, 6, 2, false); }

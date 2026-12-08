@@ -2315,6 +2315,52 @@ static class VerifyAll
         bool again = (bool)Invoke(eyes, "Flinch", t0.AddSeconds(0.1));
         bool later = (bool)Invoke(eyes, "Flinch", t0.AddSeconds(0.5));
         Check(first && !again && later, "Eyes: a click nearby blinks once, not twice in a row");
+
+        // 7. Eye look from settings: the old Aksen style becomes a colour, values are clamped
+        var settingsType = asm.GetType("Tyg.Settings", true);
+        var lookType = asm.GetType("Tyg.Island+EyeLook", true);
+        var artType = asm.GetType("Tyg.Island+EyeArt", true);
+        Func<object, object> read = st => InvokeStatic(lookType, "Read", st);
+        Func<object, string, object> field = (o, n) => lookType.GetField(n).GetValue(o);
+        var es = Activator.CreateInstance(settingsType);
+        var plain = read(es);
+        Check((string)field(plain, "Style") == "classic" && (string)field(plain, "Tint") == "theme" && (float)field(plain, "Size") == 1f && (bool)field(plain, "Glance"),
+              "Eyes: defaults are classic, theme ink, normal size, glances on");
+        Invoke(es, "Set", "island.eyes.style", (object)"accent");
+        var old = read(es);
+        Check((string)field(old, "Style") == "classic" && (string)field(old, "Tint") == "accent", "Eyes: the old Aksen style reads as classic eyes in accent ink");
+        Invoke(es, "Set", "island.eyes.style", (object)"pixel");
+        Invoke(es, "Set", "island.eyes.color", (object)"#FF6FAE");
+        Invoke(es, "Set", "island.eyes.size", (object)500);
+        Invoke(es, "Set", "island.eyes.gap", (object)10);
+        Invoke(es, "Set", "island.eyes.blink", (object)"rare");
+        var own = read(es);
+        var ownInk = (System.Drawing.Color)field(own, "Own");
+        Check((string)field(own, "Style") == "pixel" && (string)field(own, "Tint") == "own" && ownInk.R == 0xFF && ownInk.G == 0x6F && ownInk.B == 0xAE,
+              "Eyes: a pixel style and a hex colour are read back");
+        Check((float)field(own, "Size") == 1.4f && (float)field(own, "Gap") == 0.7f && (float)field(own, "BlinkGap") > 1.5f, "Eyes: size and spacing are clamped, rare blinks wait longer");
+        Invoke(es, "Set", "island.eyes.style", (object)"nonsense");
+        Check((string)field(read(es), "Style") == "classic", "Eyes: an unknown style falls back to classic");
+        int rev = (int)settingsType.GetProperty("Revision").GetValue(es, null);
+        Invoke(es, "Set", "island.eyes.gap", (object)120);
+        Check((int)settingsType.GetProperty("Revision").GetValue(es, null) != rev, "Eyes: a settings change bumps the revision the look cache watches");
+        var wide = read(es);
+        Invoke(es, "Set", "island.eyes.gap", (object)80);
+        Check((float)InvokeStatic(artType, "Span", wide) > (float)InvokeStatic(artType, "Span", read(es)), "Eyes: wider spacing makes a wider pair");
+
+        // 8. Moods hold for the chosen length, then fade out
+        Func<float, float, float> moodK = (t, hold) => (float)InvokeStatic(islandType, "MoodCurve", t, hold, false, false);
+        Check(moodK(1.0f, 0.9f) >= 0 && moodK(1.3f, 0.9f) < 0, "Eyes: a short mood is over after its hold and fade");
+        Check(moodK(2.5f, 3f) > 0.95f, "Eyes: a long mood is still at full strength after 2.5 s");
+        Func<double, float> blinkK = t => (float)InvokeStatic(islandType, "BlinkCurve", t, false, false, false);
+        Check(blinkK(0.09) == 1f && blinkK(0.5) < 0, "Eyes: a blink shuts fully, then ends");
+        Check((float)InvokeStatic(islandType, "BlinkCurve", 0.3, false, false, true) >= 0, "Eyes: a double blink is still going after one blink's length");
+
+        // 9. New eye settings travel with exported settings
+        bool eyesPortable = true;
+        foreach (var k in new[] { "island.eyes.color", "island.eyes.size", "island.eyes.gap", "island.eyes.mood.size", "island.eyes.mood.hold", "island.eyes.blink", "island.eyes.glance", "island.eyes.sleep", "island.eyes.sleep.after", "island.eyes.music", "island.eyes.react" })
+            eyesPortable &= (bool)InvokeStatic(islandType, "IsPortable", k);
+        Check(eyesPortable, "Eyes: look and behaviour settings are portable");
     }
 
     static void TestUiSound(Assembly asm)

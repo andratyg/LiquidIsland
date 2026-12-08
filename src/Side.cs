@@ -77,7 +77,7 @@ namespace Tyg
         void SideIdle(float w, float h, DateTime now)
         {
             float cx = w / 2, face = IdleEyes ? 58 : 66;
-            if (IdleEyes) DrawEyes(cx, face / 2, IdleEyeK);
+            if (IdleEyes) DrawEyes(cx, face / 2, IdleEyeK, SideW - 4);
             else
             {
                 string clock = Fmt.Clock(DateTime.Now);
