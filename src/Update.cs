@@ -70,8 +70,12 @@ namespace Tyg
                 {
                     ReleaseInfo live;
                     int status;
-                    if (TryFetchRelease(5000, out live, out status))
+                    bool rateLimited;
+                    DateTime resetUtc;
+                    if (TryFetchRelease(5000, out live, out status, out rateLimited, out resetUtc))
                         target = ChooseInstallTarget(target, live);
+                    else if (status != 0)
+                        Log.Write(rateLimited ? "update refresh: rate limited (http " + status + ")" : "update refresh: http " + status);
                 }
                 catch (Exception) { }
                 string error = null;

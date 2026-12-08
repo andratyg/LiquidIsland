@@ -549,6 +549,9 @@ namespace Tyg
     {
         public int Status;
         public string Body = "";
+        public string ETag = "";
+        public bool RateLimited;
+        public DateTime RateLimitResetUtc;
         public bool Ok { get { return Status >= 200 && Status < 300; } }
     }
 
@@ -561,6 +564,25 @@ namespace Tyg
         {
             try { ServicePointManager.SecurityProtocol = (SecurityProtocolType)(3072 | 12288); }
             catch (Exception) { ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; }
+        }
+
+        internal static bool IsRateLimited(int status, string remainingHeader, string retryAfterHeader, string body)
+        {
+            if (status == 429) return true;
+            if (status != 403) return false;
+            if (remainingHeader == "0" || !string.IsNullOrEmpty(retryAfterHeader)) return true;
+            return body != null && body.IndexOf("rate limit", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        internal static DateTime ParseResetUtc(string resetHeader, string retryAfterHeader, DateTime nowUtc)
+        {
+            long resetSec;
+            if (long.TryParse(resetHeader, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out resetSec) && resetSec > 0 && resetSec < 253402300800L)
+                return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(resetSec);
+            int retrySec;
+            if (int.TryParse(retryAfterHeader, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out retrySec) && retrySec > 0)
+                return nowUtc.AddSeconds(retrySec);
+            return DateTime.MinValue;
         }
 
         // Status 0: no response at all
@@ -593,6 +615,7 @@ namespace Tyg
                 using (var resp = (HttpWebResponse)req.GetResponse())
                 {
                     result.Status = (int)resp.StatusCode;
+                    result.ETag = resp.Headers["ETag"] ?? "";
                     using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) result.Body = sr.ReadToEnd();
                 }
             }
@@ -601,8 +624,14 @@ namespace Tyg
                 var http = ex.Response as HttpWebResponse;
                 if (http == null) { result.Status = 0; result.Body = ex.Message; return result; }
                 result.Status = (int)http.StatusCode;
+                result.ETag = http.Headers["ETag"] ?? "";
                 try { using (var sr = new StreamReader(http.GetResponseStream(), Encoding.UTF8)) result.Body = sr.ReadToEnd(); }
                 catch (Exception) { }
+                string rem = http.Headers["X-RateLimit-Remaining"];
+                string retry = http.Headers["Retry-After"];
+                result.RateLimited = IsRateLimited(result.Status, rem, retry, result.Body);
+                if (result.RateLimited)
+                    result.RateLimitResetUtc = ParseResetUtc(http.Headers["X-RateLimit-Reset"], retry, DateTime.UtcNow);
             }
             // Dropped mid-body and the like: treat as no response
             catch (Exception ex) { result.Status = 0; result.Body = ex.Message; }
