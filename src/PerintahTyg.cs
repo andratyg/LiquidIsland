@@ -37,6 +37,7 @@ namespace Tyg
             new[] { "island", "letak", "bentuk", "posisi", "position" },
             new[] { "behave", "perilaku", "behavior" },
             new[] { "idle", "saat diam", "idle" },
+            new[] { "eyes", "pengaturan mata", "gaya mata", "eyes" },
             new[] { "home", "ringkasan", "summary" },
             new[] { "tabs", "tab panel", "tab" },
             new[] { "system", "sistem", "system", "hud" },
@@ -213,6 +214,7 @@ namespace Tyg
                 case "island": return Lang.T("Letak dan bentuk");
                 case "behave": return Lang.T("Perilaku");
                 case "idle": return Lang.T("Saat diam");
+                case "eyes": return Lang.T("Mata");
                 case "home": return Lang.T("Ringkasan");
                 case "tabs": return Lang.T("Tab panel");
                 case "system": return Lang.T("Sistem");
@@ -222,7 +224,7 @@ namespace Tyg
 
         // AI path: the same actions as one tool
         static readonly string[] TygActions = { "open_settings", "open_chat", "lyric_window_open", "lyric_window_close", "top_bar_on", "top_bar_off", "top_bar_autohide_on", "top_bar_autohide_off", "dock_on", "dock_off", "mini_on", "mini_off", "open_tab", "close_panel", "hide_island", "show_island", "open_teleprompter" };
-        static readonly string[] TygSections = { "general", "siap", "ai", "phone", "integrasi", "look", "packs", "island", "behave", "idle", "home", "tabs", "dock", "music", "messages", "system", "files", "agents", "dikte", "remind", "access", "keys", "about" };
+        static readonly string[] TygSections = { "general", "siap", "ai", "phone", "integrasi", "look", "packs", "island", "behave", "idle", "eyes", "home", "tabs", "dock", "music", "messages", "system", "files", "agents", "dikte", "remind", "access", "keys", "about" };
         static readonly string[] TygTabs = { "home", "music", "agents", "class", "messages", "shelf", "control", "remind", "phone", "convert", "voice" };
 
         ChatAct DoTygTool(string action, string section, string tab)

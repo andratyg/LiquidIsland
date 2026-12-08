@@ -10,14 +10,19 @@ namespace Tyg
     partial class Island
     {
         // Eye size, spacing, gaze reach at 1x
-        const float EyeW = 6f, EyeH = 9f, EyeGap = 9.5f, EyeReachX = 3f, EyeReachY = 1.5f;
-        const float EyeSenseFps = 10, EyeNear = 700, MoodSeconds = 1.5f, MoodOut = 0.3f;
+        const float EyeW = EyeArt.W, EyeH = EyeArt.H, EyeGap = EyeArt.Gap, EyeReachX = EyeArt.ReachX, EyeReachY = EyeArt.ReachY;
+        const float EyeSenseFps = 10, EyeNear = 700, MoodOut = 0.3f;
+        // Music bounce redraw rate; z marks step this often
+        const double EyeBeatFps = 24, EyeZStep = 0.7;
         readonly Spring lookX = new Spring(0, 120, 20, 0.04f), lookY = new Spring(0, 120, 20, 0.04f), eyeLid = new Spring(0, 60, 15, 0.01f);
+        readonly Spring eyeSleep = new Spring(0, 60, 15, 0.01f), eyeBeat = new Spring(0, 260, 22, 0.01f);
         readonly Random eyeRandom = new Random();
-        readonly GraphicsPath eyeShape = new GraphicsPath();
         readonly PointF[] eyeAt = new PointF[1];
+        readonly EyeArt eyeArt = new EyeArt();
+        readonly EyePose eyePose = new EyePose();
+        readonly float[] eyeBands = new float[3];
         DateTime blinkUtc = DateTime.MinValue, eyeStepUtc, saccadeUtc = DateTime.MinValue, saccadeBackUtc, moodUtc, moodQueuedUtc, drowsyAtUtc;
-        bool blinkTwice, saccading, drowsy, eyesNear, packEyes = true;
+        bool blinkTwice, saccading, drowsy, asleep, eyesNear, packEyes = true;
         float saccadeX, saccadeY, eyeCx, eyeCy, eyeK = 1;
         int moodSide, gazeMode, miniEyeSig;
         EyeMood mood, moodQueued;
@@ -26,6 +31,8 @@ namespace Tyg
         Func<int> eyeSense;
         Action<DateTime> eyeQuiet;
         Func<DateTime, double> eyePaint;
+        EyeLook eyeLook;
+        int eyeLookRev = -1;
 
         // Play: attention, shake, pokes, petting
         const float EyeAttendNear = 240, EyeShakeStep = 28, EyePetSeconds = 1f;
@@ -44,12 +51,43 @@ namespace Tyg
 
         bool EyesFollow { get { return !Anim.Reduced && settings.GetBool("island.follow", true); } }
 
-        string EyeStyle { get { string s = settings.Get("island.eyes.style", "classic"); return s == "lens" || s == "accent" ? s : "classic"; } }
+        // Drowsy at night or away, asleep after a while
+        bool EyesSleepOn { get { return settings.GetBool("island.eyes.sleep", true); } }
 
-        internal Color EyeInk(Tone t) { return EyeStyle == "accent" ? Ink.Mix(t.Text, t.Accent, 0.65f) : t.Text; }
+        int EyesSleepMinutes { get { return Math.Max(1, settings.GetInt("island.eyes.sleep.after", 10)); } }
 
-        // Centred at k size; redraws alone
-        void DrawEyes(float cx, float cy, float k)
+        // Moods from agents, messages, battery; squint while focusing
+        bool EyesReactOn { get { return settings.GetBool("island.eyes.react", true); } }
+
+        // Bounce to the bass while the sliver shows them over music
+        bool EyesDancing
+        {
+            get
+            {
+                return EyesOn && !Anim.Reduced && settings.GetBool("island.eyes.music", false) && mediaInfo.Playing && current == View.Mini
+                    && !fullscreen && !hiddenByUser && !spectrum.Failed;
+            }
+        }
+
+        // Re-read only after a setting changed
+        internal EyeLook Look
+        {
+            get
+            {
+                int rev = settings.Revision;
+                if (eyeLook == null || rev != eyeLookRev) { eyeLook = EyeLook.Read(settings); eyeLookRev = rev; }
+                return eyeLook;
+            }
+        }
+
+        float MoodSeconds { get { return Look.Hold; } }
+
+        internal string EyeStyle { get { return Look.Style; } }
+
+        internal Color EyeInk(Tone t) { return Look.InkOn(t); }
+
+        // Centred at k size; redraws alone. fit: widest the pair may be, 0 for any
+        void DrawEyes(float cx, float cy, float k, float fit = 0)
         {
             if (eyePaint == null)
             {
@@ -60,14 +98,20 @@ namespace Tyg
                 // A poke wobbles back on purpose
                 Springs.Tune(eyeBoop, 0.34f, 0.5f);
             }
+            var look = Look;
+            k *= look.Size;
+            if (fit > 0) k = Math.Min(k, fit / EyeArt.Span(look));
             eyeCx = cx;
             eyeCy = cy;
             eyeK = k;
             eyeAt[0] = new PointF(cx, cy);
             g.TransformPoints(CoordinateSpace.Device, CoordinateSpace.World, eyeAt);
             eyeScreen = new PointF(frameLeft + eyeAt[0].X, frameTop + eyeAt[0].Y);
-            float rx = (EyeGap / 2 + EyeW * 1.3f + EyeReachX) * k + 1.5f, ry = (EyeH * 0.6f + EyeReachY) * k + 1.5f;
+            var box = EyeArt.Box(look.Style);
+            float rx = (EyeArt.Half(look) + box.Width * 0.8f + EyeReachX) * k + 1.5f, ry = (box.Height * 0.6f + EyeReachY + 1.6f) * k + 1.5f;
             var r = new RectangleF(cx - rx, cy - ry, rx * 2, ry * 2);
+            // Room for the z marks up and to the right
+            if (asleep) r = RectangleF.Union(r, new RectangleF(cx, cy - ry - 9 * k, rx + 12 * k, ry + 9 * k));
             // Pointer sensor; Mini polls in MiniTick
             if (EyesFollow && current != View.Mini) LiveRect(r, EyeSenseFps, eyeSense, eyeQuiet);
             LiveRect(r, eyePaint);
@@ -202,38 +246,47 @@ namespace Tyg
             Springs.Tune(lookY, response, damping);
         }
 
+        // A focus block is running
+        bool EyesFocusing { get { return timerKind == TimerKind.Focus && !timerPaused; } }
+
+        bool EyesLowBattery { get { return hasBattery && !onAc && battery <= 20; } }
+
         // Live callback: seconds to next redraw
         double PaintEyes(DateTime now)
         {
             float dt = (float)Math.Min(0.25, Math.Max(0, (now - eyeStepUtc).TotalSeconds));
             eyeStepUtc = now;
+            var look = Look;
+            float push = look.Strength;
             bool reduced = Anim.Reduced;
             float k = MoodMix(now);
-            bool sleepy = !reduced && (Drowsy(now) || (mood == EyeMood.Sleepy && k > 0));
+            bool sleeping = !reduced && Drowsy(now) && asleep;
+            bool sleepy = !reduced && (drowsy || sleeping || (mood == EyeMood.Sleepy && k > 0));
             float tx = 0, ty = 0;
             eyeDist = float.MaxValue;
             eyesNear = !reduced && EyesFollow && EyesAim(out tx, out ty);
             bool play = EyesPlay;
-            // Pointer resting on the face: petted
+            // Pointer resting on the face: petted, and happy for as long as it stays
             bool onFace = play && eyesNear && eyeDist < 16 * eyeK;
             if (!onFace) { petSinceUtc = DateTime.MinValue; petted = false; }
             else if (petSinceUtc == DateTime.MinValue) petSinceUtc = now;
             else if (!petted && (now - petSinceUtc).TotalSeconds >= EyePetSeconds) { petted = true; StartMood(EyeMood.Happy, 0); k = MoodMix(now); }
+            else if (petted && mood == EyeMood.Happy && (now - moodUtc).TotalSeconds > MoodSeconds * 0.8) moodUtc = now.AddSeconds(-0.6);
             if (eyesNear) { saccading = false; Gaze(0); }
             // Mini: no idle glances, fewer frames
-            else if (!reduced && !sleepy && current != View.Mini) Saccade(now, out tx, out ty);
-            else { tx = ty = 0; Gaze(2); }
+            else if (!reduced && !sleepy && current != View.Mini && look.Glance) Saccade(now, out tx, out ty);
+            else { tx = ty = 0; saccading = false; Gaze(2); }
             // Moods and the bubble steer gaze
-            if (k > 0 && moodSide != 0) { tx = moodSide * EyeReachX; ty = 0.3f; Gaze(0); }
-            if (k > 0 && (mood == EyeMood.Sad || mood == EyeMood.Worried)) { tx = 0; ty = mood == EyeMood.Sad ? 0.9f : -0.5f; Gaze(0); }
+            if (k > 0 && moodSide != 0) { tx = moodSide * EyeReachX * Math.Min(1.15f, push); ty = 0.3f; Gaze(0); }
+            if (k > 0 && (mood == EyeMood.Sad || mood == EyeMood.Worried)) { tx = 0; ty = (mood == EyeMood.Sad ? 0.9f : -0.5f) * push; Gaze(0); }
             // Dizzy: the gaze circles, fading as the mood lets go
-            dizzyWobble = 0;
+            float wobble = 0;
             if (k > 0 && mood == EyeMood.Dizzy)
             {
-                float t = (float)(now - moodUtc).TotalSeconds;
-                tx = (float)Math.Cos(t * 13) * EyeReachX * 0.9f * k;
-                ty = (float)Math.Sin(t * 13) * EyeReachY * 1.3f * k;
-                dizzyWobble = (float)Math.Sin(t * 9) * 0.12f * k;
+                float t = (float)(now - moodUtc).TotalSeconds, swing = k * Math.Min(1.2f, push);
+                tx = (float)Math.Cos(t * 13) * EyeReachX * 0.9f * swing;
+                ty = (float)Math.Sin(t * 13) * EyeReachY * 1.3f * swing;
+                wobble = (float)Math.Sin(t * 9) * 0.12f * swing;
                 Gaze(1);
             }
             if (!reduced && !bubbleRect.IsEmpty) tx = RightHanded ? -EyeReachX : EyeReachX;
@@ -242,35 +295,69 @@ namespace Tyg
             eyeAttend.Target = attend;
             eyeAttend.Step(dt);
             eyeBoop.Step(dt);
+            // Bass from the loopback meter
+            bool dancing = EyesDancing;
+            float beat = 0;
+            if (dancing)
+            {
+                spectrum.CopyBands(eyeBands);
+                beat = Ease.Clamp01((eyeBands[0] + eyeBands[1] + eyeBands[2]) / 3 * 1.5f - 0.25f);
+            }
+            eyeBeat.Target = beat;
+            eyeBeat.Step(dt);
             lookX.Target = tx;
             lookY.Target = ty - 0.35f * eyeAttend.Value;
             lookX.Step(dt);
             lookY.Step(dt);
+            // Held squint while focusing, a droop on low battery
+            float rest = 0;
+            if (!reduced && EyesReactOn && EyesOn) rest = EyesFocusing ? 0.5f : EyesLowBattery ? 0.3f : 0;
             // A pointer nearby half-wakes sleepy eyes
-            eyeLid.Target = sleepy ? 1 - 0.7f * attend : 0;
+            eyeLid.Target = sleepy ? 1 - 0.7f * attend : rest * (1 - attend);
             eyeLid.Step(dt);
+            eyeSleep.Target = sleeping ? 1 - attend : 0;
+            eyeSleep.Step(dt);
             float close = BlinkClose(now, sleepy);
-            bool still = lookX.Settled && lookY.Settled && eyeLid.Settled && eyeAttend.Settled && eyeBoop.Settled && close <= 0 && !MoodMoving(now);
+            bool settled = lookX.Settled && lookY.Settled && eyeLid.Settled && eyeSleep.Settled && eyeAttend.Settled && eyeBoop.Settled && eyeBeat.Settled;
+            bool still = settled && close <= 0 && !MoodMoving(now) && !dancing;
             // Outer corners sag; worried wider and lighter
-            slant = mood == EyeMood.Sad ? k : mood == EyeMood.Worried ? 0.6f * k : 0;
-            float wide = (mood == EyeMood.Surprised ? k : mood == EyeMood.Worried ? 0.5f * k : 0) + 0.2f * eyeAttend.Value;
-            winkK = mood == EyeMood.Wink ? k : 0;
+            float slant = (mood == EyeMood.Sad ? k : mood == EyeMood.Worried ? 0.6f * k : 0) * Math.Min(1.2f, push);
+            if (rest > 0 && EyesLowBattery && !EyesFocusing) slant = Math.Max(slant, 0.45f);
+            float wide = (mood == EyeMood.Surprised ? k : mood == EyeMood.Worried ? 0.5f * k : 0) * push + 0.2f * eyeAttend.Value;
             eyeSquash = Math.Max(-0.8f, Math.Min(1f, eyeBoop.Value * 1.4f));
-            PaintEyePair(eyeCx + lookX.Value * eyeK, eyeCy + lookY.Value * eyeK, close, mood == EyeMood.Happy ? k : 0, wide,
-                         Ease.Clamp01(eyeLid.Value), Math.Abs(lookX.Value) / EyeReachX, still, EyeInk(p.T));
+            var pose = eyePose;
+            pose.LookX = lookX.Value;
+            pose.LookY = lookY.Value;
+            pose.Close = close;
+            pose.Happy = mood == EyeMood.Happy ? k : 0;
+            pose.Wow = wide;
+            pose.Lid = Ease.Clamp01(eyeLid.Value);
+            pose.Slant = slant;
+            pose.Wink = mood == EyeMood.Wink ? k : 0;
+            pose.WinkSide = winkSide;
+            pose.Squash = eyeSquash + 0.18f * eyeBeat.Value;
+            pose.Wobble = wobble;
+            pose.Bounce = eyeBeat.Value;
+            pose.Sleep = Ease.Clamp01(eyeSleep.Value);
+            pose.Zs = sleeping && eyeSleep.Value > 0.9f ? 1 + (int)(now.Ticks / (long)(EyeZStep * TimeSpan.TicksPerSecond) % 3) : 0;
+            pose.Snap = still;
+            eyeArt.Pair(p, scale, look, pose, eyeCx, eyeCy, eyeK, look.InkOn(p.T));
+            if (dancing) return Math.Max(1 / LiveFps, 1 / EyeBeatFps);
             if (!still) return EyesPace(now, close);
             // At rest: wake for next event
             double wait = (blinkUtc - now).TotalSeconds;
-            if (!eyesNear && !reduced && !sleepy && current != View.Mini) wait = Math.Min(wait, ((saccading ? saccadeBackUtc : saccadeUtc) - now).TotalSeconds);
+            if (!eyesNear && !reduced && !sleepy && current != View.Mini && look.Glance) wait = Math.Min(wait, ((saccading ? saccadeBackUtc : saccadeUtc) - now).TotalSeconds);
             if (mood != EyeMood.None) wait = Math.Min(wait, (moodUtc - now).TotalSeconds + (wait < 0 ? 0 : MoodSeconds));
             if (petSinceUtc != DateTime.MinValue && !petted) wait = Math.Min(wait, EyePetSeconds - (now - petSinceUtc).TotalSeconds);
+            // The z marks step slowly; next drowsy check once a second
+            if (pose.Zs > 0) wait = Math.Min(wait, EyeZStep - (now.Ticks % (long)(EyeZStep * TimeSpan.TicksPerSecond)) / (double)TimeSpan.TicksPerSecond);
             return Math.Max(1 / LiveFps, wait);
         }
 
         // Blinks at 30 fps; drifts by half-pixels
         double EyesPace(DateTime now, float close)
         {
-            if (close > 0 || !eyeLid.Settled || !eyeBoop.Settled || !eyeAttend.Settled || MoodMoving(now)) return 1 / LiveFps;
+            if (close > 0 || !eyeLid.Settled || !eyeSleep.Settled || !eyeBoop.Settled || !eyeAttend.Settled || MoodMoving(now)) return 1 / LiveFps;
             float v = Math.Max(Math.Abs(lookX.Velocity), Math.Abs(lookY.Velocity)) * scale * eyeK;
             return Math.Min(0.2, Math.Max(1 / LiveFps, 0.5 / Math.Max(0.01f, v)));
         }
@@ -303,13 +390,20 @@ namespace Tyg
         float BlinkClose(DateTime now, bool slow)
         {
             if (blinkUtc == DateTime.MinValue) NextBlink(now, slow);
-            bool reduced = Anim.Reduced;
+            float c = BlinkCurve((now - blinkUtc).TotalSeconds, slow, Anim.Reduced, blinkTwice);
+            if (c >= 0) return c;
+            NextBlink(now, slow);
+            return 0;
+        }
+
+        // One blink, or two close together, t seconds in; -1 once it is over
+        internal static float BlinkCurve(double t, bool slow, bool reduced, bool twice)
+        {
             float shut = slow ? 0.16f : reduced ? 0.11f : 0.07f, hold = slow ? 0.12f : reduced ? 0.06f : 0.04f, open = slow ? 0.26f : reduced ? 0.18f : 0.12f;
             float one = shut + hold + open, gap = 0.09f;
-            double t = (now - blinkUtc).TotalSeconds;
             if (t < 0) return 0;
-            if (t >= (blinkTwice ? one * 2 + gap : one)) { NextBlink(now, slow); return 0; }
-            if (blinkTwice && t >= one)
+            if (t >= (twice ? one * 2 + gap : one)) return -1;
+            if (twice && t >= one)
             {
                 t -= one + gap;
                 if (t < 0) return 0;
@@ -323,26 +417,31 @@ namespace Tyg
         void NextBlink(DateTime now, bool slow)
         {
             bool reduced = Anim.Reduced;
-            blinkUtc = now.AddSeconds(slow ? Between(3, 6) : reduced ? Between(4, 8) : Between(2.5, 6));
+            blinkUtc = now.AddSeconds((slow ? Between(3, 6) : reduced ? Between(4, 8) : Between(2.5, 6)) * Look.BlinkGap);
             blinkTwice = !slow && !reduced && eyeRandom.NextDouble() < 0.18;
         }
 
-        // Long without input, or late at night
+        // Long without input, or late at night; asleep after the chosen minutes
         bool Drowsy(DateTime now)
         {
             if ((now - drowsyAtUtc).TotalSeconds < 1) return drowsy;
             drowsyAtUtc = now;
+            bool on = EyesSleepOn;
             int hour = DateTime.Now.Hour;
             double idle = IdleSeconds();
             // Back after a long while: a startled double blink
-            if (wasAway && idle < 3 && EyesPlay)
+            if (wasAway && idle < 3 && on && !Anim.Reduced)
             {
                 StartMood(EyeMood.Surprised, 0);
                 blinkUtc = now.AddSeconds(0.45);
                 blinkTwice = true;
             }
             wasAway = idle > 300;
-            drowsy = hour >= 23 || hour < 5 || wasAway;
+            bool wasAsleep = asleep;
+            asleep = on && idle >= EyesSleepMinutes * 60;
+            // The redraw rect grows for the z marks on the next frame
+            if (asleep != wasAsleep) BeginInvoke(new Action(Kick));
+            drowsy = on && (hour >= 23 || hour < 5 || wasAway || asleep);
             return drowsy;
         }
 
@@ -350,11 +449,20 @@ namespace Tyg
         float MoodMix(DateTime now)
         {
             if (mood == EyeMood.None) return 0;
-            float t = (float)(now - moodUtc).TotalSeconds;
+            float k = MoodCurve((float)(now - moodUtc).TotalSeconds, MoodSeconds, mood == EyeMood.Surprised, Anim.Reduced);
+            if (k >= 0) return k;
+            mood = EyeMood.None;
+            moodSide = 0;
+            return 0;
+        }
+
+        // A mood's strength t seconds in, held for hold; -1 once it has faded
+        internal static float MoodCurve(float t, float hold, bool surprised, bool reduced)
+        {
             if (t < 0) return 0;
-            if (t >= MoodSeconds + MoodOut) { mood = EyeMood.None; moodSide = 0; return 0; }
-            float k = Anim.Reduced ? Ease.Clamp01(t / 0.15f) : Springs.Progress(t, 0.32f, mood == EyeMood.Surprised ? 0.55f : 0.9f);
-            if (t > MoodSeconds) k *= 1 - Ease.OutCubic((t - MoodSeconds) / MoodOut);
+            if (t >= hold + MoodOut) return -1;
+            float k = reduced ? Ease.Clamp01(t / 0.15f) : Springs.Progress(t, 0.32f, surprised ? 0.55f : 0.9f);
+            if (t > hold) k *= 1 - Ease.OutCubic((t - hold) / MoodOut);
             return k;
         }
 
@@ -369,7 +477,7 @@ namespace Tyg
         // Queue a mood for the eyes
         void EyesReact(EyeMood m, int side)
         {
-            if (!EyesOn || Anim.Reduced) return;
+            if (!EyesOn || Anim.Reduced || !EyesReactOn) return;
             moodQueued = m;
             moodSide = side;
             moodQueuedUtc = DateTime.UtcNow;
@@ -401,117 +509,11 @@ namespace Tyg
             else if (v == View.Privacy) EyesReact(EyeMood.Glance, -1);
         }
 
-        // Pair with parallax, one shape language
-        void PaintEyePair(float cx, float cy, float close, float happy, float wow, float lid, float side, bool snap, Color c)
+        // Charger in or full: happy; battery crosses a low mark: tired
+        void EyesPower(bool acChanged, bool ac, bool full, bool low)
         {
-            float half = (EyeGap + EyeW) / 2 * eyeK * (1 - 0.06f * Ease.Clamp01(side));
-            float lean = Math.Max(-1, Math.Min(1, lookX.Value / EyeReachX)), keepK = eyeK;
-            try
-            {
-                for (int outer = -1; outer <= 1; outer += 2)
-                {
-                    // Turning: the eye on that side comes nearer, a touch larger
-                    eyeK = keepK * (1 + 0.07f * lean * outer + dizzyWobble * outer);
-                    bool winked = winkK > 0 && outer == winkSide;
-                    PaintEye(cx + outer * half, cy, close, winked ? Math.Max(happy, winkK) : happy, wow, lid, snap, c, outer);
-                }
-            }
-            finally { eyeK = keepK; }
-        }
-
-        float dizzyWobble, winkK;
-
-        // Outer corner sag, 0 to 1
-        float slant;
-
-        void PaintEye(float x, float cy, float close, float happy, float wow, float lid, bool snap, Color c, int outer)
-        {
-            if (slant > 0.01f)
-            {
-                PaintSlanted(x, cy, close, happy, wow, lid, snap, c, outer);
-                return;
-            }
-            PaintEyeShape(x, cy, close, happy, wow, lid, snap, c);
-        }
-
-        // Clip the eye under a tilted lid line
-        void PaintSlanted(float x, float cy, float close, float happy, float wow, float lid, bool snap, Color c, int outer)
-        {
-            float w = EyeW * eyeK, h = EyeH * eyeK, drop = h * 0.9f * slant;
-            float lowX = x + outer * w, highX = x - outer * w, top = cy - h;
-            var st = g.Save();
-            eyeShape.Reset();
-            eyeShape.AddPolygon(new[] { new PointF(highX, top + h * 0.5f - drop * 0.15f), new PointF(lowX, top + h * 0.5f + drop), new PointF(lowX, cy + h), new PointF(highX, cy + h) });
-            g.SetClip(eyeShape, System.Drawing.Drawing2D.CombineMode.Intersect);
-            PaintEyeShape(x, cy, close, happy, wow, lid, snap, c);
-            g.Restore(st);
-        }
-
-        void PaintEyeShape(float x, float cy, float close, float happy, float wow, float lid, bool snap, Color c)
-        {
-            // Wider as it shuts, squashed by a poke
-            float w = EyeW * eyeK * (1 + 0.27f * wow) * (1 + 0.1f * close + 0.12f * eyeSquash), h = EyeH * eyeK * (1 + 0.16f * wow) * (1 - 0.22f * eyeSquash);
-            // Blink folds toward a point below centre
-            float hv = Math.Max(0.7f * eyeK, h * (1 - 0.92f * close) * (1 - 0.72f * happy));
-            float top = cy - h / 2 + (h - hv) * 0.62f, left = x - w / 2;
-            if (snap)
-            {
-                // Resting: edges on device pixels
-                left = (float)Math.Round(left * scale) / scale;
-                w = (float)Math.Round(w * scale) / scale;
-                top = (float)Math.Round(top * scale) / scale;
-            }
-            float alpha = p.Alpha;
-            if (happy < 0.99f)
-            {
-                p.Alpha = alpha * (1 - happy);
-                float lidY = cy - h / 2 + lid * h * 0.5f;
-                if (lid > 0.02f && lidY > top) Lidded(new RectangleF(left, lidY, w, top + hv - lidY), lid, c);
-                else p.FillRound(new RectangleF(left, top, w, hv), Math.Min(w, hv) / 2, c);
-                if (EyeStyle == "lens" && hv > 3.2f * eyeK && close < 0.35f && lid < 0.5f)
-                {
-                    float irisAlpha = (1 - close / 0.35f) * (1 - lid * 1.8f);
-                    if (irisAlpha > 0.02f)
-                    {
-                        float iw = w * 0.44f, ih = Math.Min(hv * 0.44f, w * 0.54f);
-                        float gx = Math.Max(-0.6f, Math.Min(0.6f, lookX.Value / EyeReachX)) * w * 0.14f;
-                        float gy = Math.Max(-0.6f, Math.Min(0.6f, lookY.Value / EyeReachY)) * w * 0.12f;
-                        float ix = left + (w - iw) / 2 + gx, iy = top + (hv - ih) / 2 + gy;
-                        p.Alpha = alpha * (1 - happy) * irisAlpha;
-                        p.FillRound(new RectangleF(ix, iy, iw, ih), Math.Min(iw, ih) / 2, Ink.Mix(Ink.Base.Bg, p.T.Accent, 0.28f));
-                        float gw = Math.Max(0.9f, w * 0.19f);
-                        p.FillRound(new RectangleF(left + w * 0.22f + gx * 0.5f, top + Math.Min(hv * 0.20f, w * 0.24f) + gy * 0.5f, gw, gw), gw / 2, c);
-                    }
-                }
-            }
-            if (happy > 0.01f)
-            {
-                // Smiling eye: an arch, round caps
-                p.Alpha = alpha * happy;
-                float rw = w * 0.62f;
-                g.DrawArc(p.P(c, Math.Max(1.3f, 2f * eyeK)), x - rw, cy - rw * 0.55f + 1.4f * eyeK * (1 - happy), rw * 2, rw * 1.7f, 200, 140);
-            }
-            p.Alpha = alpha;
-        }
-
-        // Flat top under a lowered lid
-        void Lidded(RectangleF r, float lid, Color c)
-        {
-            if (r.Height < 0.5f) return;
-            float bottom = Math.Min(r.Width, r.Height * 2) / 2, top = Math.Min(r.Height / 2, r.Width / 2 * (1 - lid));
-            eyeShape.Reset();
-            float lower = bottom * 2, upper = top * 2;
-            // Round underside, then the lid edge
-            eyeShape.AddArc(r.Right - lower, r.Bottom - lower, lower, lower, 0, 90);
-            eyeShape.AddArc(r.X, r.Bottom - lower, lower, lower, 90, 90);
-            if (top <= 0.25f) eyeShape.AddLine(r.X, r.Y, r.Right, r.Y);
-            else
-            {
-                eyeShape.AddArc(r.X, r.Y, upper, upper, 180, 90);
-                eyeShape.AddArc(r.Right - upper, r.Y, upper, upper, 270, 90);
-            }
-            eyeShape.CloseFigure();
-            g.FillPath(p.B(c), eyeShape);
+            if ((acChanged && ac) || full) EyesReact(EyeMood.Happy, 0);
+            else if (low) EyesReact(EyeMood.Sleepy, 0);
         }
     }
 }

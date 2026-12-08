@@ -118,7 +118,7 @@ namespace Tyg
             else if (key == "notif.tint") { AppTint.Mode = value; Kick(); }
             else if (key == "tabs.style") tabSnap = true;
             else if (key == "share.mode") ApplyShare();
-            else if (key == "island.eyes.style" && topBar != null) topBar.Changed();
+            else if (key.StartsWith("island.eyes", StringComparison.Ordinal) && topBar != null) topBar.Changed();
             Kick();
         }
 
@@ -318,7 +318,7 @@ namespace Tyg
             {
                 new[] { "general", "Dasar", "", "0" }, new[] { "siap", "Siapkan suara dan AI", "", "0" }, new[] { "ai", "AI","", "0" }, new[] { "phone", "HP", "", "0" }, new[] { "integrasi", "Integrasi", "", "0" },
                 new[] { "look", "Tema dan warna", "", "1" }, new[] { "packs", "Paket tema", "", "1" },
-                new[] { "island", "Letak dan bentuk", "", "2" }, new[] { "behave", "Perilaku", "", "2" }, new[] { "idle", "Saat diam", "", "2" }, new[] { "home", "Ringkasan", "", "2" }, new[] { "tabs", "Tab panel", "", "2" },
+                new[] { "island", "Letak dan bentuk", "", "2" }, new[] { "behave", "Perilaku", "", "2" }, new[] { "idle", "Saat diam", "", "2" }, new[] { "eyes", "Mata", "", "2" }, new[] { "home", "Ringkasan", "", "2" }, new[] { "tabs", "Tab panel", "", "2" },
                 new[] { "dock", "Dock dan taskbar", "", "3" },
                 new[] { "music", "Musik", "", "4" }, new[] { "messages", "Pesan", "", "4" }, new[] { "system", "Sistem", "", "4" }, new[] { "files", "Rak dan berkas", "", "4" },
                 new[] { "agents", "Agen", "", "4" }, new[] { "dikte", "Dikte", "", "4" }, new[] { "remind", "Pengingat", "", "4" },
@@ -333,7 +333,7 @@ namespace Tyg
                 { "phone", "Notifikasi, kode OTP, dan berkas dari HP" }, { "integrasi", "Tugas dan jadwal dari Kulia, Notion, Todoist, dan iCal" },
                 { "look", "Tema, material kaca, dan warna aksen" }, { "packs", "Gambar, sapaan, dan suara dari paket tema" },
                 { "island", "Di mana island tinggal dan bagaimana ia menempel" }, { "behave", "Kapan island menyingkir dan bagaimana panel terbuka" },
-                { "idle", "Isi island saat tidak ada aktivitas" }, { "home", "Kartu yang tampil di Ringkasan dan urutannya" },
+                { "idle", "Isi island saat tidak ada aktivitas" }, { "eyes", "Tampilan, ekspresi, dan perilaku mata Tyg" }, { "home", "Kartu yang tampil di Ringkasan dan urutannya" },
                 { "tabs", "Tab di panel island dan urutannya" }, { "dock", "Bar aplikasi dan widget, atau pengganti taskbar" },
                 { "music", "Lirik dan visualizer" }, { "messages", "Notifikasi pesan dan siapa yang menampilkannya" },
                 { "system", "HUD keyboard, perangkat, dan aktivitas sistem" }, { "files", "Rak, ubah format, clipboard, dan screenshot" },
@@ -803,7 +803,10 @@ namespace Tyg
                 new[] { "Bahasa", "\uE774" }, new[] { "Mulai bersama Windows", "\uE7E8" }, new[] { "Cek versi baru", "\uE72C" },
                 new[] { "Folder data", "\uE8B7" }, new[] { "Folder paket", "\uE8B7" }, new[] { "Tema", "\uE706" }, new[] { "Material", "\uE81E" },
                 new[] { "Aksen", "\uE790" }, new[] { "Paket", "\uE7B8" }, new[] { "Suara sapaan paket tema", "\uE767" },
-                new[] { "Mode", "\uE8A0" }, new[] { "Notifikasi saat mini", "\uEA8F" }, new[] { "Mata", "\uE890" }, new[] { "Ikuti kursor", "\uE7C9" }, new[] { "Saat diam", "\uE890" }, new[] { "Buka panel", "\uE8A7" }, new[] { "Jeda buka", "\uE916" },
+                new[] { "Mode", "\uE8A0" }, new[] { "Notifikasi saat mini", "\uEA8F" }, new[] { "Mata", "\uE890" }, new[] { "Ikuti kursor", "\uE7C9" },
+                new[] { "Gaya mata", "\uE771" }, new[] { "Warna mata", "\uE790" }, new[] { "Warna sendiri", "\uE790" }, new[] { "Ukuran mata", "\uE740" }, new[] { "Jarak mata", "\uE759" },
+                new[] { "Kekuatan ekspresi", "\uE76E" }, new[] { "Lama ekspresi", "\uE916" }, new[] { "Kedipan", "\uE890" }, new[] { "Lirikan acak", "\uE7B3" }, new[] { "Main dengan mata", "\uE768" },
+                new[] { "Ngantuk dan tidur", "\uE708" }, new[] { "Tidur setelah", "\uE916" }, new[] { "Ikut irama musik", "\uE8D6" }, new[] { "Reaksi ke kejadian", "\uEA8F" }, new[] { "Saat diam", "\uE890" }, new[] { "Buka panel", "\uE8A7" }, new[] { "Jeda buka", "\uE916" },
                 new[] { "Menempel di tepi atas", "\uE840" }, new[] { "Menempel di tepi layar", "\uE840" }, new[] { "Sisakan ruang di tepi atas", "\uE73F" },
                 new[] { "Dock", "\uE90E" }, new[] { "Sisakan ruang untuk dock", "\uE73F" }, new[] { "Perbesar ikon", "\uE71E" }, new[] { "Ganti taskbar Windows", "\uE90E" },
                 new[] { "Letak", "\uE759" }, new[] { "Geser", "\uE759" }, new[] { "Jarak dari pojok", "\uE759" }, new[] { "Tinggi", "\uE759" }, new[] { "Urutan kartu", "\uE8CB" }, new[] { "Garis cahaya", "\uE781" }, new[] { "Posisi", "\uE759" }, new[] { "Lebar panel", "\uE740" }, new[] { "Layar", "\uE7F4" },
@@ -1307,27 +1310,17 @@ namespace Tyg
                         });
                         add(Row(Lang.T("Tambah aplikasi"), Lang.T("Island menyingkir atau diam saat aplikasinya di depan"), pick));
                         break;
+                    case "eyes":
+                        EyeRows(cap, add);
+                        break;
                     case "idle":
-                        add(Row(Lang.T("Mata"), null, Switch("island.eyes", true, on => { island.SetFlag("island.eyes", on); BeginInvoke(new Action(Relayout)); })));
-                        // Only means something while eyes show
-                        var follow = Switch("island.follow", true, null);
-                        follow.Enabled = settings.GetBool("island.eyes", true);
-                        add(Row(Lang.T("Ikuti kursor"), follow.Enabled ? Lang.T("Mata melirik ke arah kursor") : Lang.T("Nyalakan Mata dulu"), follow));
-                        var play = Switch("island.eyes.play", true, null);
-                        play.Enabled = follow.Enabled;
-                        add(Row(Lang.T("Main dengan mata"), play.Enabled ? Lang.T("Goyangkan kursor di dekatnya, klik wajah di Ringkasan, atau diamkan kursor di atasnya") : Lang.T("Nyalakan Mata dulu"), play));
                         var face = Seg(new[] { Lang.T("Mata"), Lang.T("Jam") }, settings.Get("idle.face", "eyes") == "clock" ? 1 : 0, i =>
                         {
                             island.SetChoice("idle.face", i == 1 ? "clock" : "eyes");
                             BeginInvoke(new Action(Relayout));
                         });
-                        face.Enabled = follow.Enabled;
-                        add(Row(Lang.T("Saat diam"), face.Enabled ? Lang.T("Isi island ketika tidak ada aktivitas") : Lang.T("Nyalakan Mata dulu"), face));
-                        string eyeStyle = settings.Get("island.eyes.style", "classic");
-                        var eyeSeg = Seg(new[] { Lang.T("Klasik"), Lang.T("Lensa"), Lang.T("Aksen") }, eyeStyle == "lens" ? 1 : eyeStyle == "accent" ? 2 : 0,
-                            i => island.SetChoice("island.eyes.style", i == 1 ? "lens" : i == 2 ? "accent" : "classic"));
-                        eyeSeg.Enabled = follow.Enabled && settings.Get("idle.face", "eyes") != "clock";
-                        add(Row(Lang.T("Gaya mata"), !follow.Enabled ? Lang.T("Nyalakan Mata dulu") : eyeSeg.Enabled ? Lang.T("Tampilan mata saat island diam") : Lang.T("Dipakai saat wajah diam menampilkan Mata"), eyeSeg));
+                        face.Enabled = settings.GetBool("island.eyes", true);
+                        add(Row(Lang.T("Saat diam"), face.Enabled ? Lang.T("Isi island ketika tidak ada aktivitas; atur matanya di halaman Mata") : Lang.T("Nyalakan Mata dulu di halaman Mata"), face));
                         add(Row(Lang.T("Sapa saat kembali"), Lang.T("Setelah terkunci 1 jam atau lebih: mata bangun, lalu cuaca dan kelas berikutnya"), Switch("island.greet", true, on => island.SetFlag("island.greet", on))));
                         add(Row(Lang.T("Animasi cas"), Lang.T("Kilau saat charger dicolok, dicabut, atau baterai penuh"), Switch("island.chargefx", true, on => island.SetFlag("island.chargefx", on))));
                         add(Row(Lang.T("Suara UI"), Lang.T("Bunyi pendek saat panel dibuka, pesan masuk, timer selesai, charger, dan Alt-Tab; diam saat Senyap, fokus, rapat, dan berbagi layar"), Switch("sound.ui", false, on => { island.SetFlag("sound.ui", on); if (on) island.PreviewUiSound(); })));

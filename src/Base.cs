@@ -136,6 +136,7 @@ namespace Tyg
             {
                 entries.Clear();
                 foreach (var kv in read) entries.Add(kv.Key, kv.Value);
+                revision++;
             }
         }
 
@@ -183,10 +184,14 @@ namespace Tyg
         public void Set(string key, object value)
         {
             string text = value is bool ? ((bool)value ? "1" : "0") : Convert.ToString(value, CultureInfo.InvariantCulture);
-            lock (entries) entries[key] = text;
+            lock (entries) { entries[key] = text; revision++; }
         }
 
-        public void Remove(string key) { lock (entries) entries.Remove(key); }
+        public void Remove(string key) { lock (entries) { entries.Remove(key); revision++; } }
+
+        // Bumps on every change; readers cache until it moves
+        int revision;
+        public int Revision { get { return System.Threading.Volatile.Read(ref revision); } }
 
         public List<string> Keys() { lock (entries) return new List<string>(entries.Keys); }
 
