@@ -20,6 +20,15 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.1.0",
+                Items = new[]
+                {
+                    new[] { "Halaman pengaturan Mata", "Semua pengaturan mata kini berkumpul di Pengaturan > Dynamic Island > Mata: pratinjau hidup dengan 12 tombol ekspresi, gaya baru Titik dan Piksel, warna, ukuran, jarak, tidur dengan zzz saat ditinggal, serta ikut irama musik di mode Mini.", "" },
+                    new[] { "Stempel build resmi dan cek pembaruan", "Rilis dari GitHub Releases kini menyertakan stempel build resmi. Cek pembaruan juga memakai ETag agar tidak memakan kuota API saat belum ada versi baru, dan menampilkan pesan jelas beserta jam coba lagi saat batas GitHub tercapai.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.0.9",
                 Items = new[]
                 {

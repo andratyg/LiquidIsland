@@ -86,10 +86,11 @@ namespace Tyg
         }
 
         // Daily release check; never downloads anything
-        public const string AppVersion = "3.0.9";
+        public const string AppVersion = "3.1.0";
         string newVersion, newUrl;
-        bool newRebuild, checking, checkFailed;
-        DateTime checkedUtc;
+        bool newRebuild, checking, checkFailed, checkRateLimited;
+        DateTime checkedUtc, checkResetUtc;
+        static string releaseEtag, releaseBody;
         // Settings › About listens here
         event Action UpdateChanged;
 
@@ -119,16 +120,35 @@ namespace Tyg
             return new ReleaseInfo { Tag = tag, Url = url, Asset = asset, Digest = digest, Rebuild = rebuild };
         }
 
-        static bool TryFetchRelease(int timeoutMs, out ReleaseInfo info, out int status)
+        static bool TryFetchRelease(int timeoutMs, out ReleaseInfo info, out int status, out bool rateLimited, out DateTime resetUtc)
         {
             info = null;
             status = 0;
-            var r = Web.Send("GET", "https://api.github.com/repos/andratyg/LiquidIsland/releases/latest", null, null, timeoutMs);
+            rateLimited = false;
+            resetUtc = DateTime.MinValue;
+            string etag = releaseEtag, cached = releaseBody;
+            Dictionary<string, string> headers = null;
+            if (!string.IsNullOrEmpty(etag) && !string.IsNullOrEmpty(cached))
+                headers = new Dictionary<string, string> { { "If-None-Match", etag } };
+            var r = Web.Send("GET", "https://api.github.com/repos/andratyg/LiquidIsland/releases/latest", headers, null, timeoutMs);
             status = r.Status;
-            if (!r.Ok) return false;
+            rateLimited = r.RateLimited;
+            resetUtc = r.RateLimitResetUtc;
+            string body;
+            if (r.Status == 304 && !string.IsNullOrEmpty(cached))
+            {
+                body = cached;
+                if (!string.IsNullOrEmpty(r.ETag)) releaseEtag = r.ETag;
+            }
+            else
+            {
+                if (!r.Ok) return false;
+                body = r.Body;
+                if (!string.IsNullOrEmpty(r.ETag)) { releaseEtag = r.ETag; releaseBody = body; }
+            }
             DateTime builtUtc = DateTime.MinValue;
             try { builtUtc = System.IO.File.GetLastWriteTimeUtc(Application.ExecutablePath); } catch (Exception) { }
-            info = ParseRelease(r.Body, AppVersion, OwnDigest(), builtUtc);
+            info = ParseRelease(body, AppVersion, OwnDigest(), builtUtc);
             return true;
         }
 
@@ -148,18 +168,21 @@ namespace Tyg
             ThreadPool.QueueUserWorkItem(delegate
             {
                 ReleaseInfo info = null;
-                bool ok = false;
+                bool ok = false, rateLimited = false;
+                DateTime resetUtc = DateTime.MinValue;
                 try
                 {
                     int status;
-                    ok = TryFetchRelease(10000, out info, out status);
-                    if (!ok && status != 0) Log.Write("update: http " + status);
+                    ok = TryFetchRelease(10000, out info, out status, out rateLimited, out resetUtc);
+                    if (!ok && status != 0) Log.Write(rateLimited ? "update: rate limited (http " + status + ")" : "update: http " + status);
                 }
                 catch (Exception ex) { Log.Write("update: " + ex.Message); }
                 Post(() =>
                 {
                     checking = false;
                     checkFailed = !ok;
+                    checkRateLimited = !ok && rateLimited;
+                    checkResetUtc = !ok && rateLimited ? resetUtc : DateTime.MinValue;
                     if (ok) checkedUtc = DateTime.UtcNow;
                     if (info != null)
                     {
@@ -184,6 +207,10 @@ namespace Tyg
             if (updating) return Lang.T("Mengunduh pembaruan");
             if (checking) return Lang.T("Memeriksa GitHub");
             if (newVersion != null) return newRebuild ? Lang.F("Build baru Tyg {0} tersedia", newVersion) : Lang.F("Tyg {0} tersedia", newVersion);
+            if (checkRateLimited)
+                return checkResetUtc > DateTime.UtcNow
+                    ? Lang.F("Batas cek GitHub tercapai · coba lagi {0}", Fmt.Hm(checkResetUtc.ToLocalTime()))
+                    : Lang.T("Batas cek GitHub tercapai · coba lagi nanti");
             if (checkFailed) return Lang.T("GitHub tidak terjangkau");
             if (checkedUtc != DateTime.MinValue) return Lang.F("Sudah terbaru · dicek {0}", Fmt.Hm(checkedUtc.ToLocalTime()));
             return Lang.T("Dicocokkan lewat SHA-256 dengan rilis di GitHub");

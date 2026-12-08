@@ -1117,6 +1117,34 @@ static class VerifyAll
         SetField(island, "newVersion", "2.6.5.1");
         Check((string)Invoke(island, "UpdateText") == "Tyg 2.6.5.1 tersedia",
             "Update: UpdateText announces new version");
+        SetField(island, "newVersion", null);
+        SetField(island, "checkFailed", true);
+        Check((string)Invoke(island, "UpdateText") == "GitHub tidak terjangkau",
+            "Update: UpdateText reports unreachable GitHub for generic failures");
+        SetField(island, "checkRateLimited", true);
+        SetField(island, "checkResetUtc", DateTime.UtcNow.AddMinutes(-1));
+        Check((string)Invoke(island, "UpdateText") == "Batas cek GitHub tercapai \u00B7 coba lagi nanti",
+            "Update: UpdateText reports rate limit without future reset time");
+        DateTime futureReset = DateTime.UtcNow.AddMinutes(15);
+        SetField(island, "checkResetUtc", futureReset);
+        string rateText = (string)Invoke(island, "UpdateText");
+        Check(rateText.StartsWith("Batas cek GitHub tercapai \u00B7 coba lagi ") && rateText != "Batas cek GitHub tercapai \u00B7 coba lagi nanti",
+            "Update: UpdateText reports rate limit with formatted retry time");
+        var webType = asm.GetType("Tyg.Web", true);
+        Check((bool)InvokeStatic(webType, "IsRateLimited", 403, "0", null, "") &&
+              (bool)InvokeStatic(webType, "IsRateLimited", 429, null, null, "") &&
+              (bool)InvokeStatic(webType, "IsRateLimited", 403, "59", "60", "") &&
+              (bool)InvokeStatic(webType, "IsRateLimited", 403, "59", null, "API rate limit exceeded") &&
+              !(bool)InvokeStatic(webType, "IsRateLimited", 403, "59", null, "Forbidden"),
+            "Update: Web.IsRateLimited distinguishes rate limits from plain 403");
+        DateTime fixedNow = new DateTime(2026, 12, 8, 2, 0, 0, DateTimeKind.Utc);
+        Check((DateTime)InvokeStatic(webType, "ParseResetUtc", "1796699373", null, fixedNow) == new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(1796699373) &&
+              (DateTime)InvokeStatic(webType, "ParseResetUtc", null, "120", fixedNow) == fixedNow.AddSeconds(120) &&
+              (DateTime)InvokeStatic(webType, "ParseResetUtc", "bad", "bad", fixedNow) == DateTime.MinValue,
+            "Update: Web.ParseResetUtc parses X-RateLimit-Reset and Retry-After");
+        SetField(island, "checkFailed", false);
+        SetField(island, "checkRateLimited", false);
+        SetField(island, "checkResetUtc", DateTime.MinValue);
 
         // 3. Verify TopBar does not pre-dispose on Close() or throw ObjectDisposedException on Shutdown()
         var dryField = dockType.GetField("Dry", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
