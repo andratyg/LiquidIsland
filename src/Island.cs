@@ -854,6 +854,8 @@ namespace Tyg
                     if (mode == Ambient) { ambientTimer.Interval = AmbientWait(wholeLive); ambientTimer.Start(); }
                     break;
                 }
+                // Paced areas (30 fps eyes, 24 fps bars): one wake per frame, not one per refresh
+                if (mode == Paced && SleepToDue()) { quickFlushes = 0; continue; }
                 double before = clock.Elapsed.TotalMilliseconds;
                 flushStartMs = before;
                 bool failed = !(kmtSync && vblank.Wait(Handle)) && Native.DwmFlush() != 0;

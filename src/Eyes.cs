@@ -11,7 +11,8 @@ namespace Tyg
     {
         // Eye size, spacing, gaze reach at 1x
         const float EyeW = EyeArt.W, EyeH = EyeArt.H, EyeGap = EyeArt.Gap, EyeReachX = EyeArt.ReachX, EyeReachY = EyeArt.ReachY;
-        const float EyeSenseFps = 10, EyeNear = 700, MoodOut = 0.3f;
+        // Pointer sensor: 10 Hz while the pointer is near, 4 Hz while it is far away
+        const float EyeSenseFps = 10, EyeSenseFarFps = 4, EyeNear = 700, MoodOut = 0.3f;
         // Music bounce redraw rate; z marks step this often
         const double EyeBeatFps = 24, EyeZStep = 0.7;
         readonly Spring lookX = new Spring(0, 120, 20, 0.04f), lookY = new Spring(0, 120, 20, 0.04f), eyeLid = new Spring(0, 60, 15, 0.01f);
@@ -29,6 +30,9 @@ namespace Tyg
         Toast moodToast;
         PointF eyeScreen;
         Func<int> eyeSense;
+        Func<float> eyeSensePace;
+        // Last poll found the pointer past EyeNear
+        bool senseFar;
         Action<DateTime> eyeQuiet;
         Func<DateTime, double> eyePaint;
         EyeLook eyeLook;
@@ -93,6 +97,7 @@ namespace Tyg
             {
                 eyeSense = EyesSense;
                 eyeQuiet = delegate { };
+                eyeSensePace = delegate { return senseFar ? EyeSenseFarFps : EyeSenseFps; };
                 eyePaint = PaintEyes;
                 Springs.Pop(eyeAttend);
                 // A poke wobbles back on purpose
@@ -113,7 +118,7 @@ namespace Tyg
             // Room for the z marks up and to the right
             if (asleep) r = RectangleF.Union(r, new RectangleF(cx, cy - ry - 9 * k, rx + 12 * k, ry + 9 * k));
             // Pointer sensor; Mini polls in MiniTick
-            if (EyesFollow && current != View.Mini) LiveRect(r, EyeSenseFps, eyeSense, eyeQuiet);
+            if (EyesFollow && current != View.Mini) LiveRect(r, eyeSensePace, eyeSense, eyeQuiet);
             LiveRect(r, eyePaint);
         }
 
@@ -124,7 +129,9 @@ namespace Tyg
             bool down;
             ReadPointer(out c, out down);
             PlaySense(c, down);
-            return SenseAt(c);
+            int sensed = SenseAt(c);
+            senseFar = sensed == int.MinValue;
+            return sensed;
         }
 
         // Shake near the eyes: dizzy. A click nearby: a flinch.
