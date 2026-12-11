@@ -16,6 +16,9 @@ namespace Tyg
             if (args.Length > 0 && args[0] == "--run") return RunCommand.Run(args);
             if (args.Length > 0 && args[0] == "--statusline") return StatusLine.Run(args);
             if (args.Length > 0 && args[0] == "--restore") return RestoreDesk();
+            // Elevated CPU sensor: the helper itself, and its one-time setup
+            if (args.Length > 0 && args[0] == "--sensor") return CpuSensor.Helper();
+            if (args.Length > 0 && args[0] == "--sensor-setup") return CpuSensor.Setup(args);
             return RunIsland();
         }
 

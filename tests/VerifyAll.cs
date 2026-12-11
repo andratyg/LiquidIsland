@@ -380,6 +380,42 @@ static class VerifyAll
         fahr.SetValue(null, false);
         Check(celsiusOk && fahrOk, "Thermal: Celsius and Fahrenheit formatting");
 
+        // ACPI zones: one frozen at 92 (stale firmware zone), one tracking the CPU; the frozen one must lose
+        var zoneState = Field<object>(Activator.CreateInstance(thermalType, true), "zones");
+        var zNames = new System.Collections.Generic.List<string> { "tz.stuck", "tz.cpu" };
+        var t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        double zFirst = (double)InvokeStatic(thermalType, "PickZone", zoneState, zNames, new System.Collections.Generic.List<double> { 92, 66 }, t0);
+        double zMoving = (double)InvokeStatic(thermalType, "PickZone", zoneState, zNames, new System.Collections.Generic.List<double> { 92, 68.4 }, t0.AddSeconds(3));
+        double zCalm = (double)InvokeStatic(thermalType, "PickZone", zoneState, zNames, new System.Collections.Generic.List<double> { 92, 68.4 }, t0.AddMinutes(5));
+        var soloState = Field<object>(Activator.CreateInstance(thermalType, true), "zones");
+        double zSolo = (double)InvokeStatic(thermalType, "PickZone", soloState, new System.Collections.Generic.List<string> { "tz.thm0" }, new System.Collections.Generic.List<double> { 51 }, t0);
+        Check(zFirst == 92 && zMoving == 68.4 && zCalm == 68.4 && zSolo == 51, "Thermal: ACPI ignores a frozen zone once another zone moves; single zone kept");
+
+        // Exact CPU sensor: register math, CPU detection, task XML, embedded PawnIO modules
+        var readerType = asm.GetType("Tyg.CpuReader", true);
+        var sensorType = asm.GetType("Tyg.CpuSensor", true);
+        bool intelOk = (double)InvokeStatic(readerType, "IntelPackage", 0x88200000u, 100) == 68 && double.IsNaN((double)InvokeStatic(readerType, "IntelPackage", 0x00200000u, 100));
+        // 0x59800 raw: 68 C in 1/8 steps at bits 31:21; with range select it reads 49 lower
+        bool amdOk = (double)InvokeStatic(readerType, "AmdTctl", (uint)(544 << 21)) == 68 && (double)InvokeStatic(readerType, "AmdTctl", (uint)(544 << 21) | 0x80000u) == 19;
+        bool famOk = (int)InvokeStatic(readerType, "Family", "AMD64 Family 25 Model 80 Stepping 0") == 25 && (int)InvokeStatic(readerType, "Family", "Intel64 Family 6 Model 154 Stepping 3") == 6
+            && (double)InvokeStatic(readerType, "AmdOffset", "AMD Ryzen 7 1700X Eight-Core Processor") == -20 && (double)InvokeStatic(readerType, "AmdOffset", "AMD Ryzen 7 7840HS") == 0;
+        Check(intelOk && amdOk && famOk, "CpuSensor: Intel package, AMD Tctl and CPU family decode");
+        var smoother = Activator.CreateInstance(asm.GetType("Tyg.CpuSensor+Smoother", true), 4);
+        bool smoothOk = double.IsNaN((double)Invoke(smoother, "Add", double.NaN)) && (double)Invoke(smoother, "Add", 70.0) == 70 && (double)Invoke(smoother, "Add", 100.0) == 85
+            && (double)Invoke(smoother, "Add", double.NaN) == 85 && (double)Invoke(smoother, "Add", 70.0) == 80 && (double)Invoke(smoother, "Add", 70.0) == 77.5 && (double)Invoke(smoother, "Add", 70.0) == 77.5 && (double)Invoke(smoother, "Add", 70.0) == 70;
+        Check(smoothOk, "CpuSensor: helper averages bursty readings over its window");
+        var taskXml = new System.Xml.XmlDocument();
+        taskXml.LoadXml((string)InvokeStatic(sensorType, "TaskXml", "S-1-5-21-1-2-3-1001", @"C:\Program Files\Tyg\Tyg-sensor.exe"));
+        bool xmlOk = taskXml.InnerXml.Contains("<RunLevel>HighestAvailable</RunLevel>") && taskXml.InnerXml.Contains("<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>") && taskXml.InnerXml.Contains("--sensor");
+        Check(xmlOk, "CpuSensor: task XML is well formed, elevated, runs on battery");
+        bool resOk = true;
+        foreach (var res in new[] { "IntelMSR.bin", "AMDFamily17.bin" })
+            using (var st = asm.GetManifestResourceStream(res)) resOk &= st != null && st.Length > 1000;
+        Check(resOk, "CpuSensor: PawnIO modules embedded");
+        object[] sensorArgs = { double.NaN, 0 };
+        bool sensorRead = (bool)sensorType.GetMethod("TryRead").Invoke(null, sensorArgs);
+        Check(!sensorRead || ((double)sensorArgs[0] > 5 && (double)sensorArgs[0] < 125), "CpuSensor: reading without a helper fails quietly");
+
         var thermal = Activator.CreateInstance(thermalType, true);
         Invoke(thermal, "Sample", false);
         var deadline = DateTime.UtcNow.AddSeconds(8);

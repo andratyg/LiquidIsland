@@ -48,8 +48,11 @@ namespace Tyg
                 return false;
             }
             tempActive = true;
+            Thermal.Driver = settings.GetBool("temp.driver", false) && CpuSensor.Installed;
             if (nowUtc >= tempNextUtc)
             {
+                // Helper not publishing: start its task (it quits on its own once Tyg is gone)
+                if (Thermal.Driver && Thermal.DriverStatus < 0) CpuSensor.Kick();
                 tempNextUtc = nowUtc.AddSeconds(shown ? 3 : 10);
                 thermal.Sample(onAc || !hasBattery);
             }
@@ -120,6 +123,54 @@ namespace Tyg
                 sb.Append("GPU ").Append(Thermal.Format(thermal.GpuC)).Append(" (").Append(thermal.GpuFrom).Append(')');
             }
             return sb.ToString();
+        }
+
+        // Settings line for the exact CPU sensor
+        public string SensorTip()
+        {
+            if (!CpuSensor.Installed) return Lang.T("Baca sensor CPU langsung, seperti HWMonitor. Butuh izin Admin sekali dan driver PawnIO");
+            if (!settings.GetBool("temp.driver", false)) return Lang.T("Mati: memakai sensor ACPI Windows");
+            switch (Thermal.DriverStatus)
+            {
+                case CpuSensor.StOk: return Lang.T("Aktif: dibaca langsung dari CPU");
+                case CpuSensor.StNoDriver: return Lang.T("Driver PawnIO belum aktif. Mulai ulang laptop atau pasang lagi");
+                case CpuSensor.StUnsupported: return Lang.T("CPU ini belum didukung");
+                case CpuSensor.StDenied: return Lang.T("Akun ini tidak punya izin Admin");
+                case CpuSensor.StReadFailed: return Lang.T("Sensor CPU tidak menjawab");
+                default: return Lang.T("Menyalakan sensor...");
+            }
+        }
+
+        bool sensorBusy;
+
+        // One UAC: driver if missing, the Admin task, then the first read
+        public void SetupSensor(bool install, Action done)
+        {
+            if (sensorBusy) return;
+            sensorBusy = true;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                int rc = CpuSensor.RunSetup(install);
+                BeginInvoke(new Action(delegate
+                {
+                    sensorBusy = false;
+                    bool ok = rc == 0 || rc == 3;
+                    if (ok) SetFlag("temp.driver", install);
+                    Thermal.DriverStatus = -1;
+                    tempNextUtc = DateTime.MinValue;
+                    if (rc != 1223)
+                    {
+                        var t = ShowToast(View.Info, 5, 2, false, true);
+                        if (t != null)
+                        {
+                            t.Glyph = ok ? IcoCheck : IcoAlert;
+                            t.Title = !ok ? Lang.T("Sensor CPU gagal dipasang") : install ? Lang.T("Sensor CPU terpasang") : Lang.T("Sensor CPU dihapus");
+                            t.Detail = rc == 3 ? Lang.T("Mulai ulang laptop agar driver aktif") : ok ? "" : Lang.F("Kode {0}. Detail ada di log Tyg", rc);
+                        }
+                    }
+                    if (done != null) done();
+                }));
+            });
         }
 
         // Color for a figure: warm 10 under the limit, hot at it

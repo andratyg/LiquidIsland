@@ -1439,6 +1439,13 @@ namespace Tyg
                         cap(Lang.T("Suhu laptop"));
                         bool tempWarn = settings.GetBool("temp.warn", true);
                         add(Row(Lang.T("Peringatan panas berlebih"), island.TempTip(), Switch("temp.warn", true, v => { island.SetFlag("temp.warn", v); Relayout(); })));
+                        if (CpuSensor.Installed)
+                        {
+                            add(Row(Lang.T("Sensor CPU akurat"), island.SensorTip(), Switch("temp.driver", false, v => { island.SetFlag("temp.driver", v); Relayout(); })));
+                            add(Row(Lang.T("Hapus sensor CPU"), Lang.T("Menghapus tugas Admin dan salinan Tyg di Program Files. Driver PawnIO tetap terpasang"),
+                                Button(Lang.T("Hapus"), false, delegate { island.SetupSensor(false, delegate { if (!IsDisposed) Relayout(); }); })));
+                        }
+                        else add(Row(Lang.T("Sensor CPU akurat"), island.SensorTip(), Button(Lang.T("Pasang"), false, delegate { island.SetupSensor(true, delegate { if (!IsDisposed) Relayout(); }); })));
                         add(Row(Lang.T("Satuan suhu"), null, Seg(new[] { "°C", "°F" }, settings.Get("temp.unit", "c") == "f" ? 1 : 0, i => { Thermal.Fahrenheit = i == 1; island.SetChoice("temp.unit", i == 1 ? "f" : "c"); Relayout(); })));
                         var tempLimit = Slider(70, 95, 1, settings.GetInt("temp.limit", 85), v => Thermal.Format(v), v => { settings.Set("temp.limit", v); settings.Save(); });
                         tempLimit.Enabled = tempWarn;
