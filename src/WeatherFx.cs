@@ -9,8 +9,9 @@ namespace Tyg
     // island.weatherfx: the city's weather moving softly behind the idle island
     partial class Island
     {
-        // Falling things need more frames than drifting light
-        const float WeatherFastFps = 12, WeatherSlowFps = 6;
+        // Falling weather moves at 12 fps; calm skies are one still frame, since each
+        // frame repaints the whole pill and keeps the laptop from idling
+        const float WeatherFastFps = 12;
         WeatherKind weatherFxLogged;
 
         // Open-Meteo WMO code to the effect drawn
@@ -27,12 +28,12 @@ namespace Tyg
             return WeatherKind.Cloudy;
         }
 
-        // 0 = drawn once and held still: reduced motion, battery saver, pointer on the island,
-        // or the island not on screen
-        internal static float WeatherFxFps(WeatherKind kind, bool reduced, bool saver, bool pointer, bool hidden)
+        // 0 = drawn once and held still: calm weather, reduced motion, on battery, pointer on
+        // the island, or the island not on screen
+        internal static float WeatherFxFps(WeatherKind kind, bool reduced, bool battery, bool pointer, bool hidden)
         {
-            if (kind == WeatherKind.None || reduced || saver || pointer || hidden) return 0;
-            return kind == WeatherKind.Rain || kind == WeatherKind.Drizzle || kind == WeatherKind.Snow || kind == WeatherKind.Storm ? WeatherFastFps : WeatherSlowFps;
+            if (kind == WeatherKind.None || reduced || battery || pointer || hidden) return 0;
+            return kind == WeatherKind.Rain || kind == WeatherKind.Drizzle || kind == WeatherKind.Snow || kind == WeatherKind.Storm ? WeatherFastFps : 0;
         }
 
         // Fixed pseudo-random 0..1 per particle and salt, so frames need no stored state
@@ -71,6 +72,13 @@ namespace Tyg
             return Native.GetSystemPowerStatus(out ps) && ps.SystemStatusFlag == 1;
         }
 
+        // Unplugged (ACLineStatus 0), or battery saver on
+        static bool OnBattery()
+        {
+            Native.SYSTEM_POWER_STATUS ps;
+            return Native.GetSystemPowerStatus(out ps) && (ps.ACLineStatus == 0 || ps.SystemStatusFlag == 1);
+        }
+
         // First thing on the idle pill, so the eyes and their live areas draw over it
         void DrawWeatherFx(float w, float h)
         {
@@ -81,7 +89,7 @@ namespace Tyg
                 Log.Write("weatherfx: " + kind);
             }
             if (kind == WeatherKind.None) return;
-            float fps = WeatherFxFps(kind, Anim.Reduced, BatterySaver(), pointerOver, fullscreen || hiddenByUser || dormant);
+            float fps = WeatherFxFps(kind, Anim.Reduced, OnBattery(), pointerOver, fullscreen || hiddenByUser || dormant);
             int hour = DateTime.Now.Hour;
             bool night = hour < 6 || hour >= 18;
             LiveRect(new RectangleF(0, 0, w, h), fps, now => PaintWeather(kind, night, w, h, (now - DateTime.MinValue).TotalSeconds % 3600));

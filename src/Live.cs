@@ -19,6 +19,8 @@ namespace Tyg
         public PixelOffsetMode Offset;
         public TextRenderingHint TextHint;
         public double Period, Slack, Due, Wait;
+        // Polled slots: rate read again at each poll
+        public Func<float> Pace;
         public Action<DateTime> Draw;
         public Func<DateTime, double> Next;
         // Optional: polled at fps, redraw on change
@@ -51,6 +53,14 @@ namespace Tyg
         // Draws now, then alone at fps
         void LiveRect(RectangleF local, float fps, Action<DateTime> draw) { LiveRect(local, fps, null, draw); }
 
+        // Polls sig at a rate that may change between polls
+        void LiveRect(RectangleF local, Func<float> fps, Func<int> sig, Action<DateTime> draw)
+        {
+            float f = fps();
+            if (f <= 0 || !inRender || inSlot) { draw(frameNow); return; }
+            Declare(local, 1.0 / f, draw, null, sig, fps);
+        }
+
         // Polls sig at fps, redraws on change
         void LiveRect(RectangleF local, float fps, Func<int> sig, Action<DateTime> draw)
         {
@@ -65,7 +75,7 @@ namespace Tyg
             Declare(local, 0, null, draw, null);
         }
 
-        void Declare(RectangleF local, double period, Action<DateTime> draw, Func<DateTime, double> next, Func<int> sig)
+        void Declare(RectangleF local, double period, Action<DateTime> draw, Func<DateTime, double> next, Func<int> sig, Func<float> pace = null)
         {
             int placed = liveRecord ? Place(local) : -1;
             if (placed > 0)
@@ -75,6 +85,7 @@ namespace Tyg
                 s.Draw = draw;
                 s.Next = next;
                 s.Sig = sig;
+                s.Pace = pace;
                 return;
             }
             if (placed == 0) return;
@@ -175,7 +186,7 @@ namespace Tyg
                 var s = slots[i];
                 s.Hot = s.Due > 0 && s.Due - t <= s.Slack;
                 // Unchanged picture: skip, poll again later
-                if (s.Hot && s.Sig != null && s.Sig() == s.LastSig) { s.Hot = false; s.Due = t + s.Period * livePower; }
+                if (s.Hot && s.Sig != null && s.Sig() == s.LastSig) { s.Hot = false; s.Due = t + PaceOf(s) * livePower; }
                 if (s.Hot) hot++;
             }
             if (hot == 0) return;
@@ -241,7 +252,7 @@ namespace Tyg
             bool keepHits = hitsOn;
             hitsOn = false;
             inSlot = true;
-            double wait = s.Period;
+            double wait = PaceOf(s);
             try
             {
                 if (s.Draw != null) s.Draw(now);
@@ -437,6 +448,26 @@ namespace Tyg
                 for (int i = 0; i < slotCount; i++) if (slots[i].Due > 0) due = Math.Min(due, slots[i].Due - slots[i].Slack);
                 if (due - clock.Elapsed.TotalSeconds < 0.002 || Native.DwmFlush() != 0) return;
             }
+        }
+
+        readonly VBlank.Sleeper dueSleep = new VBlank.Sleeper();
+
+        // Sleep until the next live area is due; the vblank worker rests meanwhile
+        bool SleepToDue()
+        {
+            double due = double.MaxValue;
+            for (int i = 0; i < slotCount; i++) if (slots[i].Due > 0) due = Math.Min(due, slots[i].Due - slots[i].Slack);
+            if (due == double.MaxValue) return false;
+            double gap = Math.Min(0.05, due - clock.Elapsed.TotalSeconds);
+            vblank.Rest();
+            return gap < 0.001 || dueSleep.Sleep(gap);
+        }
+
+        static double PaceOf(LiveSlot s)
+        {
+            if (s.Pace == null) return s.Period;
+            float f = s.Pace();
+            return f > 0 ? 1.0 / f : s.Period;
         }
 
         bool LiveDue()

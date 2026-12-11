@@ -1918,9 +1918,9 @@ static class VerifyAll
         Func<string, bool, bool, bool, bool, float> fps = (k, reduced, saver, pointer, hidden) =>
             (float)InvokeStatic(t, "WeatherFxFps", Enum.Parse(kindType, k), reduced, saver, pointer, hidden);
         Check(fps("Rain", false, false, false, false) > 0 && fps("Rain", false, false, false, false) <= 20, "WeatherFx: rain moves at 20 fps or less");
-        Check(fps("Clear", false, false, false, false) < fps("Rain", false, false, false, false), "WeatherFx: drifting light runs slower than rain");
+        Check(fps("Clear", false, false, false, false) == 0 && fps("Cloudy", false, false, false, false) == 0 && fps("Fog", false, false, false, false) == 0, "WeatherFx: calm weather is one still frame");
         Check(fps("Rain", true, false, false, false) == 0, "WeatherFx: reduced motion holds it still");
-        Check(fps("Rain", false, true, false, false) == 0, "WeatherFx: battery saver holds it still");
+        Check(fps("Rain", false, true, false, false) == 0, "WeatherFx: on battery holds it still");
         Check(fps("Rain", false, false, true, false) == 0, "WeatherFx: pointer on the island holds it still");
         Check(fps("Rain", false, false, false, true) == 0, "WeatherFx: fullscreen, hidden or locked holds it still");
 

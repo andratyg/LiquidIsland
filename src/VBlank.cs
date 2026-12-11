@@ -132,6 +132,35 @@ namespace Tyg
             }
         }
 
+        // One precise wake instead of one per refresh. A WinForms timer rounds 33 ms up to 47,
+        // so 30 fps areas used to wait on every vsync; this sleeps once, and any message ends it.
+        internal sealed class Sleeper
+        {
+            [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateWaitableTimerExW(IntPtr attrs, string name, uint flags, uint access);
+            [DllImport("kernel32.dll")] static extern bool SetWaitableTimer(IntPtr timer, ref long due, int period, IntPtr routine, IntPtr arg, bool resume);
+            [DllImport("user32.dll")] static extern uint MsgWaitForMultipleObjectsEx(uint count, IntPtr[] handles, uint ms, uint wake, uint flags);
+
+            const uint HighResolution = 0x2, AllAccess = 0x1F0003, QsAllInput = 0x04FF, InputAvailable = 0x4;
+            readonly IntPtr[] handle = new IntPtr[1];
+            bool tried;
+
+            // False when the system has no high-resolution timer (before Windows 10 1803)
+            public bool Sleep(double seconds)
+            {
+                if (!tried)
+                {
+                    tried = true;
+                    handle[0] = CreateWaitableTimerExW(IntPtr.Zero, null, HighResolution, AllAccess);
+                }
+                if (handle[0] == IntPtr.Zero) return false;
+                long due = -(long)(seconds * 1e7);
+                if (due >= 0) return true;
+                if (!SetWaitableTimer(handle[0], ref due, 0, IntPtr.Zero, IntPtr.Zero, false)) return false;
+                MsgWaitForMultipleObjectsEx(1, handle, (uint)Math.Ceiling(seconds * 1000) + 20, QsAllInput, InputAvailable);
+                return true;
+            }
+        }
+
         static void Open(string name, out uint adapter, out uint source)
         {
             adapter = 0;
