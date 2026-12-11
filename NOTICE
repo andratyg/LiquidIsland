@@ -39,3 +39,13 @@ Official releases are built by GitHub Actions in andratyg/LiquidIsland and
 published only at https://github.com/andratyg/LiquidIsland/releases. Each
 release lists the SHA-256 of Tyg.exe. Settings > Tentang shows whether the
 running copy is an official build.
+
+Third-party components
+----------------------
+src/pawnio/IntelMSR.bin and src/pawnio/AMDFamily17.bin are signed modules from
+PawnIO.Modules 0.2.12 by namazso (https://github.com/namazso/PawnIO.Modules),
+licensed under the GNU Lesser General Public License version 2.1 or later
+(see src/pawnio/COPYING). They are embedded unmodified in Tyg.exe and loaded
+into the PawnIO driver only when the user turns on the exact CPU sensor. The
+PawnIO driver itself is not shipped with Tyg: its official, signed installer
+is downloaded from https://github.com/namazso/PawnIO.Setup at that moment.

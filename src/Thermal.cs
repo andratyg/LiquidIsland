@@ -40,6 +40,10 @@ namespace Tyg
         int pending;
         volatile bool disposed;
 
+        // Read the elevated CPU sensor helper first; status of its last answer (-1: not running)
+        public static volatile bool Driver;
+        public static int DriverStatus = -1;
+
         // NaN while unknown; Celsius
         public double CpuC = double.NaN, GpuC = double.NaN;
         public string CpuFrom = "", GpuFrom = "";
@@ -86,10 +90,19 @@ namespace Tyg
             double cpu = double.NaN, gpu = double.NaN;
             string cpuFrom = "", gpuFrom = "";
 
+            // 0. Tyg's own elevated sensor helper: the CPU's digital sensor, like HWMonitor shows
+            if (Driver)
+            {
+                double c;
+                if (CpuSensor.TryRead(out c, out DriverStatus)) { cpu = c; cpuFrom = "PawnIO"; }
+            }
+            else DriverStatus = -1;
+
             // 1. A hardware monitor the user already runs knows the real sensors
             if (now >= wmiRetryUtc)
             {
-                if (!ReadWmi(ref cpu, ref gpu))
+                double wcpu = double.NaN;
+                if (!ReadWmi(ref wcpu, ref gpu))
                 {
                     wmiNs = null;
                     wmiRetryUtc = now.AddSeconds(60);
@@ -97,7 +110,7 @@ namespace Tyg
                 else
                 {
                     string src = wmiNs.EndsWith("LibreHardwareMonitor", StringComparison.Ordinal) ? "LibreHardwareMonitor" : "OpenHardwareMonitor";
-                    if (!double.IsNaN(cpu)) cpuFrom = src;
+                    if (double.IsNaN(cpu) && !double.IsNaN(wcpu)) { cpu = wcpu; cpuFrom = src; }
                     if (!double.IsNaN(gpu)) gpuFrom = src;
                 }
             }
@@ -153,20 +166,49 @@ namespace Tyg
             {
                 if (PdhGetFormattedCounterArray(pdhCounter, PDH_FMT_DOUBLE, ref size, ref count, buf) != 0) return double.NaN;
                 int stride = Marshal.SizeOf(typeof(PdhItemDouble));
-                double best = double.NaN;
+                var names = new List<string>();
+                var temps = new List<double>();
                 for (int i = 0; i < (int)count; i++)
                 {
                     var item = (PdhItemDouble)Marshal.PtrToStructure(new IntPtr(buf.ToInt64() + (long)i * stride), typeof(PdhItemDouble));
                     if (item.CStatus != 0 || item.Value <= 0) continue;
                     double c = (precise ? item.Value / 10.0 : item.Value) - 273.15;
-                    if (Sane(c) && (double.IsNaN(best) || c > best)) best = c;
+                    if (!Sane(c)) continue;
+                    names.Add(item.Name != IntPtr.Zero ? Marshal.PtrToStringUni(item.Name) ?? i.ToString() : i.ToString());
+                    temps.Add(c);
                 }
-                return best;
+                return PickZone(zones, names, temps, DateTime.UtcNow);
             }
             finally { Marshal.FreeHGlobal(buf); }
         }
 
         bool precise;
+
+        // Per-zone history: some firmware (MSI among others) leaves a zone frozen at an old peak or a fixed figure
+        sealed class Zone { public double Last; public DateTime SeenUtc, ChangedUtc; }
+        readonly Dictionary<string, Zone> zones = new Dictionary<string, Zone>(StringComparer.OrdinalIgnoreCase);
+
+        // A zone that has not moved for this long while another zone has is treated as stale
+        static readonly TimeSpan ZoneStale = TimeSpan.FromSeconds(90);
+
+        // Hottest zone that still moves; all zones when none has moved yet (single-zone laptops, or the first 90 s)
+        static double PickZone(Dictionary<string, Zone> state, IList<string> names, IList<double> temps, DateTime now)
+        {
+            double liveBest = double.NaN, movedBest = double.NaN, anyBest = double.NaN;
+            for (int i = 0; i < names.Count; i++)
+            {
+                double c = temps[i];
+                Zone z;
+                if (!state.TryGetValue(names[i], out z)) { z = new Zone { Last = c, SeenUtc = now, ChangedUtc = now }; state[names[i]] = z; }
+                else if (Math.Abs(c - z.Last) >= 0.05) { z.Last = c; z.ChangedUtc = now; }
+                if (double.IsNaN(anyBest) || c > anyBest) anyBest = c;
+                bool moved = z.ChangedUtc > z.SeenUtc;
+                if (moved && (double.IsNaN(movedBest) || c > movedBest)) movedBest = c;
+                if (moved && now - z.ChangedUtc < ZoneStale && (double.IsNaN(liveBest) || c > liveBest)) liveBest = c;
+            }
+            // Moving now, else ever moved (a calm spell), else nothing to tell them apart
+            return !double.IsNaN(liveBest) ? liveBest : !double.IsNaN(movedBest) ? movedBest : anyBest;
+        }
 
         void ClosePdh()
         {
@@ -304,6 +346,8 @@ namespace Tyg
                 {
                     ClosePdh();
                     CloseNvml();
+                    zones.Clear();
+                    CpuSensor.Close();
                     nvTried = false;
                     wmiNs = null;
                     wmiRetryUtc = DateTime.MinValue;
@@ -316,7 +360,7 @@ namespace Tyg
         {
             disposed = true;
             if (!System.Threading.Monitor.TryEnter(gate, 500)) return;
-            try { ClosePdh(); CloseNvml(); }
+            try { ClosePdh(); CloseNvml(); CpuSensor.Close(); }
             finally { System.Threading.Monitor.Exit(gate); }
         }
 
