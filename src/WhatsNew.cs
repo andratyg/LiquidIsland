@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.1.1",
+                Items = new[]
+                {
+                    new[] { "Suhu CPU lebih akurat", "Suhu dari sensor ACPI kini mengabaikan zona yang angkanya nyangkut, yang di sebagian laptop membuat suhu tampak 20 derajat lebih tinggi. Untuk angka yang sama dengan HWMonitor, nyalakan Sensor CPU akurat di Pengaturan > Sistem > Suhu laptop: cukup izin Admin sekali, lalu Tyg membaca sensor CPU langsung lewat driver PawnIO.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.1.0",
                 Items = new[]
                 {

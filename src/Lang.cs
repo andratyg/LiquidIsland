@@ -1861,6 +1861,8 @@ namespace Tyg
             { "Jarak dari atas", "Distance from the top" },
             { "Jarak island bisa diatur", "Island distance you can set" },
             { "Dengarkan terus dihapus", "Always listening removed" },
+            { "Suhu CPU lebih akurat", "Exact CPU temperature" },
+            { "Suhu dari sensor ACPI kini mengabaikan zona yang angkanya nyangkut, yang di sebagian laptop membuat suhu tampak 20 derajat lebih tinggi. Untuk angka yang sama dengan HWMonitor, nyalakan Sensor CPU akurat di Pengaturan > Sistem > Suhu laptop: cukup izin Admin sekali, lalu Tyg membaca sensor CPU langsung lewat driver PawnIO.", "Temperature from the ACPI sensor now ignores zones stuck at an old value, which on some laptops made it read 20 degrees too high. For the same figure as HWMonitor, turn on Exact CPU sensor in Settings > System > Laptop temperature: one Admin approval, then Tyg reads the CPU sensor directly through the PawnIO driver." },
             { "Halaman pengaturan Mata", "Eyes settings page" },
             { "Semua pengaturan mata kini berkumpul di Pengaturan > Dynamic Island > Mata: pratinjau hidup dengan 12 tombol ekspresi, gaya baru Titik dan Piksel, warna, ukuran, jarak, tidur dengan zzz saat ditinggal, serta ikut irama musik di mode Mini.", "All eye settings now live in Settings > Dynamic Island > Eyes: a live preview with 12 expression buttons, new Dot and Pixel styles, color, size, spacing, sleeping with zzz when idle, and music bounce in Mini mode." },
             { "Stempel build resmi dan cek pembaruan", "Official build stamp and update checks" },
