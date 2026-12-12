@@ -66,6 +66,16 @@ namespace Tyg
             return IntPtr.Zero;
         }
 
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, int flags, int timeoutMs, out IntPtr result);
+
+        // SHAppBarMessage waits on Explorer with no time limit; ask first whether it answers at all
+        static bool Answers(IntPtr bar)
+        {
+            IntPtr r;
+            // WM_NULL, SMTO_BLOCK | SMTO_ABORTIFHUNG
+            return SendMessageTimeout(bar, 0, IntPtr.Zero, IntPtr.Zero, 0x0001 | 0x0002, 250, out r) != IntPtr.Zero;
+        }
+
         static int GetState(IntPtr bar)
         {
             var abd = new Native.APPBARDATA { cbSize = Marshal.SizeOf(typeof(Native.APPBARDATA)), hWnd = bar };
@@ -83,7 +93,8 @@ namespace Tyg
         {
             monitor = dockMonitor;
             IntPtr main = ExplorerBar();
-            if (main == IntPtr.Zero) return;
+            // Busy Explorer: the next Guard tick tries again
+            if (main == IntPtr.Zero || !Answers(main)) return;
             if (!s.GetBool("dockbar.taskbar.hidden", false))
             {
                 s.Set("dockbar.taskbar.state", GetState(main));
@@ -129,6 +140,8 @@ namespace Tyg
         {
             IntPtr main = ExplorerBar();
             if (main == IntPtr.Zero) return false;
+            // Explorer busy or hung (often right after waking): skip this second rather than wait on it
+            if (!Answers(main)) return false;
             string why = null;
             if (hook == IntPtr.Zero || main != watchedMain) why = "explorer changed";
             else if (dockMonitor != monitor) why = "screen changed";
