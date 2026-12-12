@@ -797,6 +797,13 @@ static class VerifyAll
               "Win+X: Hibernate shows only when hibernation is on and ticked in Power Options (policy wins)");
         bool live = (bool)power.GetProperty("ShowsHibernate").GetValue(null, null);
         Check(true, "Win+X: hibernate check reads this PC without error");
+        // Taskbar guard asks Explorer with a time limit before SHAppBarMessage, which has none
+        var taskbarType = asm.GetType("Tyg.Taskbar", true);
+        var bar = (IntPtr)InvokeStatic(taskbarType, "ExplorerBar");
+        var answerWatch = System.Diagnostics.Stopwatch.StartNew();
+        bool answers = bar == IntPtr.Zero || (bool)InvokeStatic(taskbarType, "Answers", bar);
+        bool deadAnswers = (bool)InvokeStatic(taskbarType, "Answers", new IntPtr(0x7FFFFFF0));
+        Check(answers && !deadAnswers && answerWatch.ElapsedMilliseconds < 1000, "Taskbar: Explorer responsiveness check is bounded and rejects a dead window");
         Console.WriteLine("  hibernate in power menu here: " + live);
 
         var keys = asm.GetType("Tyg.MenuKeys", true);

@@ -23,13 +23,23 @@ namespace Tyg
         [DllImport("powrprof.dll")] static extern byte IsPwrHibernateAllowed();
 
         public static void Lock() { LockWorkStation(); }
-        public static void Sleep() { SetSuspendState(false, false, false); }
+        public static void Sleep() { Off(delegate { SetSuspendState(false, false, false); }, "sleep"); }
         public static void SignOut() { ExitWindowsEx(0, 0); }
         public static void Restart() { Run("/r /t 0"); }
         public static void ShutDown() { Run("/s /t 0"); }
 
         // Refused by the call: shutdown.exe tries once more
-        public static void Hibernate() { if (!SetSuspendState(true, false, false)) Run("/h"); }
+        public static void Hibernate() { Off(delegate { if (!SetSuspendState(true, false, false)) Run("/h"); }, "hibernate"); }
+
+        // SetSuspendState returns only after the laptop wakes; on the UI thread that read as a hang
+        static void Off(Action suspend, string what)
+        {
+            new System.Threading.Thread(delegate ()
+            {
+                try { suspend(); }
+                catch (Exception ex) { Log.Write("power " + what + ": " + ex.Message); }
+            }) { IsBackground = true, Name = "Tyg power" }.Start();
+        }
 
         // As in the Windows power menu: hibernation turned on, and Hibernate ticked in
         // Power Options (a policy wins over the tick)
