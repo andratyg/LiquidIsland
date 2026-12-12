@@ -86,7 +86,7 @@ namespace Tyg
         }
 
         // Daily release check; never downloads anything
-        public const string AppVersion = "3.1.1";
+        public const string AppVersion = "3.1.2";
         string newVersion, newUrl;
         bool newRebuild, checking, checkFailed, checkRateLimited;
         DateTime checkedUtc, checkResetUtc;
