@@ -20,6 +20,16 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.1.2",
+                Items = new[]
+                {
+                    new[] { "Mata lebih ekspresif", "Mata kini punya alis saat sedih atau cemas, pipi merona saat senang, spiral saat pusing, napas pelan saat diam, dan zzz yang melayang saat tidur. Goyang ikut musik juga tampil di island diam dan Beranda.", "" },
+                    new[] { "Kaca dan cuaca lebih hidup", "Kaca berkilau mengikuti kursor dan membiaskan latar di tepinya. Cahaya pesan baru berbentuk komet. Hujan berlapis, badai berkilat, dan bintang berkelip di malam cerah.", "" },
+                    new[] { "Tyg tidak lagi tertutup karena galat di latar", "Alamat AI kustom yang salah atau balasan server yang rusak kini muncul sebagai pesan biasa, bukan menutup Tyg. Setelah pindah port, hook Claude Code untuk port lama ikut dibersihkan.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.1.1",
                 Items = new[]
                 {
