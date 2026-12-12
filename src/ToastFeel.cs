@@ -68,7 +68,18 @@ namespace Tyg
             var item = toast.Data as NotifItem;
             var brand = v == View.Notif ? BrandInk(item) : Color.Empty;
             var ink = brand.IsEmpty ? p.T.Faint : brand;
-            LiveRect(area, 6, () => (int)(ToastLeft() * full * scale), t => p.FillRound(new RectangleF(area.X, area.Y, Math.Max(2, full * ToastLeft()), 2), 1, Ink.A(ink, 0.7f)));
+            LiveRect(area, 15, () => (int)(ToastLeft() * full * scale), t =>
+            {
+                float frac = ToastLeft();
+                float bw = Math.Max(2f, full * frac);
+                p.FillRound(area, 1, Ink.A(ink, 0.16f));
+                p.FillRound(new RectangleF(area.X, area.Y, bw, 2), 1, Ink.A(ink, 0.72f));
+                if (bw > 6f)
+                {
+                    float tip = Math.Min(10f, bw * 0.25f);
+                    p.FillRound(new RectangleF(area.X + bw - tip, area.Y, tip, 2), 1, Ink.A(Ink.Mix(ink, Color.White, 0.45f), 0.9f));
+                }
+            });
         }
 
         // Down on a toast: maybe the start of a swipe

@@ -12,6 +12,10 @@ namespace Tyg
         // Falling weather moves at 12 fps; calm skies are one still frame, since each
         // frame repaints the whole pill and keeps the laptop from idling
         const float WeatherFastFps = 12;
+        // Reusable UI-thread GDI+ tools (0 per-frame Brush/Pen allocations)
+        static readonly SolidBrush wxBrush = new SolidBrush(Color.White);
+        static readonly Pen wxPen = new Pen(Color.White, 1f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        static readonly PointF[] wxBolt = new PointF[4];
         WeatherKind weatherFxLogged;
 
         // Open-Meteo WMO code to the effect drawn
@@ -126,7 +130,7 @@ namespace Tyg
             Bitmap b;
             long key = ((long)c.ToArgb() << 32) ^ ((long)pw << 16) ^ ph;
             if (blobs.TryGetValue(key, out b)) return b;
-            // Theme, scale and window size changes leave old ones behind
+            // Keep original cap (48) so cached blobs stay light in RAM
             if (blobs.Count >= 48)
             {
                 foreach (var old in blobs.Values) old.Dispose();
@@ -173,12 +177,25 @@ namespace Tyg
             {
                 case WeatherKind.Clear:
                     {
-                        // Slow warm light in the corner, cool moonlight at night
-                        // Eight steps of brightness: few blobs to keep
-                        float breathe = (float)Math.Round((0.5f + 0.5f * (float)Math.Sin(t * 2 * Math.PI / 6)) * 7) / 7f;
+                        // Slow warm light in the corner, cool moonlight and twinkling stars at night
+                        // 16 brightness steps: 2x smoother than 8 while fitting comfortably inside the 48-blob cache
+                        float breathe = (float)Math.Round((0.5f + 0.5f * (float)Math.Sin(t * 2 * Math.PI / 6)) * 15) / 15f;
                         var c = night ? Color.FromArgb(255, 170, 195, 255) : Color.FromArgb(255, 255, 190, 90);
-                        float r = h * (1.5f + 0.15f * breathe);
-                        Glow(g, new PointF(h * 0.6f, h * 0.1f), r, Color.FromArgb((int)((40 + 24 * breathe) * dim), c));
+                        float r = h * (1.5f + 0.16f * breathe);
+                        Glow(g, new PointF(h * 0.6f, h * 0.1f), r, Color.FromArgb((int)((38 + 26 * breathe) * dim), c));
+                        if (night)
+                        {
+                            for (int i = 0; i < 5; i++)
+                            {
+                                float sx = w * (0.14f + 0.72f * Hash01(i, 31));
+                                float sy = h * (0.20f + 0.60f * Hash01(i, 37));
+                                float tw = 0.5f + 0.5f * (float)Math.Sin(t * (1.4 + Hash01(i, 41) * 1.4) + i * 2.1);
+                                float sr = 0.55f + 0.50f * Hash01(i, 43) * (0.7f + 0.3f * tw);
+                                int sa = (int)((28 + 74 * tw) * dim);
+                                wxBrush.Color = Color.FromArgb(sa, 210, 226, 255);
+                                g.FillEllipse(wxBrush, sx - sr, sy - sr, sr * 2, sr * 2);
+                            }
+                        }
                         break;
                     }
                 case WeatherKind.Cloudy:
@@ -208,36 +225,72 @@ namespace Tyg
                 case WeatherKind.Rain:
                 case WeatherKind.Storm:
                     {
-                        int n = kind == WeatherKind.Drizzle ? 8 : 16;
-                        float len = kind == WeatherKind.Drizzle ? 4 : 7;
-                        using (var pen = new Pen(Color.FromArgb((int)(60 * dim), ink), 1f))
+                        bool drizzle = kind == WeatherKind.Drizzle;
+                        int farN = drizzle ? 5 : 10, nearN = drizzle ? 5 : 10;
+                        float farLen = drizzle ? 3f : 4.8f, nearLen = drizzle ? 4.8f : 7.8f;
+                        float drift = kind == WeatherKind.Storm ? -0.34f : -0.25f;
+                        // Background parallax layer: slower and softer
+                        wxPen.Color = Color.FromArgb((int)(30 * dim), ink);
+                        wxPen.Width = 0.85f;
+                        for (int i = 0; i < farN; i++)
                         {
-                            pen.StartCap = pen.EndCap = LineCap.Round;
-                            for (int i = 0; i < n; i++)
-                            {
-                                var d = Fall(i, t, w, h, 70, -0.25f);
-                                g.DrawLine(pen, d.X, d.Y, d.X + len * 0.25f, d.Y - len);
-                            }
+                            var d = Fall(i + 40, t, w, h, drizzle ? 42 : 52, drift);
+                            g.DrawLine(wxPen, d.X, d.Y, d.X - farLen * drift, d.Y - farLen);
+                        }
+                        // Foreground layer: faster and crisper
+                        wxPen.Color = Color.FromArgb((int)(68 * dim), ink);
+                        wxPen.Width = 1.05f;
+                        for (int i = 0; i < nearN; i++)
+                        {
+                            var d = Fall(i, t, w, h, drizzle ? 62 : 82, drift);
+                            g.DrawLine(wxPen, d.X, d.Y, d.X - nearLen * drift, d.Y - nearLen);
                         }
                         if (kind == WeatherKind.Storm)
                         {
-                            // A short flash every 7 s or so
+                            // Localized double-flicker cloud flash and faint jagged bolt every ~7.3 s
+                            int cycle = (int)(t / 7.3);
                             double phase = t % 7.3;
-                            if (phase < 0.14)
-                                using (var flash = new SolidBrush(Color.FromArgb((int)(40 * dim * (1 - phase / 0.14)), 255, 255, 255)))
-                                    g.FillRectangle(flash, 0, 0, w, h);
+                            float pulse = phase < 0.09 ? 1f - (float)(phase / 0.09)
+                                        : phase >= 0.15 && phase < 0.29 ? (1f - (float)((phase - 0.15) / 0.14)) * 0.72f
+                                        : 0f;
+                            if (pulse > 0.02f)
+                            {
+                                float bx = w * (0.20f + 0.60f * Hash01(cycle, 53));
+                                float qPulse = (float)Math.Round(pulse * 7f) / 7f;
+                                if (qPulse > 0)
+                                    Glow(g, new PointF(bx, h * 0.15f), h * 1.45f, Color.FromArgb((int)(64 * dim * qPulse), 220, 232, 255));
+                                if (phase < 0.10 || (phase >= 0.15 && phase < 0.22))
+                                {
+                                    float dir = Hash01(cycle, 59) > 0.5f ? 1f : -1f;
+                                    wxBolt[0] = new PointF(bx, 1f);
+                                    wxBolt[1] = new PointF(bx + dir * 3.5f, h * 0.34f);
+                                    wxBolt[2] = new PointF(bx - dir * 1.2f, h * 0.42f);
+                                    wxBolt[3] = new PointF(bx + dir * 4.2f, h * 0.84f);
+                                    wxPen.Color = Color.FromArgb((int)(120 * dim * pulse), 240, 246, 255);
+                                    wxPen.Width = 1.15f;
+                                    g.DrawLines(wxPen, wxBolt);
+                                }
+                            }
                         }
                         break;
                     }
                 case WeatherKind.Snow:
-                    using (var flake = new SolidBrush(Color.FromArgb((int)(110 * dim), ink)))
-                        for (int i = 0; i < 12; i++)
-                        {
-                            var d = Fall(i, t, w, h, 9, 0);
-                            float sway = (float)Math.Sin(t * 1.3 + i) * 3;
-                            float r = 0.8f + 0.8f * Hash01(i, 4);
-                            g.FillEllipse(flake, d.X + sway - r, d.Y - r, r * 2, r * 2);
-                        }
+                    wxBrush.Color = Color.FromArgb((int)(55 * dim), ink);
+                    for (int i = 0; i < 7; i++)
+                    {
+                        var d = Fall(i + 24, t, w, h, 6, 0);
+                        float sway = (float)Math.Sin(t * 0.95 + i * 1.7) * 2.2f;
+                        float r = 0.55f + 0.4f * Hash01(i, 19);
+                        g.FillEllipse(wxBrush, d.X + sway - r, d.Y - r, r * 2, r * 2);
+                    }
+                    wxBrush.Color = Color.FromArgb((int)(120 * dim), ink);
+                    for (int i = 0; i < 10; i++)
+                    {
+                        var d = Fall(i, t, w, h, 10.5f, 0);
+                        float sway = (float)Math.Sin(t * 1.35 + i) * 3.2f;
+                        float r = 0.85f + 0.85f * Hash01(i, 4);
+                        g.FillEllipse(wxBrush, d.X + sway - r, d.Y - r, r * 2, r * 2);
+                    }
                     break;
             }
         }

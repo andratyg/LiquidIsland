@@ -294,8 +294,19 @@ namespace Tyg
                 float dy, a = RowIn(i, now, out dy) * born, keep = p.Alpha;
                 p.Alpha = keep * a;
                 r.Offset(0, dy);
+                bool scaling = !Anim.Reduced && a < 0.995f;
+                var cs = scaling ? g.Save() : null;
+                if (scaling)
+                {
+                    float sc = 0.96f + 0.04f * a;
+                    float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f;
+                    g.TranslateTransform(cx, cy);
+                    g.ScaleTransform(sc, sc);
+                    g.TranslateTransform(-cx, -cy);
+                }
                 if (homeSlots[i].Key == HomeCard.Quota) DrawQuotaGlance(r.X, r.Y, r.Width);
                 else DrawHomeCard(homeSlots[i].Key, r, now);
+                if (cs != null) g.Restore(cs);
                 p.Alpha = keep;
             }
             g.Restore(st);
@@ -363,18 +374,27 @@ namespace Tyg
         void DrawHomeHero(float w, float top, DateTime now)
         {
             var local = DateTime.Now;
-            float cy = top + 52;
+            float cy = top + 52, keep = p.Alpha, dy, a;
             if (EyesOn)
             {
-                DrawEyes(w / 2, top + 30, 1.9f);
+                a = RowIn(0, now, out dy);
+                p.Alpha = keep * a;
+                DrawEyes(w / 2, top + 30 + dy, 1.9f);
                 // Click the face: it reacts
                 if (EyesPlay) AddHit(new RectangleF(w / 2 - 42, top + 8, 84, 44), "eyes.poke", pokeAct ?? (pokeAct = PokeEyes));
                 cy += 32;
             }
-            p.TextCenter(Fmt.Clock(local), Ink.Display(34f), p.T.Text, w / 2, cy);
+            a = RowIn(1, now, out dy);
+            p.Alpha = keep * a;
+            p.TextCenter(Fmt.Clock(local), Ink.Display(34f), p.T.Text, w / 2, cy + dy);
             string wl = WeatherLine(), day = local.ToString("dddd, d MMMM", Fmt.Id);
-            p.TextCenter(wl == null ? day : day + "  ·  " + wl, Ink.Text(13f), p.T.Sub, w / 2, cy + 34);
-            p.TextCenter(Lang.T("Tidak ada yang menunggu"), Ink.Small(11.5f), p.T.Hint, w / 2, cy + 56);
+            a = RowIn(2, now, out dy);
+            p.Alpha = keep * a;
+            p.TextCenter(wl == null ? day : day + "  ·  " + wl, Ink.Text(13f), p.T.Sub, w / 2, cy + 34 + dy);
+            a = RowIn(3, now, out dy);
+            p.Alpha = keep * a;
+            p.TextCenter(Lang.T("Tidak ada yang menunggu"), Ink.Small(11.5f), p.T.Hint, w / 2, cy + 56 + dy);
+            p.Alpha = keep;
         }
 
         // Right click: hide it, or tune the list
@@ -398,15 +418,28 @@ namespace Tyg
             m.Show(Control.MousePosition);
         }
 
-        // Card shell: hover lifts, press sinks; null act means look only
+        // Card shell: hover lifts, press sinks; subtle border and top bevel clarify hierarchy
         void CardBase(RectangleF r, string id, HomeCard card, Action act)
         {
             var hit = homeClip.IsEmpty ? r : RectangleF.Intersect(r, homeClip);
             if (hit.Height > 6) AddHit(hit, id, act ?? noAct, null, HomeMenuAct(card));
             bool live = act != null, down = live && Pressed(id);
-            float sink = live ? PressK(id) : 0;
+            float hk = live ? HoverK(id) : 0, sink = live ? PressK(id) : 0;
             r.Inflate(-1.5f * sink, -1.5f * sink);
-            p.FillRound(r, 20, down ? p.T.FillHover : live ? Ink.Mix(p.T.Fill, p.T.FillHover, 0.6f * HoverK(id)) : p.T.Fill);
+            bool active = HomeRank(card) <= 1;
+            Color bg = down ? p.T.FillHover : live ? Ink.Mix(p.T.Fill, p.T.FillHover, 0.65f * hk) : p.T.Fill;
+            p.FillRound(r, 20, bg);
+            // Active/pinned cards get a subtle accent-tinted rim; others stay quiet
+            Color edge = active ? Ink.Mix(p.T.Line, p.T.Accent, Ink.Light ? 0.24f : 0.34f) : p.T.Line;
+            if (hk > 0.01f) edge = Ink.Mix(edge, p.T.Highlight, 0.45f * hk);
+            p.StrokeRound(r, 20, edge, 1f);
+            // Soft top inner bevel line gives layered depth over glass
+            if (r.Width > 48 && r.Height > 28)
+            {
+                float inset = 18f;
+                Color bevel = Ink.A(p.T.Highlight, (active ? 0.9f : 0.55f) + 0.35f * hk);
+                g.DrawLine(p.P(bevel, 1f), r.X + inset, r.Y + 0.8f, r.Right - inset, r.Y + 0.8f);
+            }
         }
 
         void DrawHomeMusic(RectangleF r, DateTime now)

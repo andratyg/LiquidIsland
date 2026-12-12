@@ -78,7 +78,9 @@ namespace Tyg
         // Springs: shell size, radius, extras
         readonly Spring sw = new Spring(120, 300, 26, 0.04f), sh = new Spring(34, 240, 23, 0.04f), sr = new Spring(17, 300, 26, 0.04f);
         readonly Spring bubble = new Spring(0, 170, 15, 0.002f), opacity = new Spring(0, 140, 24, 0.002f);
-        readonly Spring topGap = new Spring(Gap, 380, 24, 0.02f);
+        readonly Spring topGap = new Spring(Gap, 380, 24, 0.02f), shellHover = new Spring(0, 1, 1, 0.02f);
+        float sheenX = float.NaN, sheenY = float.NaN;
+        int sheenTick;
         float flipLinear, flip;
         View current = View.Idle, previous = View.Idle;
         DateTime viewSinceUtc = DateTime.UtcNow;
@@ -346,6 +348,9 @@ namespace Tyg
             if (tray != null) SafeShut(delegate { tray.Visible = false; tray.Dispose(); }, "tray");
             SafeShut(() => homeStats.Dispose(), "stats");
             SafeShut(() => thermal.Dispose(), "thermal");
+            SafeShut(DisposeGlass, "glass");
+            SafeShut(DisposeEdge, "edge");
+            SafeShut(eyeArt.Dispose, "eyes");
             base.OnFormClosed(e);
         }
 
@@ -811,6 +816,7 @@ namespace Tyg
             Springs.Settle(sr);
             Springs.Pop(bubble);
             Springs.Tune(topGap, 0.32f, 0.8f);
+            Springs.Tune(shellHover, 0.14f, 1f);
             Springs.Tune(batteryFill, 0.62f, 0.9f);
             Springs.Tune(vinylOut, 0.56f, 0.86f);
             Springs.Control(classSegX);
@@ -904,6 +910,10 @@ namespace Tyg
             lastT = t;
             double tq0 = Prof.T();
             sw.Step(dt); sh.Step(dt); sr.Step(dt); bubble.Step(dt); opacity.Step(dt); topGap.Step(dt);
+            bool wantHover = pointerOver && current != View.Mini && current != View.Prompter;
+            // On the large open panel, snap hover state in 1 frame instead of spinning full-panel VSync redraws
+            if (current == View.Panel) shellHover.Snap(wantHover ? 1f : 0f);
+            else { shellHover.Target = wantHover ? 1f : 0f; shellHover.Step(dt); }
             StepPlace(dt);
             StepPanel(dt);
             StepPrompter(dt);
@@ -973,7 +983,7 @@ namespace Tyg
 
         bool Moving(DateTime now)
         {
-            return !sw.Settled || !sh.Settled || !sr.Settled || !bubble.Settled || !opacity.Settled || !topGap.Settled || PlaceMoving() ||
+            return !sw.Settled || !sh.Settled || !sr.Settled || !bubble.Settled || !opacity.Settled || !topGap.Settled || (current != View.Panel && !shellHover.Settled) || PlaceMoving() ||
                    (flipLinear != 0 && flipLinear != 1) || (now - viewSinceUtc).TotalSeconds < 0.5 || snapshot != null ||
                    (toast != null && (now - toast.ShownUtc).TotalSeconds < 1.2) || PanelMoving() || ViewsMoving(now) || (current == View.Idle && clockRoller.Moving(now)) || ApproveArming(now) ||
                    ThemeMoving(now) ||
@@ -998,10 +1008,10 @@ namespace Tyg
         {
             if (!SizeMoving || Anim.Reduced) { heldPxW = heldPxH = 0; return; }
             float dip = Math.Max(0, Math.Max(topGap.Value, topGap.Target) - Gap) + 4;
-            float tW = Math.Max(sw.Value, sw.Target) * 1.05f + 6 + (side ? dip : 0);
+            float tW = Math.Max(sw.Value, sw.Target) * 1.05f + 10 + (side ? dip : 0);
             float tHalf = tW / 2 + (Math.Max(bubble.Value, bubble.Target) > 0.001f ? BubbleGap + BubbleR * 2 : 0);
             float tGap = side ? Gap : Docked ? 0 : Math.Max(topGap.Value, topGap.Target) + 4;
-            float tH = Math.Max(sh.Value, sh.Target) * 1.05f + 3 + (Docked && !side ? dip : 0);
+            float tH = Math.Max(sh.Value, sh.Target) * 1.05f + 6 + (Docked && !side ? dip : 0);
             heldPxW = Math.Max(heldPxW, Math.Max(pxW, FramePxW(tHalf, extra)));
             heldPxH = Math.Max(heldPxH, Math.Max(pxH, FramePxH(tGap + Math.Max(tH, BubbleR * 2), extra)));
             pxW = heldPxW;
@@ -1011,12 +1021,12 @@ namespace Tyg
         void Render(DateTime now)
         {
             float jelly = Anim.Reduced ? 0 : 1;
-            // A hint of squash while moving; more read as rubber, not glass
-            float W = Math.Max(10, sw.Value - jelly * Clamp(sh.Velocity * 0.006f, -3, 3));
-            float H = Math.Max(6, sh.Value - jelly * Clamp(sw.Velocity * 0.0025f, -1.5f, 1.5f));
+            // Subtle liquid squash while morphing (never alter window size on hover, or DWM rebuilds the surface)
+            float W = Math.Max(10, sw.Value - jelly * Clamp(sh.Velocity * 0.011f, -6.5f, 6.5f));
+            float H = Math.Max(6, sh.Value - jelly * Clamp(sw.Velocity * 0.0055f, -3.5f, 3.5f));
+            bool side = OnSide;
             float R = Clamp(sr.Value, 0, Math.Min(W, H) / 2);
             float pb = Math.Max(0, bubble.Value);
-            bool side = OnSide;
             // On a side the arrival dip pushes outward instead
             if (side) W += Math.Max(0, topGap.Value - Gap);
             float half = W / 2 + (pb > 0.001f ? BubbleGap + BubbleR * 2 : 0);
@@ -1054,7 +1064,7 @@ namespace Tyg
             bubbleRect = pb > 0.02f ? new RectangleF(bx - br, rowCy - br, br * 2, br * 2) : RectangleF.Empty;
 
             double t0 = Prof.T();
-            // Glass pills skip the drop shadow
+            // Full elevation shadow for tall cards/panels and solid shells; compact glass pills use a fast 0-alloc stroke below
             if ((!GlassOn || H > 60) && current != View.Prompter)
             {
                 // Target radius while morphing: one bake
@@ -1067,6 +1077,15 @@ namespace Tyg
             ClearHits();
             using (var path = ShellPath(shell, R))
             {
+                // Lightweight 2-pass separation shadow for settled compact glass pills (0 bitmap bake, no 8ms spike)
+                if (GlassOn && H <= 60 && H >= 20 && current != View.Prompter && !SizeMoving)
+                {
+                    var ss = g.Save();
+                    g.TranslateTransform(0, 1.0f);
+                    g.DrawPath(p.P(Color.FromArgb(Ink.Light ? 20 : 16, 0, 0, 0), 5.5f), path);
+                    g.DrawPath(p.P(Color.FromArgb(Ink.Light ? 28 : 24, 0, 0, 0), 2.2f), path);
+                    g.Restore(ss);
+                }
                 if (liveRecord) KeepShell(path, R);
                 if (!bubbleRect.IsEmpty)
                 {
@@ -1252,16 +1271,16 @@ namespace Tyg
         void DrawShadow(RectangleF r, float radius, float strength)
         {
             float R = (float)Math.Round(radius * 2) / 2, M = ShadowMargin;
-            // Continuous corners extend past R
-            float E = Ink.CornerExtent(R);
-            if (r.Width < 2 * E + ShadowCore || r.Height < 2 * E + ShadowCore) { ShadowLayers(p, r, radius, strength); return; }
-            // Small cards: whole bitmap, stretched mid-morph
-            if (r.Height <= 90 && strength >= 1f)
+            // Check WholeShadow BEFORE the 9-slice guard so compact pills (H=36) actually cache instead of drawing 8 live squircles
+            if (r.Height <= 90 && r == shell)
             {
                 if (sw.Settled && sh.Settled && sr.Settled) WholeShadow(r, R, strength);
                 else if (wholeShadow != null) StretchShadow(r);
                 return;
             }
+            // Continuous corners extend past R
+            float E = Ink.CornerExtent(R);
+            if (r.Width < 2 * E + ShadowCore || r.Height < 2 * E + ShadowCore) { ShadowLayers(p, r, radius, strength); return; }
             shadowCache = SliceShadow(R, strength);
             // Corners whole, edges as thin ring
             int n = shadowCache.Width, k = (int)Math.Ceiling((M + E + 7) * scale), m = (int)Math.Ceiling(M * scale) + 1, mid = n / 2 - 1;
@@ -1483,10 +1502,13 @@ namespace Tyg
             double tq = Prof.T();
             if (tone == Ink.Base) DrawSnapshot(now);
             Prof.Add("snap", tq);
-            float inA = Ease.OutCubic((t - 0.05f) / 0.22f);
-            float grow = Anim.Reduced || Kin(previous, current) ? 0 : 1 - Springs.Progress(t - 0.05f, 0.34f, 0.86f);
+            float inA = Ease.OutCubic((t - 0.04f) / 0.23f);
+            float grow = Anim.Reduced || Kin(previous, current) ? 0 : 1 - Springs.Progress(t - 0.04f, 0.34f, 0.86f);
+            bool opening = current == View.Panel || (previous != View.Panel && ViewSize(current).Height > ViewSize(previous).Height + 16);
+            float zoom = opening ? 1 - 0.045f * grow : 1 + 0.03f * grow;
+            float slideY = opening && !OnSide ? -6f * grow : 0f;
             tq = Prof.T();
-            DrawViewAt(current, inA, 1 + 0.04f * grow, registerHits && inA > 0.8f && grow < 0.15f, now);
+            DrawViewAt(current, inA, zoom, slideY, registerHits && inA > 0.8f && Math.Abs(grow) < 0.15f, now);
             Prof.Add("view", tq);
             if (registerHits) DrawFocusRing();
         }
@@ -1494,21 +1516,22 @@ namespace Tyg
         // Same frame, only the words differ
         static bool Kin(View a, View b) { return (a == View.Media && b == View.Lyric) || (a == View.Lyric && b == View.Media); }
 
-        void DrawViewAt(View v, float alpha, float zoom, bool registerHits, DateTime now)
+        void DrawViewAt(View v, float alpha, float zoom, float slideY, bool registerHits, DateTime now)
         {
             if (alpha <= 0.01f) return;
             var st = g.Save();
             float w = shell.Width, h = shell.Height;
-            g.TranslateTransform(shell.X, shell.Y);
+            g.TranslateTransform(shell.X, shell.Y + slideY);
             // Swiped toast follows the finger
             if (v == current && swipe.Value != 0) g.TranslateTransform(swipe.Value, 0);
             alpha *= SwipeFade(v);
-            // Settles from 1.04 about the centre
+            // Smooth morph zoom about top-centre when opening or centre when settling
             if (Math.Abs(zoom - 1) > 0.0005f)
             {
-                g.TranslateTransform(w / 2, h / 2);
+                float py = zoom < 1 ? Math.Min(h * 0.25f, 44f) : h / 2;
+                g.TranslateTransform(w / 2, py);
                 g.ScaleTransform(zoom, zoom);
-                g.TranslateTransform(-w / 2, -h / 2);
+                g.TranslateTransform(-w / 2, -py);
             }
             p.Alpha = alpha;
             originX = shell.X;
@@ -1664,8 +1687,26 @@ namespace Tyg
                 }
             }
             string id = inside ? HitAt(mouse) : null;
-            // Redraw only when the hovered control changes
-            if (id != hoverKey) { hoverKey = id; Kick(); if (expanded) TabHoverCheck(id); PointerShape(id); }
+            bool hitChanged = id != hoverKey;
+            int nowTick = Environment.TickCount;
+            // Never trigger extra full-panel 400x360 redraws on bare pointer glide; Panel updates sheen when hits/tabs/scroll redraw
+            bool sheenMoved = inside && !expanded && current != View.Panel && GlassOn && !Anim.Reduced && !SizeMoving
+                              && unchecked(nowTick - sheenTick) >= 64
+                              && (float.IsNaN(sheenX) || Math.Abs(mouse.X - sheenX) >= 16f)
+                              && !BatterySaver();
+            if (hitChanged)
+            {
+                hoverKey = id;
+                sheenX = mouse.X; sheenY = mouse.Y; sheenTick = nowTick;
+                Kick();
+                if (expanded) TabHoverCheck(id);
+                PointerShape(id);
+            }
+            else if (sheenMoved)
+            {
+                sheenX = mouse.X; sheenY = mouse.Y; sheenTick = nowTick;
+                Kick();
+            }
         }
 
         // Hand over what acts; prompter edges set their own
@@ -1684,6 +1725,7 @@ namespace Tyg
             if (prompterSizing != 0) return;
             pointerOver = false;
             shellDown = false;
+            sheenX = sheenY = float.NaN;
             ResumeToast();
             PointerShape(null);
             hoverTimer.Stop();
