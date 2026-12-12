@@ -43,7 +43,9 @@ namespace Tyg
             var r = Multipart(baseUrl + "audio/transcriptions", Ai.Headers(p, key), parts, wav, Math.Max(30000, wav.Length / 40));
             var res = new SpeechResult();
             if (!r.Ok) { res.Error = Ai.Error(p, r); res.NoNet = r.Status == 0; return res; }
-            var d = Json.Parse(r.Body) as Dictionary<string, object>;
+            Dictionary<string, object> d;
+            try { d = Json.Parse(r.Body) as Dictionary<string, object>; }
+            catch (ArgumentException) { d = null; }
             object text;
             if (d == null || !d.TryGetValue("text", out text)) { res.Error = Lang.F("Jawaban {0} tidak terbaca", Ai.Label(p)); return res; }
             res.Text = (text as string ?? "").Trim();

@@ -68,7 +68,7 @@ namespace Tyg
             {
                 string file = Path.Combine(dir, "settings.json");
                 var root = Load(file);
-                if (root == null || !HasOurs(root, port)) continue;
+                if (root == null || !(HasOurs(root, port) || HasAnyTyg(root))) continue;
                 Backup(file);
                 var hooks = Hooks(root, false);
                 foreach (var ev in Events)
@@ -108,6 +108,30 @@ namespace Tyg
             return Json.Str(handler, "url") == Url(port) || Json.Str(handler, "command").Contains(" " + Url(port));
         }
 
+        // Tyg's hook on any port: old ports would still get the token after a port change
+        static readonly System.Text.RegularExpressions.Regex AnyUrl = new System.Text.RegularExpressions.Regex(@"^http://127\.0\.0\.1:\d{1,5}/hook$");
+        static readonly System.Text.RegularExpressions.Regex AnyCommand = new System.Text.RegularExpressions.Regex(@"X-Tyg-Token: [^']*' .* http://127\.0\.0\.1:\d{1,5}/hook; exit 0$");
+
+        static bool IsTyg(object handler)
+        {
+            if (AnyUrl.IsMatch(Json.Str(handler, "url")) && Get(Get(handler, "headers"), "X-Tyg-Token") != null) return true;
+            return AnyCommand.IsMatch(Json.Str(handler, "command"));
+        }
+
+        static bool HasAnyTyg(Dictionary<string, object> root)
+        {
+            var hooks = Hooks(root, false);
+            foreach (var ev in Events)
+            {
+                object groups;
+                if (!hooks.TryGetValue(ev, out groups)) continue;
+                foreach (var gr in AsList(groups))
+                    foreach (var h in AsList(Get(gr, "hooks")))
+                        if (IsTyg(h)) return true;
+            }
+            return false;
+        }
+
         static bool HasOurs(Dictionary<string, object> root, int port)
         {
             var hooks = Hooks(root, false);
@@ -134,7 +158,7 @@ namespace Tyg
             {
                 bool ours = false;
                 foreach (var h in AsList(Get(gr, "hooks")))
-                    if (IsOurs(h, port)) ours = true;
+                    if (IsOurs(h, port) || IsTyg(h)) ours = true;
                 if (!ours) kept.Add(gr);
             }
             return kept;
