@@ -63,12 +63,13 @@ namespace Tyg
         // Moods from agents, messages, battery; squint while focusing
         bool EyesReactOn { get { return settings.GetBool("island.eyes.react", true); } }
 
-        // Bounce to the bass while the sliver shows them over music
+        // Bounce to the bass wherever the eyes are visible over playing music
         bool EyesDancing
         {
             get
             {
-                return EyesOn && !Anim.Reduced && settings.GetBool("island.eyes.music", false) && mediaInfo.Playing && current == View.Mini
+                bool visible = current == View.Mini || (current == View.Idle && IdleEyes) || (current == View.Panel && page == PageHome && HomeQuiet);
+                return EyesOn && !Anim.Reduced && settings.GetBool("island.eyes.music", false) && mediaInfo.Playing && visible
                     && !fullscreen && !hiddenByUser && !spectrum.Failed;
             }
         }
@@ -96,8 +97,8 @@ namespace Tyg
             if (eyePaint == null)
             {
                 eyeSense = EyesSense;
-                eyeQuiet = delegate { };
                 eyeSensePace = delegate { return senseFar ? EyeSenseFarFps : EyeSenseFps; };
+                eyeQuiet = delegate { };
                 eyePaint = PaintEyes;
                 Springs.Pop(eyeAttend);
                 // A poke wobbles back on purpose
@@ -113,10 +114,11 @@ namespace Tyg
             g.TransformPoints(CoordinateSpace.Device, CoordinateSpace.World, eyeAt);
             eyeScreen = new PointF(frameLeft + eyeAt[0].X, frameTop + eyeAt[0].Y);
             var box = EyeArt.Box(look.Style);
-            float rx = (EyeArt.Half(look) + box.Width * 0.8f + EyeReachX) * k + 1.5f, ry = (box.Height * 0.6f + EyeReachY + 1.6f) * k + 1.5f;
+            // Extra margin fits angled brows, cheek blush, and dizzy spirals cleanly inside the live slot
+            float rx = (EyeArt.Half(look) + box.Width * 1.05f + EyeReachX) * k + 2f, ry = (box.Height * 0.95f + EyeReachY + 2.4f) * k + 2f;
             var r = new RectangleF(cx - rx, cy - ry, rx * 2, ry * 2);
-            // Room for the z marks up and to the right
-            if (asleep) r = RectangleF.Union(r, new RectangleF(cx, cy - ry - 9 * k, rx + 12 * k, ry + 9 * k));
+            // Room for floating z marks up and to the right
+            if (asleep) r = RectangleF.Union(r, new RectangleF(cx, cy - ry - 13 * k, rx + 16 * k, ry + 13 * k));
             // Pointer sensor; Mini polls in MiniTick
             if (EyesFollow && current != View.Mini) LiveRect(r, eyeSensePace, eyeSense, eyeQuiet);
             LiveRect(r, eyePaint);
@@ -305,6 +307,7 @@ namespace Tyg
             // Bass from the loopback meter
             bool dancing = EyesDancing;
             float beat = 0;
+            double wallSec = (now - DateTime.MinValue).TotalSeconds;
             if (dancing)
             {
                 spectrum.CopyBands(eyeBands);
@@ -312,7 +315,8 @@ namespace Tyg
             }
             eyeBeat.Target = beat;
             eyeBeat.Step(dt);
-            lookX.Target = tx;
+            float grooveX = dancing ? (float)Math.Sin(wallSec * 4.2) * 0.85f * eyeBeat.Value : 0f;
+            lookX.Target = tx + grooveX;
             lookY.Target = ty - 0.35f * eyeAttend.Value;
             lookX.Step(dt);
             lookY.Step(dt);
@@ -332,6 +336,10 @@ namespace Tyg
             if (rest > 0 && EyesLowBattery && !EyesFocusing) slant = Math.Max(slant, 0.45f);
             float wide = (mood == EyeMood.Surprised ? k : mood == EyeMood.Worried ? 0.5f * k : 0) * push + 0.2f * eyeAttend.Value;
             eyeSquash = Math.Max(-0.8f, Math.Min(1f, eyeBoop.Value * 1.4f));
+            bool saver = BatterySaver();
+            // Only wake for breathing while asleep or showing the large Home hero (not while browsing top browser tabs)
+            bool breatheOn = !reduced && !saver && (sleeping || (current == View.Panel && page == PageHome && HomeQuiet));
+            float breathPeriod = sleeping ? 4.2f : 3.6f;
             var pose = eyePose;
             pose.LookX = lookX.Value;
             pose.LookY = lookY.Value;
@@ -346,8 +354,12 @@ namespace Tyg
             pose.Wobble = wobble;
             pose.Bounce = eyeBeat.Value;
             pose.Sleep = Ease.Clamp01(eyeSleep.Value);
+            pose.Dizzy = mood == EyeMood.Dizzy ? k : 0;
+            pose.DizzyPhase = mood == EyeMood.Dizzy ? (float)(now - moodUtc).TotalSeconds : 0;
+            pose.Breath = breatheOn ? (float)Math.Sin(wallSec * Math.PI * 2 / breathPeriod) : 0;
             pose.Zs = sleeping && eyeSleep.Value > 0.9f ? 1 + (int)(now.Ticks / (long)(EyeZStep * TimeSpan.TicksPerSecond) % 3) : 0;
-            pose.Snap = still;
+            pose.ZPhase = pose.Zs > 0 && !reduced && !saver ? (float)(wallSec % 240.0) + 0.001f : 0;
+            pose.Snap = still && !breatheOn && pose.ZPhase <= 0;
             eyeArt.Pair(p, scale, look, pose, eyeCx, eyeCy, eyeK, look.InkOn(p.T));
             if (dancing) return Math.Max(1 / LiveFps, 1 / EyeBeatFps);
             if (!still) return EyesPace(now, close);
@@ -356,8 +368,10 @@ namespace Tyg
             if (!eyesNear && !reduced && !sleepy && current != View.Mini && look.Glance) wait = Math.Min(wait, ((saccading ? saccadeBackUtc : saccadeUtc) - now).TotalSeconds);
             if (mood != EyeMood.None) wait = Math.Min(wait, (moodUtc - now).TotalSeconds + (wait < 0 ? 0 : MoodSeconds));
             if (petSinceUtc != DateTime.MinValue && !petted) wait = Math.Min(wait, EyePetSeconds - (now - petSinceUtc).TotalSeconds);
-            // The z marks step slowly; next drowsy check once a second
-            if (pose.Zs > 0) wait = Math.Min(wait, EyeZStep - (now.Ticks % (long)(EyeZStep * TimeSpan.TicksPerSecond)) / (double)TimeSpan.TicksPerSecond);
+            // Floating z marks drift gently at 8 fps; near/hero breathing ticks lightly at 6 fps
+            if (pose.ZPhase > 0) wait = Math.Min(wait, 1.0 / 8.0);
+            else if (pose.Zs > 0) wait = Math.Min(wait, EyeZStep - (now.Ticks % (long)(EyeZStep * TimeSpan.TicksPerSecond)) / (double)TimeSpan.TicksPerSecond);
+            else if (breatheOn) wait = Math.Min(wait, 1.0 / 6.0);
             return Math.Max(1 / LiveFps, wait);
         }
 

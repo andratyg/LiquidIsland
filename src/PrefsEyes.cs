@@ -321,7 +321,8 @@ namespace Tyg
                     float close = BlinkCurve((now - blinkAt).TotalSeconds, sleepy, false, twice);
                     if (close < 0) { NextBlink(now, sleepy, look); close = 0; }
 
-                    pose.LookX = lx.Value;
+                    double wallSec = (now - DateTime.MinValue).TotalSeconds;
+                    pose.LookX = lx.Value + (d == "music" ? (float)Math.Sin(t * 4.2) * 0.85f * beat.Value : 0f);
                     pose.LookY = ly.Value;
                     pose.Close = close;
                     pose.Happy = d == "happy" ? k : 0;
@@ -335,7 +336,11 @@ namespace Tyg
                     pose.Wobble = wobble;
                     pose.Bounce = beat.Value;
                     pose.Sleep = Ease.Clamp01(nap.Value);
+                    pose.Dizzy = d == "dizzy" ? k : 0;
+                    pose.DizzyPhase = d == "dizzy" ? t : 0;
+                    pose.Breath = (float)Math.Sin(wallSec * Math.PI * 2 / (d == "sleep" ? 4.2 : 3.6));
                     pose.Zs = d == "sleep" && nap.Value > 0.9f ? 1 + (int)(t / 0.7f) % 3 : 0;
+                    pose.ZPhase = pose.Zs > 0 ? t : 0;
                     pose.Snap = false;
                     var r = Pill;
                     r.Inflate(4 * s, 4 * s);

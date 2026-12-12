@@ -251,7 +251,8 @@ namespace Tyg
         // Readback and bakes: own thread, adaptive rate
         void FrostLoop()
         {
-            Bitmap tiny = null, backdrop = null;
+            Bitmap tiny = null, backdrop = null, frostGrain = null;
+            TextureBrush frostGrainBrush = null;
             byte[] sig = null, next = null;
             FrostJob last = null;
             int wait = 250, runs = 0, still = 0, caps = 0;
@@ -348,6 +349,9 @@ namespace Tyg
                         // Liquid and light frost tint per pixel already
                         if (!job.Liquid && !job.Light)
                             using (var tintBrush = new SolidBrush(Ink.A(job.Bg, BaseTintFor(false)))) fg.FillRectangle(tintBrush, 0, 0, w, h);
+                        // Stamp subtle micro-grain once off-thread so the UI thread pays 0 ms per frame
+                        if (frostGrainBrush == null) { frostGrain = MakeGrain(); frostGrainBrush = new TextureBrush(frostGrain, WrapMode.Tile); }
+                        fg.FillRectangle(frostGrainBrush, 0, 0, w, h);
                     }
                     if (job.Panel)
                     {
@@ -382,6 +386,8 @@ namespace Tyg
             }
             if (tiny != null) tiny.Dispose();
             if (backdrop != null) backdrop.Dispose();
+            if (frostGrainBrush != null) frostGrainBrush.Dispose();
+            if (frostGrain != null) frostGrain.Dispose();
         }
 
         // Panel tint over base; matches live path
@@ -531,7 +537,48 @@ namespace Tyg
             return v < 0 ? 0 : v > 255 ? 255 : v;
         }
 
-        // Frost thread: panel surface, cover optional
+        // Subtle 1:1 frosted glass micro-grain to break up blur banding
+        static Bitmap MakeGrain()
+        {
+            const int N = 64;
+            var bmp = new Bitmap(N, N, PixelFormat.Format32bppPArgb);
+            var data = bmp.LockBits(new Rectangle(0, 0, N, N), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+            try
+            {
+                var px = new byte[data.Stride * N];
+                for (int y = 0; y < N; y++)
+                    for (int x = 0; x < N; x++)
+                    {
+                        unchecked
+                        {
+                            uint h = (uint)((x * 374761393) ^ (y * 668265263) ^ 0x517CC1B7);
+                            h = (h ^ (h >> 13)) * 1274126177;
+                            h ^= h >> 16;
+                            int v = (int)(h & 15);
+                            if (v < 6)
+                            {
+                                // Subtle premultiplied white speck
+                                byte a = (byte)(v + 1);
+                                int i = y * data.Stride + x * 4;
+                                px[i] = px[i + 1] = px[i + 2] = a;
+                                px[i + 3] = a;
+                            }
+                            else if (v < 11)
+                            {
+                                // Subtle premultiplied dark speck
+                                byte a = (byte)(v - 5);
+                                int i = y * data.Stride + x * 4;
+                                px[i + 3] = a;
+                            }
+                        }
+                    }
+                Marshal.Copy(px, 0, data.Scan0, px.Length);
+            }
+            finally { bmp.UnlockBits(data); }
+            return bmp;
+        }
+
+        // Frost thread: panel surface, cover optional (micro-grain already baked into baseFrost)
         static void BakePlate(Bitmap dst, Bitmap baseFrost, FrostJob job, Bitmap backdrop)
         {
             int bw = dst.Width, bh = dst.Height;
@@ -571,9 +618,10 @@ namespace Tyg
             Kick();
         }
 
-        // Spare plate helps only while glass changes
+        // Spare plate helps only while glass changes; also drop hover sheen bitmap when away
         void DropSpareGlass()
         {
+            if (!pointerOver && shellHover.Settled && sheenBmp != null) { sheenBmp.Dispose(); sheenBmp = null; sheenW = sheenH = sheenPeak = 0; }
             if ((DateTime.UtcNow - plateUtc).TotalSeconds < 5) return;
             var spare = Interlocked.Exchange(ref plateSpare, null);
             if (spare != null) spare.Dispose();
@@ -618,7 +666,11 @@ namespace Tyg
             // Frost has base tint; add the rest
             tint = GlassTint(tint, light);
             float extra = baseTone ? ExtraOver(tint, light) : tint;
-            if (covered && baseTone && current == View.Panel && SurfaceSteady() && PlateFits(pl, fx, fy, bounds, extra)) DrawPlate(pl, fx, fy);
+            if (covered && baseTone && current == View.Panel && SurfaceSteady() && PlateFits(pl, fx, fy, bounds, extra))
+            {
+                var used = DrawPlate(pl, fx, fy);
+                if (LiquidOn && used != null) IslandLens(used, fx + pl.Job.Bake.X, fy + pl.Job.Bake.Y, bounds, tone.Bg, light);
+            }
             else
             {
                 // Translucent base outside the frost
@@ -626,10 +678,12 @@ namespace Tyg
                 if (pl != null)
                 {
                     BlitPart(pl.Base, fx, fy, bounds);
+                    if (LiquidOn && current != View.Panel) IslandLens(pl.Base, fx, fy, bounds, tone.Bg, light);
                     if (extra > 0.01f) g.FillPath(p.B(Ink.A(tone.Bg, extra)), path);
                 }
                 InnerLight(bounds, light);
             }
+            PointerSheen(bounds, light);
             // Thickness: darker line inside the rim
             if (joined) g.SetClip(bridge, CombineMode.Exclude);
             g.DrawPath(p.P(Color.FromArgb(light ? 10 : 54, 0, 0, 0), 3f), path);
@@ -648,10 +702,144 @@ namespace Tyg
 
         static int InnerLightAlpha(bool light) { return light ? 46 : 17; }
 
-        LinearGradientBrush lightBrush, rimBrush;
-        Pen rimPen;
+        LinearGradientBrush lightBrush, rimBrush, spotBrush;
+        Pen rimPen, spotPen;
+        Bitmap sheenBmp;
+        int sheenW, sheenH, sheenPeak;
         readonly Blend rimBlend = new Blend(4);
         readonly Color[] glassPair = new Color[2];
+        readonly Color[] spotColors = { Color.FromArgb(0, 255, 255, 255), Color.White, Color.FromArgb(0, 255, 255, 255) };
+        readonly ColorBlend spotBlend = new ColorBlend(3) { Positions = new[] { 0f, 0.5f, 1f } };
+
+        void DisposeGlass()
+        {
+            if (sheenBmp != null) { sheenBmp.Dispose(); sheenBmp = null; sheenW = sheenH = sheenPeak = 0; }
+            if (lightBrush != null) { lightBrush.Dispose(); lightBrush = null; }
+            if (rimBrush != null) { rimBrush.Dispose(); rimBrush = null; }
+            if (rimPen != null) { rimPen.Dispose(); rimPen = null; }
+            if (spotBrush != null) { spotBrush.Dispose(); spotBrush = null; }
+            if (spotPen != null) { spotPen.Dispose(); spotPen = null; }
+        }
+
+        // Thick liquid glass bends light along top and bottom edges (matches Dock, skips mid-morph)
+        void IslandLens(Bitmap img, int imgX, int imgY, RectangleF bounds, Color bg, bool light)
+        {
+            if (SizeMoving || bounds.Height < 20 || bounds.Width < 32) return;
+            float rim = Math.Min(7f, bounds.Height * 0.14f);
+            float veil = light ? 0.05f : 0.08f;
+            LensBand(img, imgX, imgY, bounds, new RectangleF(bounds.X, bounds.Y, bounds.Width, rim), 1.13f, bg, veil);
+            LensBand(img, imgX, imgY, bounds, new RectangleF(bounds.X, bounds.Bottom - rim, bounds.Width, rim), 1.13f, bg, veil);
+        }
+
+        void LensBand(Bitmap img, int imgX, int imgY, RectangleF bounds, RectangleF strip, float zoom, Color bg, float veil)
+        {
+            int x0 = Math.Max(imgX, (int)Math.Floor(strip.Left * scale));
+            int y0 = Math.Max(imgY, (int)Math.Floor(strip.Top * scale));
+            int x1 = Math.Min(imgX + img.Width, (int)Math.Ceiling(strip.Right * scale));
+            int y1 = Math.Min(imgY + img.Height, (int)Math.Ceiling(strip.Bottom * scale));
+            if (x1 <= x0 || y1 <= y0) return;
+            float cx = (bounds.X + bounds.Width / 2f) * scale, cy = (bounds.Y + bounds.Height / 2f) * scale;
+            float sw2 = (x1 - x0) / zoom, sh2 = (y1 - y0) / zoom;
+            float sx = (x0 - cx) / zoom + cx - imgX, sy = (y0 - cy) / zoom + cy - imgY;
+            if (sx < 0) sx = 0;
+            if (sy < 0) sy = 0;
+            if (sx + sw2 > img.Width) sw2 = img.Width - sx;
+            if (sy + sh2 > img.Height) sh2 = img.Height - sy;
+            if (sw2 < 1 || sh2 < 1) return;
+            var inner = g.Save();
+            g.ResetTransform();
+            g.InterpolationMode = InterpolationMode.Bilinear;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            var dst = new Rectangle(x0, y0, x1 - x0, y1 - y0);
+            g.DrawImage(img, dst, sx, sy, sw2, sh2, GraphicsUnit.Pixel);
+            g.FillRectangle(p.B(Ink.A(bg, veil)), dst);
+            g.Restore(inner);
+        }
+
+        // Pointer warms the glass via a single cached 1:1 premultiplied bitmap (baked once per size, zero rebake on hover)
+        void PointerSheen(RectangleF b, bool light)
+        {
+            float hv = shellHover.Value;
+            if (hv < 0.35f || Anim.Reduced || SizeMoving) return;
+            if (mouse.X < b.Left - 70 || mouse.X > b.Right + 70 || mouse.Y < b.Top - 50 || mouse.Y > b.Bottom + 50) return;
+            float rx = Math.Max(64f, Math.Min(150f, b.Width * 0.42f));
+            float ry = Math.Max(34f, Math.Min(96f, b.Height * 0.95f));
+            float cy = b.Height <= 80 ? b.Top + b.Height * 0.12f : Math.Max(b.Top, Math.Min(b.Bottom, mouse.Y));
+            int peak = light ? (b.Height > 80 ? 48 : 66) : (b.Height > 80 ? 20 : 32);
+            int pw = Math.Max(8, ((int)Math.Round(rx * 2f * scale) + 15) & ~15);
+            int ph = Math.Max(8, ((int)Math.Round(ry * 1.6f * scale) + 15) & ~15);
+            if (sheenBmp == null || sheenW != pw || sheenH != ph || sheenPeak != peak)
+            {
+                if (sheenBmp != null) sheenBmp.Dispose();
+                sheenBmp = new Bitmap(pw, ph, PixelFormat.Format32bppPArgb);
+                using (var sg = Graphics.FromImage(sheenBmp))
+                using (var gp = new GraphicsPath())
+                {
+                    gp.AddEllipse(0, 0, pw, ph);
+                    using (var pb = new PathGradientBrush(gp))
+                    {
+                        pb.CenterColor = Color.FromArgb(peak, 255, 255, 255);
+                        pb.SurroundColors = new[] { Color.FromArgb(0, 255, 255, 255) };
+                        sg.FillPath(pb, gp);
+                    }
+                }
+                sheenW = pw; sheenH = ph; sheenPeak = peak;
+            }
+            int dx = (int)Math.Round(mouse.X * scale - pw / 2f);
+            int dy = (int)Math.Round((cy - ry * 0.65f) * scale);
+            var inner = g.Save();
+            g.ResetTransform();
+            g.DrawImageUnscaled(sheenBmp, dx, dy);
+            g.Restore(inner);
+        }
+
+        // Specular edge highlight along the contour nearest the pointer (cached brush/pen)
+        void PointerRim(GraphicsPath path, RectangleF b, bool light)
+        {
+            float hv = shellHover.Value;
+            if (hv < 0.02f || Anim.Reduced || SizeMoving) return;
+            if (mouse.X < b.Left - 50 || mouse.X > b.Right + 50 || mouse.Y < b.Top - 40 || mouse.Y > b.Bottom + 40) return;
+            float span = Math.Max(56f, Math.Min(140f, b.Width * 0.36f));
+            float topProx = b.Height <= 80 ? 1f : Ease.Clamp01(1.15f - (mouse.Y - b.Top) / Math.Max(1f, b.Height * 0.85f));
+            int topPeak = (int)(hv * topProx * p.Alpha * (light ? 220 : 148));
+            if (topPeak > 4)
+            {
+                var st = g.Save();
+                g.SetClip(new RectangleF(mouse.X - span, b.Y - 2, span * 2, Math.Min(b.Height * 0.48f, 24f)), CombineMode.Intersect);
+                StrokeRimSpot(path, mouse.X, span, topPeak);
+                g.Restore(st);
+            }
+            if (b.Height > 80)
+            {
+                float botProx = Ease.Clamp01((mouse.Y - b.Top) / Math.Max(1f, b.Height) - 0.35f) / 0.65f;
+                int botPeak = (int)(hv * botProx * p.Alpha * (light ? 90 : 84));
+                if (botPeak > 4)
+                {
+                    var st = g.Save();
+                    float band = Math.Min(b.Height * 0.35f, 22f);
+                    g.SetClip(new RectangleF(mouse.X - span, b.Bottom - band + 2, span * 2, band + 2), CombineMode.Intersect);
+                    StrokeRimSpot(path, mouse.X, span, botPeak);
+                    g.Restore(st);
+                }
+            }
+        }
+
+        void StrokeRimSpot(GraphicsPath path, float mx, float span, int peak)
+        {
+            if (spotBrush == null)
+            {
+                spotBrush = Vertical();
+                spotPen = new Pen(Color.White, 1.35f);
+            }
+            spotColors[1] = Color.FromArgb(Math.Min(255, peak), 255, 255, 255);
+            spotBlend.Colors = spotColors;
+            spotBrush.InterpolationColors = spotBlend;
+            spotBrush.ResetTransform();
+            spotBrush.TranslateTransform(mx - span, 0);
+            spotBrush.ScaleTransform(Math.Max(1f, span * 2f) / Ink.GradientSpan, 1f);
+            spotPen.Brush = spotBrush;
+            g.DrawPath(spotPen, path);
+        }
 
         static LinearGradientBrush Vertical()
         {
@@ -705,6 +893,7 @@ namespace Tyg
             MapDown(rimBrush, y, h);
             rimPen.Brush = rimBrush;
             g.DrawPath(rimPen, path);
+            if (!solid) PointerRim(path, bounds, light);
         }
 
         Color Rim(int alpha) { return Color.FromArgb(Math.Max(0, Math.Min(255, (int)(alpha * p.Alpha))), 255, 255, 255); }
@@ -718,11 +907,13 @@ namespace Tyg
                    Math.Abs(by - bounds.Y * scale) <= 1.01f;
         }
 
-        void DrawPlate(Plate pl, int fx, int fy)
+        Bitmap DrawPlate(Plate pl, int fx, int fy)
         {
             bool cover = mediaInfo.Present && BackdropShown(DateTime.UtcNow) && pl.Cover != null && pl.Job.BackdropGen == backdropGen;
-            Blit(cover ? pl.Cover : pl.Plain, fx + pl.Job.Bake.X, fy + pl.Job.Bake.Y, true);
+            var img = cover ? pl.Cover : pl.Plain;
+            Blit(img, fx + pl.Job.Bake.X, fy + pl.Job.Bake.Y, true);
             backdropInSurface = cover;
+            return img;
         }
 
         // Only the island's box of the frost; the rest is clipped anyway
