@@ -1861,6 +1861,8 @@ namespace Tyg
             { "Jarak dari atas", "Distance from the top" },
             { "Jarak island bisa diatur", "Island distance you can set" },
             { "Dengarkan terus dihapus", "Always listening removed" },
+            { "Tidak macet saat Tidur atau Explorer sibuk", "No freezes on Sleep or a busy Explorer" },
+            { "Tidur dan Hibernasi dari menu Tyg tidak lagi membuat Tyg tampak macet dan mengirim laporan palsu. Dock juga tidak ikut tertahan saat Explorer sibuk atau baru bangun dari tidur.", "Sleep and Hibernate from Tyg's menus no longer make Tyg look frozen or send false hang reports. The Dock no longer stalls while Explorer is busy or just waking up." },
             { "Mata lebih ekspresif", "More expressive eyes" },
             { "Mata kini punya alis saat sedih atau cemas, pipi merona saat senang, spiral saat pusing, napas pelan saat diam, dan zzz yang melayang saat tidur. Goyang ikut musik juga tampil di island diam dan Beranda.", "Eyes now get brows when sad or worried, blush when happy, a spiral when dizzy, slow breathing when idle, and floating zzz while asleep. Music bounce also shows on the idle island and Home." },
             { "Kaca dan cuaca lebih hidup", "Livelier glass and weather" },

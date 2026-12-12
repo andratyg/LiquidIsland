@@ -20,6 +20,14 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.1.3",
+                Items = new[]
+                {
+                    new[] { "Tidak macet saat Tidur atau Explorer sibuk", "Tidur dan Hibernasi dari menu Tyg tidak lagi membuat Tyg tampak macet dan mengirim laporan palsu. Dock juga tidak ikut tertahan saat Explorer sibuk atau baru bangun dari tidur.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.1.2",
                 Items = new[]
                 {
