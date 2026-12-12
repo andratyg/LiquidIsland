@@ -297,7 +297,11 @@ namespace Tyg
                 // Short and silent: Ctrl+click, not speech
                 double secs = raw.Length / 2.0 / Recorder.Rate;
                 if (rec.Peak < 0.18f || secs < 0.5) error = secs < 2 ? "" : Lang.T("Tidak ada suara terdengar");
-                else text = SpeechText(raw, engine, lang, model, vocab, "", style, fillers, commands, out error, out fallback);
+                else
+                {
+                    try { text = SpeechText(raw, engine, lang, model, vocab, "", style, fillers, commands, out error, out fallback); }
+                    catch (Exception ex) { Log.Write("dikte: " + ex); text = null; error = Lang.T("Tidak ada jawaban"); fallback = false; }
+                }
                 Post(delegate { DeliverDictate(text, error, fallback); });
             });
         }

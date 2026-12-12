@@ -142,8 +142,10 @@ namespace Tyg
             bool tasks = sources != null && (sources.Find("todoist") != null || sources.Find("notion") != null);
             ThreadPool.QueueUserWorkItem(delegate
             {
-                string error;
-                var reply = AskSuruh(turns, context, tasks, out error);
+                string error = null;
+                Ai.Reply reply = null;
+                try { reply = AskSuruh(turns, context, tasks, out error); }
+                catch (Exception ex) { Log.Write("suruh: " + ex); reply = null; }
                 Post(delegate
                 {
                     suruhBusy = false;

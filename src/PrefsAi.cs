@@ -159,7 +159,9 @@ namespace Tyg
                 {
                     string v = f.Box.Text.Trim();
                     // Plain http only for this laptop
-                    if (v.Length > 0 && !v.StartsWith("https://") && !v.StartsWith("http://localhost") && !v.StartsWith("http://127.0.0.1")) { Say(row, Lang.T("Pakai https, atau http untuk localhost")); return; }
+                    Uri u;
+                    bool okUrl = Uri.TryCreate(v, UriKind.Absolute, out u) && (u.Scheme == Uri.UriSchemeHttps || (u.Scheme == Uri.UriSchemeHttp && u.IsLoopback));
+                    if (v.Length > 0 && !okUrl) { Say(row, Lang.T("Pakai https, atau http untuk localhost")); return; }
                     if (v == settings.Get("ai.custom.url", "")) return;
                     settings.Set("ai.custom.url", v);
                     settings.Save();

@@ -90,8 +90,9 @@ namespace Tyg
                 : "Fix spelling, grammar, and punctuation in the user's text. Keep its language, meaning, tone, line breaks, names, and code. Reply with the corrected text only, no notes.";
             ThreadPool.QueueUserWorkItem(delegate
             {
-                string error;
-                string result = Ai.Chat(system, text, out error);
+                string error = null, result = null;
+                try { result = Ai.Chat(system, text, out error); }
+                catch (Exception ex) { Log.Write("rewrite: " + ex); result = null; }
                 Post(delegate
                 {
                     rewriting = false;

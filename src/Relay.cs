@@ -60,7 +60,11 @@ namespace Tyg
         public static bool Running()
         {
             Mutex m;
-            if (!Mutex.TryOpenExisting(Settings.MutexName, out m)) return false;
+            try
+            {
+                if (!Mutex.TryOpenExisting(Settings.MutexName, out m)) return false;
+            }
+            catch (UnauthorizedAccessException) { return true; } // an elevated island owns it
             m.Dispose();
             return true;
         }

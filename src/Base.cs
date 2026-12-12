@@ -589,20 +589,26 @@ namespace Tyg
         public static WebResult Send(string method, string url, Dictionary<string, string> headers, string body, int timeoutMs)
         {
             var result = new WebResult();
-            var req = (HttpWebRequest)WebRequest.Create(url);
-            req.Method = method;
-            req.Timeout = timeoutMs;
-            req.ReadWriteTimeout = timeoutMs;
-            // Loopback: no proxy auto-detect delay
-            if (req.RequestUri.IsLoopback) req.Proxy = null;
-            req.UserAgent = "Tyg/" + Island.AppVersion + " (+https://github.com/andratyg/LiquidIsland)";
-            if (headers != null)
-                foreach (var h in headers)
-                {
-                    if (h.Key == "Content-Type") req.ContentType = h.Value;
-                    else if (h.Key == "Accept") req.Accept = h.Value;
-                    else req.Headers[h.Key] = h.Value;
-                }
+            HttpWebRequest req;
+            // A bad address or header is an error result, never a throw on a worker thread
+            try
+            {
+                req = (HttpWebRequest)WebRequest.Create(url);
+                req.Method = method;
+                req.Timeout = timeoutMs;
+                req.ReadWriteTimeout = timeoutMs;
+                // Loopback: no proxy auto-detect delay
+                if (req.RequestUri.IsLoopback) req.Proxy = null;
+                req.UserAgent = "Tyg/" + Island.AppVersion + " (+https://github.com/andratyg/LiquidIsland)";
+                if (headers != null)
+                    foreach (var h in headers)
+                    {
+                        if (h.Key == "Content-Type") req.ContentType = h.Value;
+                        else if (h.Key == "Accept") req.Accept = h.Value;
+                        else req.Headers[h.Key] = h.Value;
+                    }
+            }
+            catch (Exception ex) { result.Status = 0; result.Body = ex.Message; return result; }
             try
             {
                 if (body != null)
