@@ -186,6 +186,7 @@ Semua kunci di `%APPDATA%\Tyg\settings.ini` (ubah saat Tyg tidak berjalan):
 | `osd.hide` | `1` | Pop-up kecerahan dan volume Windows disembunyikan begitu muncul, HUD Tyg yang tampil; selama island tersembunyi pop-up Windows tetap muncul |
 | `battery.percent` | `off` | Persentase baterai di samping ikon baterai di Dock dan bar atas: `off`, `battery` (saat tidak mengecas), atau `always` |
 | `battery.unplug` | `0` | Ingatkan cabut charger di `80`, `85`, atau `90` persen; `0` mati |
+| `power.saver` | `auto` | Hemat daya: `auto` saat pakai baterai atau Penghemat energi Windows nyala, `on` selalu, `off` tidak pernah. Selama hemat, bagian yang hidup 1,5 kali lebih jarang digambar, kaca membaca layar paling cepat tiap 600 ms (biasanya 250 ms), visualizer 16 fps, dan efek napas, kilau, serta cuaca berhenti |
 | `temp.warn` | `1` | Peringatan panas berlebih; bila mati bersama semua tampilan suhu, suhu tidak dibaca sama sekali |
 | `temp.unit` | `c` | Satuan suhu: `c` atau `f` |
 | `temp.limit` | `85` | Batas peringatan dalam °C, `70` sampai `95` |

@@ -266,7 +266,7 @@ namespace Tyg
                     var now = DateTime.UtcNow;
                     if (now >= fftDueUtc)
                     {
-                        fftDueUtc = now.AddMilliseconds(42);
+                        fftDueUtc = now.AddMilliseconds(Saver.FftMs(Saver.Saving));
                         // Silent window: zero bands, no FFT
                         bool hearing = (now - soundUtc).TotalMilliseconds < 80;
                         if (hearing) Analyse(re, im, tap.Rate);

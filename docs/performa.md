@@ -12,6 +12,19 @@ Ringan. Island tidak menggambar apa pun selama tidak ada yang bergerak; bagian k
 
 Persen CPU dihitung terhadap satu core; Task Manager membaginya lagi dengan jumlah thread, jadi angka di sana lebih kecil. Sejak 2.2, bagian yang hidup digambar tepat pada refresh layar, tanpa frame kosong di antaranya, jadi musik sekitar sepertiga lebih ringan. Di 2.5, visualizer turun ke 24 kali per detik dan penangkap suaranya hanya bangun sekali per frame. Diukur 2 November 2026 dengan menghitung siklus CPU, 2.5 dan 2.4 berjalan berdampingan: musik dengan visualizer 7% lebih ringan, island diam dengan musik 10% lebih ringan, panel terbuka sama, memori selisih 1 MB. Sambungan HP mati sampai dinyalakan; selama menyala, Tyg hanya menunggu pesan dari HP.
 
+## Hemat daya
+
+Pengaturan › Sistem › **Hemat daya** (`power.saver`). **Otomatis** (bawaan) menyala saat laptop tidak dicolok charger atau Penghemat energi Windows nyala; **Selalu** juga menyala saat dicas, untuk laptop yang cepat panas; **Mati** tidak pernah. Sebelumnya Tyg hanya melambat saat Penghemat energi Windows nyala.
+
+Selama hemat daya:
+
+- Bagian yang hidup (mata, visualizer, lirik, timer) digambar 1,5 kali lebih jarang dan ikut timer, bukan setiap refresh layar. Misalnya gerak 30 fps jadi 20 fps, visualizer 24 jadi 16 fps.
+- Penangkap suara visualizer menghitung FFT tiap 63 ms, bukan 42 ms.
+- Kaca island dan Dock membaca layar paling cepat tiap 600 ms (biasanya 250 ms), dan saat latar diam paling jarang tiap 6 detik (biasanya 3 detik). Kaca panel paling sering sekali per detik (biasanya 400 ms).
+- Napas mata, kilau kaca saat kursor lewat, dan cuaca hidup berhenti.
+
+Status daya dibaca paling sering tiap 2 detik. Pengaruhnya ke CPU dan suhu belum diukur; ukur dengan `TYG_FPS=1` seperti di bawah.
+
 ## 3.0: Gerak
 
 Diukur 4 Desember 2026, panel dibuka dan ditutup tiga kali dengan kursor, `TYG_FPS=1` tanpa `TYG_DUMP`, di layar 60 Hz.

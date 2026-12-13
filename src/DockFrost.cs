@@ -82,6 +82,7 @@ namespace Tyg
                     var j = Volatile.Read(ref job);
                     if (!run || j == null || j.Rect.Width < 8 || j.Rect.Height < 8) { wait = 1000; continue; }
                     if (Interlocked.Exchange(ref nudged, 0) != 0) { still = 0; Thread.Sleep(80); }
+                    bool saving = Saver.Saving;
                     bool same = last != null && last.Rect == j.Rect && last.Bg == j.Bg && last.Liquid == j.Liquid && last.Light == j.Light;
                     try
                     {
@@ -102,11 +103,11 @@ namespace Tyg
                         if (same && sig != null && Similar(cur, sig))
                         {
                             still++;
-                            wait = Math.Min(3000, 250 << Math.Min(4, still));
+                            wait = Saver.GlassStill(still, saving);
                             continue;
                         }
                         still = 0;
-                        wait = 250;
+                        wait = Saver.GlassBusy(saving);
                         var swap = sig;
                         sig = cur;
                         cur = swap;

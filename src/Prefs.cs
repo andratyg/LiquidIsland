@@ -120,6 +120,7 @@ namespace Tyg
             else if (key == "share.mode") ApplyShare();
             else if (key.StartsWith("island.eyes", StringComparison.Ordinal) && topBar != null) topBar.Changed();
             else if (key == "battery.percent") { ApplyDock(); RefreshTopBar(); }
+            else if (key == "power.saver") Saver.Mode = value;
             Kick();
         }
 
@@ -814,7 +815,7 @@ namespace Tyg
                 new[] { "Letak", "\uE759" }, new[] { "Geser", "\uE759" }, new[] { "Jarak dari pojok", "\uE759" }, new[] { "Tinggi", "\uE759" }, new[] { "Urutan kartu", "\uE8CB" }, new[] { "Garis cahaya", "\uE781" }, new[] { "Posisi", "\uE759" }, new[] { "Lebar panel", "\uE740" }, new[] { "Layar", "\uE7F4" },
                 new[] { "Gaya tab", "\uECA5" }, new[] { "Dibuka di", "\uE8A7" }, new[] { "Pindah tab", "\uE8A9" },
                 new[] { "Lirik di island", "\uE8D6" }, new[] { "Cari lirik online", "\uE721" }, new[] { "Visualizer", "\uE9E9" }, new[] { "Lagu favorit", "\uE734" },
-                new[] { "Notifikasi pesan", "\uE8BD" }, new[] { "Tampilkan isi pesan", "\uE8BD" }, new[] { "Caps Lock", "\uE765" }, new[] { "Ingatkan cabut charger", "\uE83E" }, new[] { "Cuaca dan hujan", "\uE753" }, new[] { "Mode rapat", "\uE720" },
+                new[] { "Notifikasi pesan", "\uE8BD" }, new[] { "Tampilkan isi pesan", "\uE8BD" }, new[] { "Caps Lock", "\uE765" }, new[] { "Ingatkan cabut charger", "\uE83E" }, new[] { "Hemat daya", "\uE83E" }, new[] { "Cuaca dan hujan", "\uE753" }, new[] { "Mode rapat", "\uE720" },
                 new[] { "Num Lock, Scroll Lock", "\uE765" }, new[] { "Bahasa input", "\uE765" }, new[] { "Kelas yang berlangsung", "\uE7BE" },
                 new[] { "Progres unduhan", "\uE896" }, new[] { "Riwayat clipboard", "\uE77F" }, new[] { "Flashdisk", "\uE88E" },
                 new[] { "Preview screenshot", "\uE91B" }, new[] { "Rak berkas", "\uE7B8" }, new[] { "Istirahat fokus", "\uE916" }, new[] { "Tahan notifikasi saat fokus", "\uE7E7" },
@@ -1437,6 +1438,9 @@ namespace Tyg
                         add(Row(Lang.T("Ingatkan cabut charger"), Lang.T("Menjaga umur baterai"), Popup(new[] { Lang.T("Mati"), "80%", "85%", "90%" }, Math.Max(0, Array.IndexOf(unplugAt, settings.GetInt("battery.unplug", 0))), i => { settings.Set("battery.unplug", unplugAt[i]); settings.Save(); })));
                         add(Row(Lang.T("Flashdisk"), Lang.T("Saat dicolok, dengan tombol Buka dan Keluarkan"), Switch("drives", true, null)));
                         cap(Lang.T("Suhu laptop"));
+                        string saver = Saver.Clean(settings.Get("power.saver", "auto"));
+                        add(Row(Lang.T("Hemat daya"), Lang.T("Kaca, mata, dan visualizer digambar lebih jarang supaya laptop lebih dingin. Otomatis: saat pakai baterai atau Penghemat energi nyala"),
+                            Seg(new[] { Lang.T("Otomatis"), Lang.T("Selalu"), Lang.T("Mati") }, saver == "on" ? 1 : saver == "off" ? 2 : 0, i => island.SetChoice("power.saver", i == 1 ? "on" : i == 2 ? "off" : "auto"))));
                         bool tempWarn = settings.GetBool("temp.warn", true);
                         add(Row(Lang.T("Peringatan panas berlebih"), island.TempTip(), Switch("temp.warn", true, v => { island.SetFlag("temp.warn", v); Relayout(); })));
                         if (CpuSensor.Installed)

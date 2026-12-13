@@ -163,8 +163,7 @@ namespace Tyg
             liveInline = 0;
             wholePeriod = 0;
             if (!liveRecord) return;
-            Native.SYSTEM_POWER_STATUS ps;
-            livePower = Native.GetSystemPowerStatus(out ps) && ps.SystemStatusFlag == 1 ? 1.5 : 1;
+            livePower = Saver.Saving ? 1.5 : 1;
         }
 
         // Save pixels under each area, then draw
