@@ -111,6 +111,7 @@ static class VerifyAll
             TestPdfLimits(asm);
             TestDropMark(asm);
             TestSaver(asm);
+            TestSettingsLook(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -2673,5 +2674,22 @@ static class VerifyAll
         Check(glass, "Saver: glass reads the screen less often while saving");
         Check((int)InvokeStatic(t, "PanelPlateMs", true) > (int)InvokeStatic(t, "PanelPlateMs", false)
             && (int)InvokeStatic(t, "FftMs", true) > (int)InvokeStatic(t, "FftMs", false), "Saver: panel glass and visualizer slow down while saving");
+    }
+
+    static void TestSettingsLook(Assembly asm)
+    {
+        Console.WriteLine("--- Settings look ---");
+        var island = asm.GetType("Tyg.Island", true);
+        var w = island.GetNestedType("PrefsWindow", BindingFlags.Public | BindingFlags.NonPublic);
+        var sf = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        var sections = (string[][])w.GetField("Sections", sf).GetValue(null);
+        string missing = "";
+        foreach (var sec in sections)
+            if ((System.Drawing.Color)InvokeStatic(w, "PageTint", sec[0]) == System.Drawing.Color.Empty) missing += sec[0] + " ";
+        Check(missing.Length == 0, "Settings: every page has its own icon colour" + (missing.Length > 0 ? " (missing: " + missing.Trim() + ")" : ""));
+        Check((System.Drawing.Color)InvokeStatic(w, "PageTint", (object)null) == System.Drawing.Color.Empty, "Settings: unknown page has no icon colour");
+        bool sideIds = (string)InvokeStatic(w, "SideId", "general") == "pgeneral" && (string)InvokeStatic(w, "SideId", "about") == "pabout"
+            && (string)InvokeStatic(w, "SideId", "cat:2") == "c2";
+        Check(sideIds, "Settings: the sidebar has a row for every page");
     }
 }
