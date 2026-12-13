@@ -111,6 +111,7 @@ namespace Tyg
                 add(Row(Lang.T("Kedipan"), null, Seg(new[] { Lang.T("Jarang"), Lang.T("Normal"), Lang.T("Sering") }, blink == "rare" ? 0 : blink == "often" ? 2 : 1,
                     i => SetEyes("island.eyes.blink", i == 0 ? "rare" : i == 2 ? "often" : "normal"))));
                 add(Row(Lang.T("Lirikan acak"), Lang.T("Sesekali melirik ke samping saat island diam"), Switch("island.eyes.glance", true, v => SetEyes("island.eyes.glance", v))));
+                add(Row(Lang.T("Ekspresi sendiri"), Lang.T("Sesekali penasaran, melirik, atau tersenyum sendiri saat island diam; berhenti saat Hemat daya"), Switch("island.eyes.idle", true, v => SetEyes("island.eyes.idle", v))));
                 add(Row(Lang.T("Ikuti kursor"), Lang.T("Mata melirik ke arah kursor"), Switch("island.follow", true, v => SetEyes("island.follow", v))));
                 add(Row(Lang.T("Main dengan mata"), Lang.T("Goyangkan kursor di dekatnya sampai pusing, klik wajah di Ringkasan, atau elus dengan kursor"), Switch("island.eyes.play", true, v => SetEyes("island.eyes.play", v))));
                 bool sleep = settings.GetBool("island.eyes.sleep", true);
@@ -134,8 +135,10 @@ namespace Tyg
                     new[] { "happy", "Senang" }, new[] { "surprised", "Kaget" }, new[] { "wink", "Kedip sebelah" }, new[] { "glance", "Lirik" },
                     new[] { "sad", "Sedih" }, new[] { "worried", "Cemas" }, new[] { "dizzy", "Pusing" }, new[] { "sleepy", "Ngantuk" },
                     new[] { "sleep", "Tidur" }, new[] { "focus", "Fokus" }, new[] { "tired", "Lesu" }, new[] { "music", "Irama" },
+                    new[] { "love", "Sayang" }, new[] { "star", "Berbinar" }, new[] { "curious", "Penasaran" },
                 };
-                static readonly int[] PokeDemos = { 0, 2, 1, 0, 3 };
+                // Same order as a poke on the island: happy, wink, surprised, sparkle, happy, glance, love, curious
+                static readonly int[] PokeDemos = { 0, 2, 1, 13, 0, 3, 12, 14 };
                 const float PillH = 64, ChipH = 28, ChipGap = 6, HintH = 22;
 
                 readonly Island isle;
@@ -296,6 +299,8 @@ namespace Tyg
                     float wobble = 0;
                     if (d == "glance" || d == "surprised") { tx = (d == "glance" ? side : 1) * EyeArt.ReachX * Math.Min(1.15f, push) * (d == "surprised" ? 0.4f : 1); ty = 0.3f; }
                     if (d == "sad" || d == "worried") { tx = 0; ty = (d == "sad" ? 0.9f : -0.5f) * push * k; }
+                    if (d == "curious") { tx = side * EyeArt.ReachX * 0.55f * Math.Min(1.15f, push); ty = -0.7f * push * k; }
+                    if (d == "love" || d == "star") { tx = 0; ty = -0.3f * push * k; }
                     if (d == "dizzy" && k > 0)
                     {
                         float swing = k * Math.Min(1.2f, push);
@@ -337,6 +342,10 @@ namespace Tyg
                     pose.Bounce = beat.Value;
                     pose.Sleep = Ease.Clamp01(nap.Value);
                     pose.Dizzy = d == "dizzy" ? k : 0;
+                    pose.Love = d == "love" ? k : 0;
+                    pose.Star = d == "star" ? k : 0;
+                    pose.Curious = d == "curious" ? k * Math.Min(1.2f, push) : 0;
+                    pose.FxPhase = d == "love" || d == "star" ? t : 0;
                     pose.DizzyPhase = d == "dizzy" ? t : 0;
                     pose.Breath = (float)Math.Sin(wallSec * Math.PI * 2 / (d == "sleep" ? 4.2 : 3.6));
                     pose.Zs = d == "sleep" && nap.Value > 0.9f ? 1 + (int)(t / 0.7f) % 3 : 0;

@@ -793,6 +793,8 @@ namespace Tyg
             { "Klik matanya, atau coba ekspresi di bawah", "Click the eyes, or try an expression below" },
             { "Senang", "Happy" }, { "Kaget", "Surprised" }, { "Kedip sebelah", "Wink" }, { "Sedih", "Sad" }, { "Cemas", "Worried" },
             { "Pusing", "Dizzy" }, { "Ngantuk", "Sleepy" }, { "Lesu", "Tired" }, { "Irama", "Beat" },
+            { "Sayang", "Love" }, { "Berbinar", "Sparkle" }, { "Penasaran", "Curious" }, { "Ekspresi sendiri", "Own expressions" },
+            { "Sesekali penasaran, melirik, atau tersenyum sendiri saat island diam; berhenti saat Hemat daya", "Now and then curious, glancing, or smiling on its own while the island is idle; pauses in Power saving" },
             { "Piksel", "Pixel" }, { "Sendiri", "Custom" },
             { "Warna mata", "Eye color" }, { "Ikut teks tema, ikut aksen, atau warna pilihanmu", "Theme text, accent, or a color you pick" },
             { "Ukuran mata", "Eye size" }, { "Jarak mata", "Eye spacing" },
