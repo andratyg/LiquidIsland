@@ -20,6 +20,18 @@ namespace Tyg
         {
             new Note
             {
+                Version = "3.2.0",
+                Items = new[]
+                {
+                    new[] { "Pengaturan bergaya macOS", "Pengaturan kini punya daftar halaman di samping seperti System Settings di Mac, dengan ikon berwarna untuk tiap halaman, dan langsung membuka halaman Umum.", "" },
+                    new[] { "Hemat daya saat pakai baterai", "Saat laptop memakai baterai, Tyg menggambar lebih jarang dan kaca membaca layar lebih jarang supaya laptop tidak cepat panas. Atur di Pengaturan › Sistem › Suhu laptop › Hemat daya: Otomatis, Selalu, atau Mati.", "" },
+                    new[] { "Mata dengan ekspresi baru", "Mata bisa sayang saat lama dielus, berbinar saat baterai penuh, dan penasaran. Saat island diam, mata sesekali berekspresi sendiri. Matikan di Pengaturan › Mata › Ekspresi sendiri.", "" },
+                    new[] { "Kilau di tepi island", "Liquid Glass berkilau di lengkung kiri atas. Saat island membesar, cahaya meluncur di tepi atasnya, dan klik pada pil mengirim dua titik cahaya di sepanjang tepi.", "" },
+                    new[] { "Lebih aman untuk berkas dan agen", "PDF yang rusak tidak lagi bisa menutup Tyg, berkas dari browser ditandai seperti unduhan, dan lebih banyak perintah agen yang berisiko kini selalu minta izin dulu.", "" },
+                },
+            },
+            new Note
+            {
                 Version = "3.1.3",
                 Items = new[]
                 {
