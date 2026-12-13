@@ -259,8 +259,8 @@ namespace Tyg
             readonly Island island;
             readonly Settings settings;
             readonly Timer preview = new Timer { Interval = 2500 };
-            // Opens on General's page list
-            string section = "cat:0", beforeSearch = "cat:0";
+            // Opens on the first page, like System Settings
+            string section = "general", beforeSearch = "general";
             readonly TextBox search = new KitText();
             readonly SmoothPanel content = new SmoothPanel();
             KitVeil veil;
@@ -287,11 +287,27 @@ namespace Tyg
             // Help: a sidebar label over its own pages
             const int HelpCat = 5;
 
-            // Sidebar row for a page or page list
+            // Sidebar lists every page; a category's page list has no row of its own
             static string SideId(string id)
             {
-                int cat = CatOf(id);
-                return cat == HelpCat ? "p" + id : "c" + cat;
+                return id.StartsWith("cat:", StringComparison.Ordinal) ? "c" + id.Substring(4) : "p" + id;
+            }
+
+            // Icon tile colours in the sidebar and page head, like System Settings
+            static readonly Dictionary<string, int> PageTints = new Dictionary<string, int>
+            {
+                { "general", 0x8E8E93 }, { "siap", 0xAF52DE }, { "ai", 0x5856D6 }, { "phone", 0x34C759 }, { "integrasi", 0x30B0C7 },
+                { "look", 0x007AFF }, { "packs", 0xFF2D55 },
+                { "island", 0xFF9500 }, { "behave", 0x32ADE6 }, { "idle", 0x636366 }, { "eyes", 0x00C7BE }, { "home", 0xFF3B30 }, { "tabs", 0xA2845E },
+                { "dock", 0x007AFF }, { "taskbar", 0x48484A },
+                { "music", 0xFF2D55 }, { "messages", 0x34C759 }, { "system", 0x8E8E93 }, { "files", 0x30B0C7 }, { "agents", 0xFF9500 }, { "dikte", 0xFF3B30 }, { "remind", 0xAF52DE },
+                { "access", 0x007AFF }, { "keys", 0x636366 }, { "about", 0x8E8E93 },
+            };
+
+            internal static Color PageTint(string id)
+            {
+                int rgb;
+                return PageTints.TryGetValue(id ?? "", out rgb) ? Color.FromArgb(255, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF) : Color.Empty;
             }
 
             static int PageCount(int cat)
@@ -435,13 +451,15 @@ namespace Tyg
                 // Scrollbar follows the theme
                 try { SetWindowTheme(content.Handle, Ink.Light ? "Explorer" : "DarkMode_Explorer", null); } catch (Exception) { }
                 Text = Lang.T("Pengaturan Tyg");
+                // Every page one click away, grouped under its category
                 side.Items = new List<string[]>();
+                var heads = new string[Categories.Length];
                 for (int i = 0; i < Categories.Length; i++)
                 {
-                    if (i != HelpCat) { side.Items.Add(new[] { "c" + i, Lang.T(Categories[i][0]), Categories[i][1], "0" }); continue; }
-                    foreach (var s in Sections) if (int.Parse(s[3]) == i) side.Items.Add(new[] { "p" + s[0], Lang.T(s[1]), s[2], "1" });
+                    heads[i] = Lang.T(Categories[i][0]);
+                    foreach (var s in Sections) if (int.Parse(s[3]) == i) side.Items.Add(new[] { "p" + s[0], Lang.T(s[1]), s[2], i.ToString(), s[0] });
                 }
-                side.Headers = new[] { "", Lang.T(Categories[HelpCat][0]) };
+                side.Headers = heads;
                 side.Selected = SideId(section);
                 bool restyled = builtLight != Ink.Light;
                 search.Font = UiFont(13f);
@@ -594,6 +612,7 @@ namespace Tyg
                 bool crumb = sec != null && PageCount(cat) > 1 && cat != HelpCat;
                 var head = new PageHeader
                 {
+                    Tint = sec != null ? PageTint(sec[0]) : Color.Empty,
                     Glyph = sec != null ? sec[2][0] : Categories[cat][1][0],
                     Title = sec != null ? Lang.T(sec[1]) : Lang.T(Categories[cat][0]),
                     Crumb = crumb ? Lang.T(Categories[cat][0]) : null,
@@ -671,6 +690,8 @@ namespace Tyg
             class PageHeader : KitControl
             {
                 public char Glyph;
+                // Coloured tile with a white mark; empty keeps the accent mark
+                public Color Tint = Color.Empty;
                 public string Title = "", Note = "", Crumb;
                 public event Action Back;
                 RectangleF parentAt;
@@ -728,10 +749,11 @@ namespace Tyg
                     KitInk.Smooth(g);
                     g.Clear(KitInk.Under(this));
                     float s = Ui;
-                    // The page's mark, in the accent
+                    // The page's mark: its own colour, or the accent on a category list
                     var tile = new RectangleF(0, 4 * s, 52 * s, 52 * s);
-                    Fill(g, tile, 15 * s, KitInk.Group);
-                    using (var icons = new Font(Ink.IconFamily, 22f * s, GraphicsUnit.Pixel)) KitInk.Draw(g, Ink.Str(Glyph), icons, KitInk.Accent, tile, ContentAlignment.MiddleCenter);
+                    bool tinted = Tint != Color.Empty;
+                    Fill(g, tile, 13 * s, tinted ? Tint : KitInk.Group);
+                    using (var icons = new Font(Ink.IconFamily, 24f * s, GraphicsUnit.Pixel)) KitInk.Draw(g, Ink.Str(Glyph), icons, tinted ? Color.White : KitInk.Accent, tile, ContentAlignment.MiddleCenter);
                     using (var tf = new Font(Ink.MenuFamily, 24f * s, GraphicsUnit.Pixel))
                     {
                         float x = 68 * s;
@@ -2110,7 +2132,7 @@ namespace Tyg
                 return a || b || !pillY.Settled || !hoverY.Settled;
             }
 
-            float RowH { get { return 32 * Ui; } }
+            float RowH { get { return 30 * Ui; } }
 
             static int GroupOf(string[] item) { return item.Length > 3 ? int.Parse(item[3]) : 0; }
 
@@ -2122,7 +2144,7 @@ namespace Tyg
                 return new RectangleF(10 * s, 6 * s + i * RowH + (group * GroupGap + HeadsThrough(group) * HeaderDip) * s - scroll, Width - 20 * s, RowH - 2 * s);
             }
 
-            const float GroupGap = 8, HeaderDip = 26;
+            const float GroupGap = 6, HeaderDip = 24;
 
             string HeaderOf(int group) { return group < Headers.Length ? Headers[group] ?? "" : ""; }
 
@@ -2234,22 +2256,32 @@ namespace Tyg
                 float ha = wantHover ? 1 : 0;
                 if (hoverA.Target != ha) { hoverA.Target = ha; Go(); }
                 if (hoverA.Value > 0.01f) Fill(g, new RectangleF(10 * s, hoverY.Value - scroll, Width - 20 * s, RowH - 2 * s), 9 * s, Ink.A(Ink.Mix(KitInk.Side, KitInk.Hover, 0.5f), hoverA.Value));
-                if (at >= 0) Fill(g, new RectangleF(10 * s, pillY.Value - scroll, Width - 20 * s, RowH - 2 * s), 9 * s, KitInk.Hover);
+                // Selection in the accent, like System Settings
+                if (at >= 0) Fill(g, new RectangleF(10 * s, pillY.Value - scroll, Width - 20 * s, RowH - 2 * s), 8 * s, KitInk.Accent);
                 using (var f = new Font(Ink.MenuFamily, 13.5f * s, GraphicsUnit.Pixel))
                 using (var head = new Font(Ink.MenuFamily, 11.5f * s, FontStyle.Bold, GraphicsUnit.Pixel))
-                using (var icons = new Font(Ink.IconFamily, 14f * s, GraphicsUnit.Pixel))
+                using (var icons = new Font(Ink.IconFamily, 12f * s, GraphicsUnit.Pixel))
                     for (int i = 0; i < Items.Count; i++)
                     {
                         var c = Cell(i);
+                        if (c.Bottom < 0 || c.Top > Height) continue;
                         int group = GroupOf(Items[i]);
                         // First row of a group: its heading above
                         if ((i == 0 || GroupOf(Items[i - 1]) != group) && HeaderOf(group).Length > 0)
                             KitInk.Draw(g, HeaderOf(group), head, KitInk.Sub, new RectangleF(c.X + 10 * s, c.Y - HeaderDip * s + 4 * s, c.Width - 10 * s, HeaderDip * s - 6 * s), ContentAlignment.MiddleLeft);
-                        // Ink warms as the pill passes under it
+                        // Text turns to the accent's ink as the pill passes under it
                         float near = at >= 0 ? Ease.Clamp01(1 - Math.Abs(pillY.Value - (c.Y + scroll)) / RowH) : 0;
-                        var ink = Ink.Mix(KitInk.Sub, KitInk.Text, near);
-                        KitInk.Draw(g, Items[i][2], icons, ink, new RectangleF(c.X + 8 * s, c.Y, 22 * s, c.Height), ContentAlignment.MiddleCenter);
-                        KitInk.Draw(g, Items[i][1], f, ink, new RectangleF(c.X + 38 * s, c.Y, c.Width - 44 * s, c.Height), ContentAlignment.MiddleLeft);
+                        var ink = Ink.Mix(KitInk.Text, KitInk.OnAccent, near);
+                        // Coloured tile, white mark
+                        var tint = Items[i].Length > 4 ? PrefsWindow.PageTint(Items[i][4]) : Color.Empty;
+                        var tile = new RectangleF(c.X + 8 * s, c.Y + (c.Height - 20 * s) / 2, 20 * s, 20 * s);
+                        if (tint != Color.Empty)
+                        {
+                            Fill(g, tile, 5 * s, tint);
+                            KitInk.Draw(g, Items[i][2], icons, Color.White, tile, ContentAlignment.MiddleCenter);
+                        }
+                        else KitInk.Draw(g, Items[i][2], icons, ink, tile, ContentAlignment.MiddleCenter);
+                        KitInk.Draw(g, Items[i][1], f, ink, new RectangleF(c.X + 36 * s, c.Y, c.Width - 42 * s, c.Height), ContentAlignment.MiddleLeft);
                     }
                 if (at >= 0) Ring(g, Cell(at), 9 * s);
             }

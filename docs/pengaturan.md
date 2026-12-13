@@ -4,7 +4,7 @@
 
 Klik ikon gear di pojok kanan atas panel, atau klik kanan ikon Tyg lalu **Pengaturan**. Jendelanya punya kolom cari dan bagian di samping; setiap perubahan langsung berlaku tanpa perlu menyimpan.
 
-Bagian di samping dikelompokkan: **Umum**, **Tampilan**, **Dynamic Island**, **Dock**, dan **Fitur**, lalu **Aksesibilitas**, **Pintasan**, dan **Tentang** di bawah label **Bantuan**. Klik satu kategori untuk melihat daftar halamannya beserta keterangan singkat, lalu klik halaman yang dicari. Judul halaman menunjukkan jalurnya, misalnya **Dynamic Island › Ringkasan**; klik nama kategori di judul itu atau tekan **Alt+←** untuk kembali ke daftar. Dock dan halaman di bawah Bantuan langsung terbuka tanpa daftar.
+Seperti System Settings di macOS, setiap halaman punya baris sendiri di samping, dengan ikon berwarna, dikelompokkan di bawah label **Umum**, **Tampilan**, **Dynamic Island**, **Dock dan taskbar**, **Fitur**, dan **Bantuan**. Cukup satu klik untuk membuka halaman mana pun; baris yang terbuka disorot dengan warna aksen. Jendela langsung membuka halaman **Dasar**. Judul halaman menunjukkan kategorinya, misalnya **Dynamic Island › Ringkasan**; klik nama kategori di judul itu atau tekan **Alt+←** untuk melihat semua halaman kategori itu beserta keterangan singkatnya.
 
 ### Umum
 
