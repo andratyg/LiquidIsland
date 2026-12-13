@@ -113,6 +113,7 @@ static class VerifyAll
             TestSaver(asm);
             TestSettingsLook(asm);
             TestEyeExpressions(asm);
+            TestGlints(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -2753,5 +2754,20 @@ static class VerifyAll
         poseType.GetField("Curious").SetValue(cleared, 1f);
         poseType.GetMethod("Clear").Invoke(cleared, null);
         Check((float)poseType.GetField("Love").GetValue(cleared) == 0f && (float)poseType.GetField("Curious").GetValue(cleared) == 0f, "Eyes: a cleared pose drops the new expressions");
+    }
+
+    static void TestGlints(Assembly asm)
+    {
+        Console.WriteLine("--- Rim glints ---");
+        var t = asm.GetType("Tyg.Island", true);
+        Func<string, double, float> f = (name, secs) => (float)InvokeStatic(t, name, secs);
+        Check(f("SweepPos", 0.0) < 0 && f("SweepPos", 0.7) < 0, "Glints: the opening glint waits a moment and stops after 0.66 s");
+        float a = f("SweepPos", 0.1), b = f("SweepPos", 0.36), c = f("SweepPos", 0.62);
+        Check(a >= 0 && a < b && b < c && c <= 1, "Glints: the opening glint moves left to right (" + a + ", " + b + ", " + c + ")");
+        float mid = f("SweepFade", 0.36);
+        Check(f("SweepFade", 0.061) < 0.1f && mid > 0.9f && f("SweepFade", 0.65) < 0.1f, "Glints: the opening glint fades in and out (" + mid + ")");
+        float r0 = f("RippleSpread", 0.0), r1 = f("RippleSpread", 0.2), r2 = f("RippleSpread", 0.5);
+        Check(r0 == 0 && r1 > 0.5f && r1 < 1 && r2 < 0, "Glints: tap lights run out and stop (" + r1 + ")");
+        Check(f("RippleFade", 0.0) == 1 && f("RippleFade", 0.2) < 0.5f && f("RippleFade", 0.5) == 0, "Glints: tap lights fade as they run");
     }
 }
