@@ -652,6 +652,7 @@ namespace Tyg
                 viewSinceUtc = DateTime.UtcNow;
                 // Old view leaves as a picture
                 snapWanted = true;
+                StartGlintSweep(previous, want);
                 if (want == View.Panel) panelOpenedUtc = viewSinceUtc;
                 else if (previous == View.Panel || previous == View.Prompter) TrimSoon();
                 if (want == View.Mini) EyesShown();
@@ -987,7 +988,7 @@ namespace Tyg
                    (flipLinear != 0 && flipLinear != 1) || (now - viewSinceUtc).TotalSeconds < 0.5 || snapshot != null ||
                    (toast != null && (now - toast.ShownUtc).TotalSeconds < 1.2) || PanelMoving() || ViewsMoving(now) || (current == View.Idle && clockRoller.Moving(now)) || ApproveArming(now) ||
                    ThemeMoving(now) ||
-                   FlyersMoving(now) || SwitchesMoving() || prompterSizeMoved || !collapse.Settled || !tabNudge.Settled || brightRoller.Moving(now) || !brightBar.Settled || EdgeMoving(now);
+                   FlyersMoving(now) || GlintsMoving(now) || SwitchesMoving() || prompterSizeMoved || !collapse.Settled || !tabNudge.Settled || brightRoller.Moving(now) || !brightBar.Settled || EdgeMoving(now);
         }
 
         // Rendering
@@ -1111,6 +1112,7 @@ namespace Tyg
                     liveInShell = false;
                     DrawWater(now);
                     g.Restore(st);
+                    DrawGlints(now, path, shell);
                     Prof.Add("content", t0);
                 }
                 if (flip > 0.001f)
@@ -1504,7 +1506,7 @@ namespace Tyg
             Prof.Add("snap", tq);
             float inA = Ease.OutCubic((t - 0.04f) / 0.23f);
             float grow = Anim.Reduced || Kin(previous, current) ? 0 : 1 - Springs.Progress(t - 0.04f, 0.34f, 0.86f);
-            bool opening = current == View.Panel || (previous != View.Panel && ViewSize(current).Height > ViewSize(previous).Height + 16);
+            bool opening = Opening(previous, current);
             float zoom = opening ? 1 - 0.045f * grow : 1 + 0.03f * grow;
             float slideY = opening && !OnSide ? -6f * grow : 0f;
             tq = Prof.T();
@@ -1767,6 +1769,7 @@ namespace Tyg
                 if (h != null && h.Drag != null) { dragId = pressKey; Capture = true; h.Drag(Fraction(h, pt)); }
                 // Bare pill or a pill-wide hit
                 shellDown = InShape(pt) && (h == null || h.Rect.Width >= shell.Width * 0.9f);
+                if (shellDown) StartGlintTap(pt.X);
                 Kick();
             }
         }
