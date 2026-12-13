@@ -808,7 +808,7 @@ namespace Tyg
                 new[] { "Aksen", "\uE790" }, new[] { "Paket", "\uE7B8" }, new[] { "Suara sapaan paket tema", "\uE767" },
                 new[] { "Mode", "\uE8A0" }, new[] { "Notifikasi saat mini", "\uEA8F" }, new[] { "Mata", "\uE890" }, new[] { "Ikuti kursor", "\uE7C9" }, new[] { "Saat diam", "\uE890" }, new[] { "Buka panel", "\uE8A7" }, new[] { "Jeda buka", "\uE916" },
                 new[] { "Gaya mata", "\uE771" }, new[] { "Warna mata", "\uE790" }, new[] { "Warna sendiri", "\uE790" }, new[] { "Ukuran mata", "\uE740" }, new[] { "Jarak mata", "\uE759" },
-                new[] { "Kekuatan ekspresi", "\uE76E" }, new[] { "Lama ekspresi", "\uE916" }, new[] { "Kedipan", "\uE890" }, new[] { "Lirikan acak", "\uE7B3" }, new[] { "Main dengan mata", "\uE768" },
+                new[] { "Kekuatan ekspresi", "\uE76E" }, new[] { "Lama ekspresi", "\uE916" }, new[] { "Kedipan", "\uE890" }, new[] { "Lirikan acak", "\uE7B3" }, new[] { "Ekspresi sendiri", "\uE899" }, new[] { "Main dengan mata", "\uE768" },
                 new[] { "Ngantuk dan tidur", "\uE708" }, new[] { "Tidur setelah", "\uE916" }, new[] { "Ikut irama musik", "\uE8D6" }, new[] { "Reaksi ke kejadian", "\uEA8F" },
                 new[] { "Menempel di tepi atas", "\uE840" }, new[] { "Menempel di tepi layar", "\uE840" }, new[] { "Jarak dari atas", "\uE759" }, new[] { "Sisakan ruang di tepi atas", "\uE73F" },
                 new[] { "Dock", "\uE90E" }, new[] { "Sisakan ruang untuk dock", "\uE73F" }, new[] { "Perbesar ikon", "\uE71E" }, new[] { "Ganti taskbar Windows", "\uE90E" },

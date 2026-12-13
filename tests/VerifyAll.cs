@@ -111,6 +111,7 @@ static class VerifyAll
             TestPdfLimits(asm);
             TestDropMark(asm);
             TestSaver(asm);
+            TestEyeExpressions(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -2434,7 +2435,7 @@ static class VerifyAll
 
         // 9. New eye settings travel with exported settings
         bool eyesPortable = true;
-        foreach (var k in new[] { "island.eyes.color", "island.eyes.size", "island.eyes.gap", "island.eyes.mood.size", "island.eyes.mood.hold", "island.eyes.blink", "island.eyes.glance", "island.eyes.sleep", "island.eyes.sleep.after", "island.eyes.music", "island.eyes.react" })
+        foreach (var k in new[] { "island.eyes.color", "island.eyes.size", "island.eyes.gap", "island.eyes.mood.size", "island.eyes.mood.hold", "island.eyes.blink", "island.eyes.glance", "island.eyes.idle", "island.eyes.sleep", "island.eyes.sleep.after", "island.eyes.music", "island.eyes.react" })
             eyesPortable &= (bool)InvokeStatic(islandType, "IsPortable", k);
         Check(eyesPortable, "Eyes: look and behaviour settings are portable");
     }
@@ -2673,5 +2674,66 @@ static class VerifyAll
         Check(glass, "Saver: glass reads the screen less often while saving");
         Check((int)InvokeStatic(t, "PanelPlateMs", true) > (int)InvokeStatic(t, "PanelPlateMs", false)
             && (int)InvokeStatic(t, "FftMs", true) > (int)InvokeStatic(t, "FftMs", false), "Saver: panel glass and visualizer slow down while saving");
+    }
+
+    static void TestEyeExpressions(Assembly asm)
+    {
+        Console.WriteLine("--- Eye expressions ---");
+        var islandType = asm.GetType("Tyg.Island", true);
+        var moodType = asm.GetType("Tyg.EyeMood", true);
+        var names = Enum.GetNames(moodType);
+        Check(Array.IndexOf(names, "Love") > 0 && Array.IndexOf(names, "Star") > 0 && Array.IndexOf(names, "Curious") > 0, "Eyes: love, sparkle and curious moods exist");
+        Check((int)Enum.Parse(moodType, "Wink") == 8, "Eyes: older moods keep their numbers");
+        string picks = "";
+        foreach (var roll in new[] { 0.1, 0.5, 0.7, 0.95 }) picks += InvokeStatic(islandType, "PickIdleMood", roll) + " ";
+        Check(picks.Trim() == "Curious Glance Happy Wink", "Eyes: own expressions are curious, a glance, a smile or a wink (" + picks.Trim() + ")");
+
+        var lookType = asm.GetType("Tyg.Island+EyeLook", true);
+        var poseType = asm.GetType("Tyg.Island+EyePose", true);
+        var artType = asm.GetType("Tyg.Island+EyeArt", true);
+        var painterType = asm.GetType("Tyg.Painter", true);
+        var bf = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        Func<string, string, int> inked = (field, style) =>
+        {
+            using (var bmp = new Bitmap(120, 80))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.Black);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                var painter = Activator.CreateInstance(painterType);
+                painterType.GetField("G").SetValue(painter, g);
+                var look = Activator.CreateInstance(lookType);
+                lookType.GetField("Style").SetValue(look, style);
+                var pose = Activator.CreateInstance(poseType);
+                if (field != null) poseType.GetField(field).SetValue(pose, 1f);
+                poseType.GetField("FxPhase").SetValue(pose, 0.2f);
+                var art = Activator.CreateInstance(artType);
+                artType.GetMethod("Pair", bf).Invoke(art, new object[] { painter, 1f, look, pose, 60f, 40f, 3f, Color.White });
+                int lit = 0;
+                for (int y = 0; y < bmp.Height; y++)
+                    for (int x = 0; x < bmp.Width; x++)
+                        if (bmp.GetPixel(x, y).R > 128) lit++;
+                ((IDisposable)art).Dispose();
+                return lit;
+            }
+        };
+        bool drawn = true, differs = true;
+        foreach (var style in new[] { "classic", "lens", "dot", "pixel" })
+        {
+            int plain = inked(null, style);
+            foreach (var f in new[] { "Love", "Star", "Curious" })
+            {
+                int n = inked(f, style);
+                if (n < 20) drawn = false;
+                if (Math.Abs(n - plain) < 4) differs = false;
+            }
+        }
+        Check(drawn, "Eyes: hearts, sparkles and curious eyes draw in every style");
+        Check(differs, "Eyes: each new expression looks different from resting eyes");
+        var cleared = Activator.CreateInstance(poseType);
+        poseType.GetField("Love").SetValue(cleared, 1f);
+        poseType.GetField("Curious").SetValue(cleared, 1f);
+        poseType.GetMethod("Clear").Invoke(cleared, null);
+        Check((float)poseType.GetField("Love").GetValue(cleared) == 0f && (float)poseType.GetField("Curious").GetValue(cleared) == 0f, "Eyes: a cleared pose drops the new expressions");
     }
 }

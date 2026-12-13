@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 
 namespace Tyg
 {
-    enum EyeMood { None, Happy, Surprised, Sleepy, Glance, Sad, Worried, Dizzy, Wink }
+    enum EyeMood { None, Happy, Surprised, Sleepy, Glance, Sad, Worried, Dizzy, Wink, Love, Star, Curious }
 
     // Idle eyes: blink, look, short moods
     partial class Island
@@ -41,7 +41,11 @@ namespace Tyg
         // Play: attention, shake, pokes, petting
         const float EyeAttendNear = 240, EyeShakeStep = 28, EyePetSeconds = 1f;
         const int EyeShakeTurns = 5, EyeRapidPokes = 5;
-        static readonly EyeMood[] PokeMoods = { EyeMood.Happy, EyeMood.Wink, EyeMood.Surprised, EyeMood.Happy, EyeMood.Glance };
+        static readonly EyeMood[] PokeMoods = { EyeMood.Happy, EyeMood.Wink, EyeMood.Surprised, EyeMood.Star, EyeMood.Happy, EyeMood.Glance, EyeMood.Love, EyeMood.Curious };
+        // Petted this long: hearts. Own expressions come this often while nothing happens.
+        const float EyeLoveSeconds = 3.5f;
+        const double EyeIdleMin = 50, EyeIdleMax = 120;
+        DateTime idleMoodUtc = DateTime.MinValue;
         readonly Spring eyeAttend = new Spring(0, 1, 1, 0.01f), eyeBoop = new Spring(0, 1, 1, 0.01f);
         float eyeDist = float.MaxValue, eyeSquash;
         int shakeTurns, shakeDir, shakeLastX = int.MinValue, pokes, pokeTurn, winkSide = 1;
@@ -59,6 +63,9 @@ namespace Tyg
         bool EyesSleepOn { get { return settings.GetBool("island.eyes.sleep", true); } }
 
         int EyesSleepMinutes { get { return Math.Max(1, settings.GetInt("island.eyes.sleep.after", 10)); } }
+
+        // Now and then curious, a glance, or a smile of its own; off in Hemat daya
+        bool EyesIdleLife { get { return EyesPlay && settings.GetBool("island.eyes.idle", true) && !BatterySaver(); } }
 
         // Moods from agents, messages, battery; squint while focusing
         bool EyesReactOn { get { return settings.GetBool("island.eyes.react", true); } }
@@ -184,7 +191,7 @@ namespace Tyg
             mood = m;
             moodSide = side;
             moodUtc = DateTime.UtcNow;
-            if (m == EyeMood.Wink) winkSide = eyeRandom.Next(2) == 0 ? -1 : 1;
+            if (m == EyeMood.Wink || m == EyeMood.Curious) winkSide = eyeRandom.Next(2) == 0 ? -1 : 1;
         }
 
         // Clicked the face: a squash, then the next reaction; a quick flurry makes it dizzy
@@ -268,6 +275,7 @@ namespace Tyg
             var look = Look;
             float push = look.Strength;
             bool reduced = Anim.Reduced;
+            if (current != View.Mini) IdleLife(now);
             float k = MoodMix(now);
             bool sleeping = !reduced && Drowsy(now) && asleep;
             bool sleepy = !reduced && (drowsy || sleeping || (mood == EyeMood.Sleepy && k > 0));
@@ -280,7 +288,8 @@ namespace Tyg
             if (!onFace) { petSinceUtc = DateTime.MinValue; petted = false; }
             else if (petSinceUtc == DateTime.MinValue) petSinceUtc = now;
             else if (!petted && (now - petSinceUtc).TotalSeconds >= EyePetSeconds) { petted = true; StartMood(EyeMood.Happy, 0); k = MoodMix(now); }
-            else if (petted && mood == EyeMood.Happy && (now - moodUtc).TotalSeconds > MoodSeconds * 0.8) moodUtc = now.AddSeconds(-0.6);
+            else if (petted && mood == EyeMood.Happy && (now - petSinceUtc).TotalSeconds >= EyeLoveSeconds) { StartMood(EyeMood.Love, 0); k = MoodMix(now); }
+            else if (petted && (mood == EyeMood.Happy || mood == EyeMood.Love) && (now - moodUtc).TotalSeconds > MoodSeconds * 0.8) moodUtc = now.AddSeconds(-0.6);
             if (eyesNear) { saccading = false; Gaze(0); }
             // Mini: no idle glances, fewer frames
             else if (!reduced && !sleepy && current != View.Mini && look.Glance) Saccade(now, out tx, out ty);
@@ -288,6 +297,9 @@ namespace Tyg
             // Moods and the bubble steer gaze
             if (k > 0 && moodSide != 0) { tx = moodSide * EyeReachX * Math.Min(1.15f, push); ty = 0.3f; Gaze(0); }
             if (k > 0 && (mood == EyeMood.Sad || mood == EyeMood.Worried)) { tx = 0; ty = (mood == EyeMood.Sad ? 0.9f : -0.5f) * push; Gaze(0); }
+            // Curious looks up toward the raised eye; hearts and sparkles lift a little
+            if (k > 0 && mood == EyeMood.Curious) { tx = winkSide * EyeReachX * 0.55f * Math.Min(1.15f, push); ty = -0.7f * push; Gaze(0); }
+            if (k > 0 && (mood == EyeMood.Love || mood == EyeMood.Star) && !eyesNear) { tx = 0; ty = -0.3f * push; Gaze(0); }
             // Dizzy: the gaze circles, fading as the mood lets go
             float wobble = 0;
             if (k > 0 && mood == EyeMood.Dizzy)
@@ -355,6 +367,10 @@ namespace Tyg
             pose.Bounce = eyeBeat.Value;
             pose.Sleep = Ease.Clamp01(eyeSleep.Value);
             pose.Dizzy = mood == EyeMood.Dizzy ? k : 0;
+            pose.Love = mood == EyeMood.Love ? k : 0;
+            pose.Star = mood == EyeMood.Star ? k : 0;
+            pose.Curious = mood == EyeMood.Curious ? k * Math.Min(1.2f, push) : 0;
+            pose.FxPhase = mood == EyeMood.Love || mood == EyeMood.Star ? (float)(now - moodUtc).TotalSeconds : 0;
             pose.DizzyPhase = mood == EyeMood.Dizzy ? (float)(now - moodUtc).TotalSeconds : 0;
             pose.Breath = breatheOn ? (float)Math.Sin(wallSec * Math.PI * 2 / breathPeriod) : 0;
             pose.Zs = sleeping && eyeSleep.Value > 0.9f ? 1 + (int)(now.Ticks / (long)(EyeZStep * TimeSpan.TicksPerSecond) % 3) : 0;
@@ -368,6 +384,8 @@ namespace Tyg
             if (!eyesNear && !reduced && !sleepy && current != View.Mini && look.Glance) wait = Math.Min(wait, ((saccading ? saccadeBackUtc : saccadeUtc) - now).TotalSeconds);
             if (mood != EyeMood.None) wait = Math.Min(wait, (moodUtc - now).TotalSeconds + (wait < 0 ? 0 : MoodSeconds));
             if (petSinceUtc != DateTime.MinValue && !petted) wait = Math.Min(wait, EyePetSeconds - (now - petSinceUtc).TotalSeconds);
+            if (petted && mood == EyeMood.Happy) wait = Math.Min(wait, EyeLoveSeconds - (now - petSinceUtc).TotalSeconds);
+            if (EyesIdleLife && !sleepy && current != View.Mini && idleMoodUtc != DateTime.MinValue) wait = Math.Min(wait, (idleMoodUtc - now).TotalSeconds);
             // Floating z marks drift gently at 8 fps; near/hero breathing ticks lightly at 6 fps
             if (pose.ZPhase > 0) wait = Math.Min(wait, 1.0 / 8.0);
             else if (pose.Zs > 0) wait = Math.Min(wait, EyeZStep - (now.Ticks % (long)(EyeZStep * TimeSpan.TicksPerSecond)) / (double)TimeSpan.TicksPerSecond);
@@ -381,6 +399,24 @@ namespace Tyg
             if (close > 0 || !eyeLid.Settled || !eyeSleep.Settled || !eyeBoop.Settled || !eyeAttend.Settled || MoodMoving(now)) return 1 / LiveFps;
             float v = Math.Max(Math.Abs(lookX.Velocity), Math.Abs(lookY.Velocity)) * scale * eyeK;
             return Math.Min(0.2, Math.Max(1 / LiveFps, 0.5 / Math.Max(0.01f, v)));
+        }
+
+        // A small expression of its own every minute or two while nobody is near
+        void IdleLife(DateTime now)
+        {
+            if (!EyesIdleLife) return;
+            if (idleMoodUtc == DateTime.MinValue) { idleMoodUtc = now.AddSeconds(Between(EyeIdleMin, EyeIdleMax)); return; }
+            if (now < idleMoodUtc) return;
+            idleMoodUtc = now.AddSeconds(Between(EyeIdleMin, EyeIdleMax));
+            if (mood != EyeMood.None || drowsy || asleep || eyesNear || !bubbleRect.IsEmpty) return;
+            var m = PickIdleMood(eyeRandom.NextDouble());
+            StartMood(m, m == EyeMood.Glance ? (eyeRandom.Next(2) == 0 ? -1 : 1) : 0);
+        }
+
+        // Mostly curious or a glance, sometimes a smile or a wink
+        internal static EyeMood PickIdleMood(double roll)
+        {
+            return roll < 0.4 ? EyeMood.Curious : roll < 0.65 ? EyeMood.Glance : roll < 0.85 ? EyeMood.Happy : EyeMood.Wink;
         }
 
         // Idle glances that drift back
@@ -491,7 +527,8 @@ namespace Tyg
         {
             if (mood == EyeMood.None) return false;
             float t = (float)(now - moodUtc).TotalSeconds;
-            if (mood == EyeMood.Dizzy) return t >= 0;
+            // Spiral, heartbeat and twinkle move the whole time
+            if (mood == EyeMood.Dizzy || mood == EyeMood.Love || mood == EyeMood.Star) return t >= 0;
             return t >= 0 && (t < 0.6f || t > MoodSeconds);
         }
 
@@ -533,7 +570,8 @@ namespace Tyg
         // Charger in or full: happy; battery crosses a low mark: tired
         void EyesPower(bool acChanged, bool ac, bool full, bool low)
         {
-            if ((acChanged && ac) || full) EyesReact(EyeMood.Happy, 0);
+            if (full) EyesReact(EyeMood.Star, 0);
+            else if (acChanged && ac) EyesReact(EyeMood.Happy, 0);
             else if (low) EyesReact(EyeMood.Sleepy, 0);
         }
     }
