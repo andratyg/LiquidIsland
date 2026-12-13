@@ -893,7 +893,34 @@ namespace Tyg
             MapDown(rimBrush, y, h);
             rimPen.Brush = rimBrush;
             g.DrawPath(rimPen, path);
+            if (!solid && LiquidOn) CornerGlints(path, bounds, light);
             if (!solid) PointerRim(path, bounds, light);
+        }
+
+        // Liquid glass catches light on its top-left curve and, fainter, the bottom-right one.
+        // Two short clipped strokes on the rim: no bitmaps, no extra frames.
+        void CornerGlints(GraphicsPath path, RectangleF b, bool light)
+        {
+            if (b.Width < 40 || b.Height < 18) return;
+            float span = Math.Max(22f, Math.Min(90f, b.Width * 0.22f));
+            float band = Math.Min(b.Height * 0.5f, 18f);
+            int high = (int)(p.Alpha * (light ? 150 : 128));
+            // Light glass keeps no white at the bottom: it read as a halo over dark windows
+            int low = light ? 0 : (int)(p.Alpha * 62);
+            if (high > 4)
+            {
+                var st = g.Save();
+                g.SetClip(new RectangleF(b.X - 2, b.Y - 2, span * 1.6f, band), CombineMode.Intersect);
+                StrokeRimSpot(path, b.X + span * 0.35f, span, high);
+                g.Restore(st);
+            }
+            if (low > 4)
+            {
+                var st = g.Save();
+                g.SetClip(new RectangleF(b.Right - span * 1.6f + 2, b.Bottom - band + 2, span * 1.6f, band), CombineMode.Intersect);
+                StrokeRimSpot(path, b.Right - span * 0.35f, span, low);
+                g.Restore(st);
+            }
         }
 
         Color Rim(int alpha) { return Color.FromArgb(Math.Max(0, Math.Min(255, (int)(alpha * p.Alpha))), 255, 255, 255); }

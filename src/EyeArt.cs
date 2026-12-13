@@ -58,6 +58,8 @@ namespace Tyg
             public float LookX, LookY;
             // 0 to 1 each; Squash, Wobble and Breath may go negative
             public float Close, Happy, Wow, Lid, Slant, Wink, Squash, Wobble, Bounce, Sleep, Dizzy, DizzyPhase, Breath, ZPhase;
+            // Heart eyes, sparkle eyes, one eye raised; FxPhase is seconds into the mood
+            public float Love, Star, Curious, FxPhase;
             public int WinkSide = 1;
             // Sleeping marks shown, 0 to 3
             public int Zs;
@@ -67,6 +69,7 @@ namespace Tyg
             public void Clear()
             {
                 LookX = LookY = Close = Happy = Wow = Lid = Slant = Wink = Squash = Wobble = Bounce = Sleep = Dizzy = DizzyPhase = Breath = ZPhase = 0;
+                Love = Star = Curious = FxPhase = 0;
                 WinkSide = 1;
                 Zs = 0;
                 Snap = false;
@@ -82,6 +85,7 @@ namespace Tyg
             readonly GraphicsPath clipPath = new GraphicsPath();
             readonly Pen artPen = new Pen(Color.White, 1f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
             readonly PointF[] spiralPts = new PointF[37];
+            readonly PointF[] heartPts = new PointF[28], sparklePts = new PointF[8];
             readonly PointF[] pts3 = new PointF[3];
             readonly PointF[] pts4 = new PointF[4];
             readonly Color[] shadePair = new Color[2];
@@ -127,9 +131,13 @@ namespace Tyg
                 for (int outer = -1; outer <= 1; outer += 2)
                 {
                     // Turning: the eye on that side comes nearer, a touch larger
-                    k = size * (1 + 0.07f * lean * outer + ps.Wobble * outer);
+                    // Curious: one eye opens wider and sits higher, the other narrows a little
+                    bool raised = outer == ps.WinkSide;
+                    float cur = Ease.Clamp01(ps.Curious);
+                    k = size * (1 + 0.07f * lean * outer + ps.Wobble * outer) * (1 + cur * (raised ? 0.18f : -0.1f));
+                    float tilt = cur * (raised ? -0.9f : 0.45f) * size;
                     bool winked = ps.Wink > 0 && outer == ps.WinkSide;
-                    Eye(cx + outer * half, cy, winked ? Math.Max(ps.Happy, ps.Wink) : ps.Happy, c, outer);
+                    Eye(cx + outer * half, cy + tilt, winked ? Math.Max(ps.Happy, ps.Wink) : ps.Happy, c, outer);
                 }
                 k = size;
                 if (ps.Zs > 0 || ps.ZPhase > 0) Zzz(cx + half + Box(l.Style).Width * size * 0.65f, cy - Box(l.Style).Height * size * 0.15f, size, ps.Zs, ps.ZPhase, c);
@@ -245,7 +253,10 @@ namespace Tyg
                 float sleepArcA = pixel ? (sleep >= 0.50f ? 1f : 0f) : Ease.Clamp01((sleep - 0.36f) / 0.18f);
                 float dizzyBodyA = dizzy <= 0.22f ? 1f : 1f - Ease.Clamp01((dizzy - 0.22f) / 0.16f);
                 float dizzySwirlA = Ease.Clamp01((dizzy - 0.20f) / 0.18f);
-                float bodyA = happyBodyA * sleepBodyA * dizzyBodyA;
+                // Hearts and sparkles take the eye's place, crossfaded like the spiral
+                float loveA = Ease.Clamp01((Ease.Clamp01(pose.Love) - 0.2f) / 0.2f) * (1 - sleepArcA);
+                float starA = Ease.Clamp01((Ease.Clamp01(pose.Star) - 0.2f) / 0.2f) * (1 - sleepArcA);
+                float bodyA = happyBodyA * sleepBodyA * dizzyBodyA * (1 - loveA) * (1 - starA);
 
                 if (bodyA > 0.01f)
                 {
@@ -289,6 +300,22 @@ namespace Tyg
                     p.Alpha = alpha * dizzySwirlA * (1 - happyArcA) * (1 - sleepArcA);
                     float spiralR = Math.Max(box.Width, box.Height * 0.88f) * k * 0.56f;
                     DrawDizzy(x, cy, spiralR, pose.DizzyPhase, outer, c, pixel);
+                }
+
+                if (loveA > 0.01f)
+                {
+                    // A heartbeat: a quick thump, then rest
+                    float thump = (float)Math.Pow(Math.Max(0, Math.Sin(pose.FxPhase * Math.PI * 2 * 1.25)), 6);
+                    float r = Math.Max(box.Width, box.Height * 0.7f) * k * 0.78f * (1 + 0.12f * thump);
+                    p.Alpha = alpha * loveA;
+                    DrawHeart(x, cy, r, c, pixel);
+                }
+
+                if (starA > 0.01f)
+                {
+                    float r = Math.Max(box.Width, box.Height * 0.75f) * k * 0.74f;
+                    p.Alpha = alpha * starA;
+                    DrawSparkle(x, cy, r, pose.FxPhase, outer, c, pixel);
                 }
 
                 if (happyArcA > 0.01f)
@@ -434,6 +461,70 @@ namespace Tyg
                 float gap = maxR / turns;
                 float sw = Math.Max(0.85f, Math.Min(1.1f * k, gap * 0.44f));
                 p.G.DrawLines(RoundPen(c, sw), spiralPts);
+            }
+
+            // Heart: the classic curve, r is half its width; pixel eyes get chunky corners
+            void DrawHeart(float cx, float cy, float r, Color c, bool pixel)
+            {
+                int n = heartPts.Length;
+                float u = r / 16f;
+                for (int i = 0; i < n; i++)
+                {
+                    double t = Math.PI * 2 * i / n;
+                    double sx = 16 * Math.Pow(Math.Sin(t), 3);
+                    double sy = 13 * Math.Cos(t) - 5 * Math.Cos(2 * t) - 2 * Math.Cos(3 * t) - Math.Cos(4 * t);
+                    float px = cx + (float)sx * u, py = cy - (float)(sy + 2.5) * u;
+                    if (pixel)
+                    {
+                        float step = Math.Max(1f, u * 3.2f);
+                        px = cx + (float)Math.Round((px - cx) / step) * step;
+                        py = cy + (float)Math.Round((py - cy) / step) * step;
+                    }
+                    heartPts[i] = new PointF(px, py);
+                }
+                p.G.FillPolygon(p.B(c), heartPts);
+                // A small glint keeps it glossy on larger views
+                if (!pixel && r >= 4.5f)
+                {
+                    float a = p.Alpha, gw = Math.Max(0.9f, r * 0.26f);
+                    p.Alpha = a * 0.5f;
+                    p.G.FillEllipse(p.B(Color.White), cx - r * 0.62f, cy - r * 0.62f, gw, gw);
+                    p.Alpha = a;
+                }
+            }
+
+            // Four-point sparkle that turns and twinkles, with a tiny one beside it
+            void DrawSparkle(float cx, float cy, float r, float phase, int outer, Color c, bool pixel)
+            {
+                float twinkle = 1 + 0.1f * (float)Math.Sin(phase * 6 + outer);
+                if (pixel)
+                {
+                    float pr = r * 0.85f * twinkle, pw = Math.Max(1.2f, 1.6f * k);
+                    var pen = RoundPen(c, pw);
+                    p.G.DrawLine(pen, cx - pr, cy, cx + pr, cy);
+                    p.G.DrawLine(pen, cx, cy - pr, cx, cy + pr);
+                    return;
+                }
+                Sparkle(cx, cy, r * twinkle, 0.18f * (float)Math.Sin(phase * 3) * outer, c);
+                float a = p.Alpha;
+                float small = 0.5f + 0.5f * (float)Math.Sin(phase * 7 + outer * 1.7f);
+                if (small > 0.05f && r >= 3.5f)
+                {
+                    p.Alpha = a * small;
+                    Sparkle(cx + outer * r * 0.95f, cy - r * 0.95f, r * 0.34f, 0, c);
+                    p.Alpha = a;
+                }
+            }
+
+            void Sparkle(float cx, float cy, float r, float turn, Color c)
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    double ang = turn + Math.PI / 4 * i - Math.PI / 2;
+                    float rad = i % 2 == 0 ? r : r * 0.3f;
+                    sparklePts[i] = new PointF(cx + (float)Math.Cos(ang) * rad, cy + (float)Math.Sin(ang) * rad);
+                }
+                p.G.FillPolygon(p.B(c), sparklePts);
             }
 
             // Lens: iris and dual glints stay clipped beneath lowered lids
