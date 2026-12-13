@@ -70,18 +70,10 @@ namespace Tyg
             return WeatherKindOf(wn.Code);
         }
 
-        static bool BatterySaver()
-        {
-            Native.SYSTEM_POWER_STATUS ps;
-            return Native.GetSystemPowerStatus(out ps) && ps.SystemStatusFlag == 1;
-        }
+        // Hemat daya: see Saver
+        static bool BatterySaver() { return Saver.Saving; }
 
-        // Unplugged (ACLineStatus 0), or battery saver on
-        static bool OnBattery()
-        {
-            Native.SYSTEM_POWER_STATUS ps;
-            return Native.GetSystemPowerStatus(out ps) && (ps.ACLineStatus == 0 || ps.SystemStatusFlag == 1);
-        }
+        static bool OnBattery() { return Saver.Saving; }
 
         // First thing on the idle pill, so the eyes and their live areas draw over it
         void DrawWeatherFx(float w, float h)

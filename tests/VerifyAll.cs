@@ -110,6 +110,7 @@ static class VerifyAll
             TestDictateLang(asm, tempTygDir);
             TestPdfLimits(asm);
             TestDropMark(asm);
+            TestSaver(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -2642,5 +2643,35 @@ static class VerifyAll
         }
         finally { File.Delete(file); }
         Check(zone.Contains("ZoneId=3"), "DropMark: dropped files from a browser get the internet zone mark");
+    }
+    static void TestSaver(Assembly asm)
+    {
+        Console.WriteLine("--- Saver ---");
+        var t = asm.GetType("Tyg.Saver", true);
+        Check((string)InvokeStatic(t, "Clean", "on") == "on" && (string)InvokeStatic(t, "Clean", "off") == "off"
+            && (string)InvokeStatic(t, "Clean", "x") == "auto" && (string)InvokeStatic(t, "Clean", (object)null) == "auto",
+            "Saver: power.saver accepts auto, on, off");
+        bool auto = (bool)InvokeStatic(t, "Decide", "auto", true, (byte)0, (byte)0)
+            && (bool)InvokeStatic(t, "Decide", "auto", true, (byte)1, (byte)1)
+            && !(bool)InvokeStatic(t, "Decide", "auto", true, (byte)1, (byte)0)
+            && !(bool)InvokeStatic(t, "Decide", "auto", false, (byte)0, (byte)1)
+            && !(bool)InvokeStatic(t, "Decide", "auto", true, (byte)255, (byte)0);
+        Check(auto, "Saver: auto saves on battery or Windows energy saver, not on mains");
+        bool forced = (bool)InvokeStatic(t, "Decide", "on", true, (byte)1, (byte)0) && !(bool)InvokeStatic(t, "Decide", "off", true, (byte)0, (byte)1);
+        Check(forced, "Saver: on and off override the power state");
+        var mode = t.GetProperty("Mode", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        var saving = t.GetProperty("Saving", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        mode.SetValue(null, "on");
+        bool on = (bool)saving.GetValue(null);
+        mode.SetValue(null, "off");
+        bool off = (bool)saving.GetValue(null);
+        mode.SetValue(null, "auto");
+        Check(on && !off, "Saver: a mode change takes effect at once");
+        bool glass = (int)InvokeStatic(t, "GlassBusy", false) == 250 && (int)InvokeStatic(t, "GlassBusy", true) == 600
+            && (int)InvokeStatic(t, "GlassStill", 0, false) == 250 && (int)InvokeStatic(t, "GlassStill", 9, false) == 3000
+            && (int)InvokeStatic(t, "GlassStill", 1, true) == 1200 && (int)InvokeStatic(t, "GlassStill", 9, true) == 6000;
+        Check(glass, "Saver: glass reads the screen less often while saving");
+        Check((int)InvokeStatic(t, "PanelPlateMs", true) > (int)InvokeStatic(t, "PanelPlateMs", false)
+            && (int)InvokeStatic(t, "FftMs", true) > (int)InvokeStatic(t, "FftMs", false), "Saver: panel glass and visualizer slow down while saving");
     }
 }

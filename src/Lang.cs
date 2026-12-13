@@ -602,6 +602,8 @@ namespace Tyg
             { "Kuning saat mendekati batas, merah saat lewat", "Amber near your limit, red past it" },
             { "CPU atau papan via ACPI; dibaca tiap 3 detik", "CPU or board via ACPI; read every 3 seconds" },
             { "Peringatan panas berlebih", "Overheat warning" },
+            { "Hemat daya", "Power saving" },
+            { "Kaca, mata, dan visualizer digambar lebih jarang supaya laptop lebih dingin. Otomatis: saat pakai baterai atau Penghemat energi nyala", "Glass, eyes and the visualizer redraw less often so the laptop runs cooler. Auto: on battery or when Energy saver is on" },
             { "Sensor CPU akurat", "Exact CPU sensor" },
             { "Baca sensor CPU langsung, seperti HWMonitor. Butuh izin Admin sekali dan driver PawnIO", "Reads the CPU sensor directly, like HWMonitor. Needs Admin once and the PawnIO driver" },
             { "Mati: memakai sensor ACPI Windows", "Off: using the Windows ACPI sensor" },

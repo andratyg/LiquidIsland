@@ -89,8 +89,6 @@ namespace Tyg
 
         // Upper veil cap: denser may raise it, clearer keeps it for legibility
         static float ClearCap(float a) { return Math.Max(a, Clear(a)); }
-        // Static backdrop: captures slow to this
-        const int FrostRestMs = 3000;
         volatile bool frostDirty, inMotion, dormant, frostCopy;
         // Window moved behind: look again soon
         int frostHint;
@@ -268,6 +266,7 @@ namespace Tyg
                 cpuMark = cpuNow;
                 var job = Volatile.Read(ref frostJob);
                 if (!frostRun || job == null) continue;
+                bool saving = Saver.Saving;
                 // Unseen: hidden, locked or screen off
                 if (!onScreen || dormant) { wait = 2000; continue; }
                 if (Interlocked.Exchange(ref frostHint, 0) != 0) still = 0;
@@ -279,7 +278,8 @@ namespace Tyg
                 bool sameJob = job.SameCapture(last) && job.SameLook(last);
                 // Panel plates: at most ~2.5 per second
                 double since = watch.Elapsed.TotalMilliseconds - lastPanelMs;
-                if (sameJob && job.Panel && sig != null && since < 400) { wait = Math.Max(20, (int)(400 - since)); continue; }
+                int plateMs = Saver.PanelPlateMs(saving);
+                if (sameJob && job.Panel && sig != null && since < plateMs) { wait = Math.Max(20, (int)(plateMs - since)); continue; }
                 // Capture right after a present
                 if (Environment.TickCount - lastPresentTick < 120) presented.WaitOne(60);
                 double t0 = watch.Elapsed.TotalMilliseconds;
@@ -325,11 +325,11 @@ namespace Tyg
                     if (sameJob && sig != null && Similar(next, sig))
                     {
                         still++;
-                        wait = Math.Min(FrostRestMs, 250 << Math.Min(4, still));
+                        wait = Saver.GlassStill(still, saving);
                         continue;
                     }
                     still = 0;
-                    wait = 250;
+                    wait = Saver.GlassBusy(saving);
                     var swap = sig;
                     sig = next;
                     next = swap != null && swap.Length == len ? swap : null;
