@@ -652,7 +652,7 @@ namespace Tyg
                 viewSinceUtc = DateTime.UtcNow;
                 // Old view leaves as a picture
                 snapWanted = true;
-                StartSweep(previous, want);
+                StartGlintSweep(previous, want);
                 if (want == View.Panel) panelOpenedUtc = viewSinceUtc;
                 else if (previous == View.Panel || previous == View.Prompter) TrimSoon();
                 if (want == View.Mini) EyesShown();
@@ -1769,7 +1769,7 @@ namespace Tyg
                 if (h != null && h.Drag != null) { dragId = pressKey; Capture = true; h.Drag(Fraction(h, pt)); }
                 // Bare pill or a pill-wide hit
                 shellDown = InShape(pt) && (h == null || h.Rect.Width >= shell.Width * 0.9f);
-                if (shellDown) StartRipple(pt.X);
+                if (shellDown) StartGlintTap(pt.X);
                 Kick();
             }
         }
