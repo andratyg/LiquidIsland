@@ -221,7 +221,7 @@ namespace Tyg
             string final = Unique(Inbox, inc.Name);
             File.Move(inc.Part, final);
             File.SetAttributes(final, FileAttributes.Normal);
-            MarkDownloaded(final);
+            DropIn.MarkFromInternet(final);
             var r = Received;
             if (r != null) r(final, inc.Name);
             return "{\"ok\":true,\"got\":" + inc.Got + ",\"done\":true}";
@@ -254,23 +254,6 @@ namespace Tyg
                 if (s != null) s(o.Name);
             }
             return Json.Encode(new Dictionary<string, object> { { "ok", true }, { "name", o.Name }, { "size", o.Size }, { "data", Convert.ToBase64String(buf) }, { "done", done } });
-        }
-
-        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
-        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sec, uint mode, uint flags, IntPtr template);
-
-        // Mark of the web: SmartScreen still checks
-        static void MarkDownloaded(string path)
-        {
-            using (var h = CreateFile(path + ":Zone.Identifier", 0x40000000, 0, IntPtr.Zero, 2, 0, IntPtr.Zero))
-            {
-                if (h.IsInvalid) return;
-                using (var fs = new FileStream(h, FileAccess.Write))
-                {
-                    var b = Encoding.ASCII.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\n");
-                    fs.Write(b, 0, b.Length);
-                }
-            }
         }
 
         // UI thread hands over the latest view

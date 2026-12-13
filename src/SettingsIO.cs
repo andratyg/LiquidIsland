@@ -66,6 +66,8 @@ namespace Tyg
                 if (!IsPortable(key) || value.Length > 2000) continue;
                 var clean = new StringBuilder();
                 foreach (char c in value) if (!char.IsControl(c)) clean.Append(c);
+                // Reaches whisper's command line: a shared file must not add arguments
+                if (key.Equals("dictate.lang", StringComparison.OrdinalIgnoreCase) && clean.ToString() != "auto" && Speech.SafeLang(clean.ToString()) == null) continue;
                 settings.Set(key, clean.ToString());
                 n++;
             }

@@ -30,6 +30,14 @@ namespace Tyg
     // Speech to text: any provider or whisper.cpp
     static class Speech
     {
+        // A language code goes on whisper's command line, so only "en", "id", "jav" and the like
+        public static string SafeLang(string lang)
+        {
+            if (string.IsNullOrEmpty(lang) || lang.Length < 2 || lang.Length > 3) return null;
+            foreach (char c in lang) if (c < 'a' || c > 'z') return null;
+            return lang;
+        }
+
         public static SpeechResult Remote(AiProvider p, string key, string baseUrl, string model, byte[] wav, string lang, string prompt, bool segments)
         {
             var parts = new List<KeyValuePair<string, string>>
@@ -38,7 +46,8 @@ namespace Tyg
                 new KeyValuePair<string, string>("temperature", "0"),
                 new KeyValuePair<string, string>("response_format", segments ? "verbose_json" : "json"),
             };
-            if (!string.IsNullOrEmpty(lang)) parts.Add(new KeyValuePair<string, string>("language", lang));
+            lang = SafeLang(lang);
+            if (lang != null) parts.Add(new KeyValuePair<string, string>("language", lang));
             if (!string.IsNullOrEmpty(prompt)) parts.Add(new KeyValuePair<string, string>("prompt", prompt));
             var r = Multipart(baseUrl + "audio/transcriptions", Ai.Headers(p, key), parts, wav, Math.Max(30000, wav.Length / 40));
             var res = new SpeechResult();
@@ -282,7 +291,7 @@ namespace Tyg
                 File.WriteAllBytes(tmp, wav);
                 var args = new StringBuilder();
                 args.Append("-m \"").Append(Path.Combine(LocalDir, m.File)).Append("\" -f \"").Append(tmp).Append("\"");
-                args.Append(" -l ").Append(string.IsNullOrEmpty(lang) ? "auto" : lang);
+                args.Append(" -l ").Append(SafeLang(lang) ?? "auto");
                 args.Append(" -t ").Append(Math.Max(1, Math.Min(8, Environment.ProcessorCount)));
                 // Greedy decoding: fast enough on small CPUs
                 args.Append(" -bs 1 -bo 1 -np");

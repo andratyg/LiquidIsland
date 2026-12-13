@@ -60,7 +60,7 @@ namespace Tyg
         string DictLang()
         {
             string l = settings.Get("dictate.lang", Lang.English ? "en" : "id");
-            return l == "auto" ? null : l;
+            return Speech.SafeLang(l);
         }
 
         void StartDictate()

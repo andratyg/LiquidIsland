@@ -135,6 +135,7 @@ namespace Tyg
                     else return null;
                 }
                 ok = true;
+                MarkFromInternet(path);
                 return path;
                 }
                 finally { if (!ok) try { File.Delete(path); } catch (Exception) { } }
@@ -167,6 +168,26 @@ namespace Tyg
             catch (Exception) { }
         }
 
+        // Mark of the web, so SmartScreen and Office's macro block still check what came from a browser or mail
+        internal static void MarkFromInternet(string path)
+        {
+            try
+            {
+                using (var h = CreateFile(path + ":Zone.Identifier", 0x40000000, 0, IntPtr.Zero, 2, 0, IntPtr.Zero))
+                {
+                    if (h.IsInvalid) return;
+                    using (var fs = new FileStream(h, FileAccess.Write))
+                    {
+                        var b = Encoding.ASCII.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\n");
+                        fs.Write(b, 0, b.Length);
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("mark of the web: " + ex.Message); }
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sec, uint mode, uint flags, IntPtr template);
         [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h);
         [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h);
         [DllImport("kernel32.dll")] static extern UIntPtr GlobalSize(IntPtr h);

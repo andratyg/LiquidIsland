@@ -449,6 +449,10 @@ namespace Tyg
 
         public PdfLexer(byte[] data, int pos) { b = data; Pos = pos; }
 
+        // Deep [[[[ or <<<< nesting would overflow the stack, which can't be caught
+        public const int MaxNest = 256;
+        int nest;
+
         // Names keep every byte, even unescaped high ones
         public static readonly Encoding Latin1 = Encoding.GetEncoding(28591);
 
@@ -535,19 +539,24 @@ namespace Tyg
             if (c == '<' && Pos + 1 < b.Length && b[Pos + 1] == '<')
             {
                 Pos += 2;
-                var d = new PdfDict();
-                while (true)
+                if (++nest > MaxNest) throw new InvalidDataException("nesting");
+                try
                 {
-                    Skip();
-                    if (Pos + 1 >= b.Length) throw new InvalidDataException("dict");
-                    if (b[Pos] == '>' && b[Pos + 1] == '>') { Pos += 2; return d; }
-                    var key = Value() as PdfName;
-                    if (key == null) throw new InvalidDataException("key");
-                    Skip();
-                    // A key with nothing after it
-                    if (b[Pos] == '>' && Pos + 1 < b.Length && b[Pos + 1] == '>') { Pos += 2; return d; }
-                    d.Set(key.Name, Value());
+                    var d = new PdfDict();
+                    while (true)
+                    {
+                        Skip();
+                        if (Pos + 1 >= b.Length) throw new InvalidDataException("dict");
+                        if (b[Pos] == '>' && b[Pos + 1] == '>') { Pos += 2; return d; }
+                        var key = Value() as PdfName;
+                        if (key == null) throw new InvalidDataException("key");
+                        Skip();
+                        // A key with nothing after it
+                        if (b[Pos] == '>' && Pos + 1 < b.Length && b[Pos + 1] == '>') { Pos += 2; return d; }
+                        d.Set(key.Name, Value());
+                    }
                 }
+                finally { nest--; }
             }
             if (c == '<')
             {
@@ -559,14 +568,19 @@ namespace Tyg
             if (c == '[')
             {
                 Pos++;
-                var list = new List<object>();
-                while (true)
+                if (++nest > MaxNest) throw new InvalidDataException("nesting");
+                try
                 {
-                    Skip();
-                    if (Pos >= b.Length) throw new InvalidDataException("array");
-                    if (b[Pos] == ']') { Pos++; return list; }
-                    list.Add(Value());
+                    var list = new List<object>();
+                    while (true)
+                    {
+                        Skip();
+                        if (Pos >= b.Length) throw new InvalidDataException("array");
+                        if (b[Pos] == ']') { Pos++; return list; }
+                        list.Add(Value());
+                    }
                 }
+                finally { nest--; }
             }
             if (c == ']' || c == '>' || c == ')' || c == '{' || c == '}') { Pos++; return new PdfWord(((char)c).ToString()); }
             string w = Word();
@@ -973,19 +987,27 @@ namespace Tyg
 
         // Zlib
 
+        // One stream never needs more; a zip bomb would fill RAM
+        internal static long MaxInflated = 256L * 1024 * 1024;
+
         public static byte[] Inflate(byte[] data)
         {
             if (data.Length < 2) return null;
             // Zlib header; a few files skip it
             int skip = (data[0] & 0x0F) == 8 && ((data[0] << 8) | data[1]) % 31 == 0 ? 2 : 0;
-            var outp = new MemoryStream(data.Length * 3);
+            var outp = new MemoryStream((int)Math.Min((long)data.Length * 3, 64L * 1024 * 1024));
+            bool tooBig = false;
             try
             {
                 using (var z = new DeflateStream(new MemoryStream(data, skip, data.Length - skip), CompressionMode.Decompress))
                 {
                     var buf = new byte[65536];
                     int n;
-                    while ((n = z.Read(buf, 0, buf.Length)) > 0) outp.Write(buf, 0, n);
+                    while ((n = z.Read(buf, 0, buf.Length)) > 0)
+                    {
+                        if (outp.Length + n > MaxInflated) { tooBig = true; break; }
+                        outp.Write(buf, 0, n);
+                    }
                 }
             }
             catch (InvalidDataException)
@@ -993,6 +1015,7 @@ namespace Tyg
                 // Damaged tail: keep what came out
                 if (outp.Length == 0) return null;
             }
+            if (tooBig) throw new InvalidDataException("stream too large");
             return outp.ToArray();
         }
 
