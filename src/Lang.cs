@@ -1779,6 +1779,7 @@ namespace Tyg
             { "berisiko: ", "risky: " },
             { "hapus massal", "mass delete" },
             { "membaca rahasia", "reads a secret" },
+            { "mengubah pengaturan", "changes settings" },
             { "menyentuh rahasia", "touches a secret" },
             { "model pertama di server", "first model on the server" },
             { "push paksa", "force push" },
