@@ -401,6 +401,7 @@ namespace Tyg
                     else if (m.WParam.ToInt32() == NoteHotkey) BeginInvoke(new Action(OpenNote));
                     else if (m.WParam.ToInt32() == MirrorHotkey) ToggleMirror();
                     else if (m.WParam.ToInt32() == PickerHotkey) BeginInvoke(new Action(OpenPicker));
+                    else if (m.WParam.ToInt32() == SketchHotkey) BeginInvoke(new Action(ToggleSketch));
                     else if (m.WParam.ToInt32() == ScreenTextHotkey) BeginInvoke(new Action(ReadScreenText));
                     else if (m.WParam.ToInt32() == DictPasteHotkey) BeginInvoke(new Action(PasteLastDictation));
                     else if (m.WParam.ToInt32() == RapatHotkey) ToggleRapat();
@@ -2162,6 +2163,7 @@ namespace Tyg
             var suruhItem = new ToolStripMenuItem(Lang.T("Suruh Tyg…"), null, delegate { BeginInvoke(new Action(OpenSuruh)); });
             var mirrorItem = new ToolStripMenuItem(Lang.T("Cermin kamera"), null, delegate { ToggleMirror(); }) { ShortcutKeyDisplayString = HotkeyText(MirrorHotkey) };
             var pickerItem = new ToolStripMenuItem(Lang.T("Ambil warna"), null, delegate { BeginInvoke(new Action(OpenPicker)); });
+            var sketchItem = new ToolStripMenuItem(Lang.T("Coret layar"), null, delegate { BeginInvoke(new Action(ToggleSketch)); });
             var screenTextItem = new ToolStripMenuItem(Lang.T("Salin teks dari layar"), null, delegate { BeginInvoke(new Action(ReadScreenText)); });
             var exit = new ToolStripMenuItem(Lang.T("Keluar"), null, delegate { Close(); });
             var startupItem = new ToolStripMenuItem(Lang.T("Mulai bersama Windows"), null, delegate
@@ -2174,7 +2176,7 @@ namespace Tyg
                 catch (Exception ex) { Log.Write("autostart: " + ex.Message); }
             });
             var prefsItem = new ToolStripMenuItem(Lang.T("Pengaturan…"), null, delegate { OpenPrefs(); });
-            menu.Items.AddRange(new ToolStripItem[] { title, new ToolStripSeparator(), updateItem, miniItem, hideItem, keysItem, focusItem, noteItem, suruhItem, rapatItem, screenRecItem, mirrorItem, pickerItem, screenTextItem, prompterItem, lyricWinItem, barItem, hookItem, kuliaItem, new ToolStripSeparator(), startupItem, prefsItem, dataItem, exit });
+            menu.Items.AddRange(new ToolStripItem[] { title, new ToolStripSeparator(), updateItem, miniItem, hideItem, keysItem, focusItem, noteItem, suruhItem, rapatItem, screenRecItem, mirrorItem, pickerItem, sketchItem, screenTextItem, prompterItem, lyricWinItem, barItem, hookItem, kuliaItem, new ToolStripSeparator(), startupItem, prefsItem, dataItem, exit });
             menu.Opening += delegate
             {
                 // Style submenus after they're rebuilt
@@ -2191,6 +2193,7 @@ namespace Tyg
                 suruhItem.ShortcutKeyDisplayString = HotkeyText(SuruhHotkey);
                 mirrorItem.ShortcutKeyDisplayString = HotkeyText(MirrorHotkey);
                 pickerItem.ShortcutKeyDisplayString = HotkeyText(PickerHotkey);
+                sketchItem.ShortcutKeyDisplayString = HotkeyText(SketchHotkey);
                 screenTextItem.ShortcutKeyDisplayString = HotkeyText(ScreenTextHotkey);
                 hideItem.Checked = hiddenByUser;
                 miniItem.Checked = MiniWanted();

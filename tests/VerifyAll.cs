@@ -114,6 +114,7 @@ static class VerifyAll
             TestSettingsLook(asm);
             TestEyeExpressions(asm);
             TestGlints(asm);
+            TestSketch(asm);
 
             Console.WriteLine("Summary: " + failures + " failure(s)");
             return failures == 0 ? 0 : 1;
@@ -2769,5 +2770,33 @@ static class VerifyAll
         float r0 = f("GlintTapSpread", 0.0), r1 = f("GlintTapSpread", 0.2), r2 = f("GlintTapSpread", 0.5);
         Check(r0 == 0 && r1 > 0.5f && r1 < 1 && r2 < 0, "Glints: tap lights run out and stop (" + r1 + ")");
         Check(f("GlintTapFade", 0.0) == 1 && f("GlintTapFade", 0.2) < 0.5f && f("GlintTapFade", 0.5) == 0, "Glints: tap lights fade as they run");
+    }
+
+    static void TestSketch(Assembly asm)
+    {
+        Console.WriteLine("--- Coret layar ---");
+        var t = asm.GetType("Tyg.SketchMath", true);
+        var head = (PointF[])InvokeStatic(t, "ArrowHead", new PointF(0, 0), new PointF(100, 0), 20f);
+        Check(head.Length == 3 && head[1] == new PointF(100, 0) && head[0].X < 100 && head[2].X < 100 && head[0].Y * head[2].Y < 0,
+              "Sketch: arrow wings sit behind the tip, one each side");
+        var flat = (PointF[])InvokeStatic(t, "ArrowHead", new PointF(5, 5), new PointF(5, 5), 20f);
+        Check(flat[0] == flat[1] && flat[1] == flat[2], "Sketch: a zero-length arrow has no wings");
+        var box = (RectangleF)InvokeStatic(t, "Box2", new PointF(50, 40), new PointF(10, 90));
+        Check(box == RectangleF.FromLTRB(10, 40, 50, 90), "Sketch: a box drawn up and left still has a positive size");
+        float d = (float)InvokeStatic(t, "SegmentDistance", new PointF(5, 3), new PointF(0, 0), new PointF(10, 0));
+        float end = (float)InvokeStatic(t, "SegmentDistance", new PointF(13, 4), new PointF(0, 0), new PointF(10, 0));
+        Check(Math.Abs(d - 3) < 0.001f && Math.Abs(end - 5) < 0.001f, "Sketch: eraser distance is measured to the nearest point of a line");
+        var square = new[] { new PointF(0, 0), new PointF(10, 0), new PointF(10, 10), new PointF(0, 10) };
+        Check((bool)InvokeStatic(t, "Touches", square, true, new PointF(-1, 5), 2f) && !(bool)InvokeStatic(t, "Touches", square, false, new PointF(-1, 5), 2f)
+              && !(bool)InvokeStatic(t, "Touches", square, true, new PointF(5, 5), 2f),
+              "Sketch: the eraser catches a box edge, not its empty middle");
+        Check((string)InvokeStatic(t, "FileName", new DateTime(2026, 12, 14, 12, 30, 5)) == "Coretan 2026-12-14 12.30.05.png",
+              "Sketch: saved drawings are named by date and time");
+        var islandType = asm.GetType("Tyg.Island", true);
+        bool found = false;
+        foreach (var def in (Array)islandType.GetField("Hotkeys").GetValue(null))
+            if ((string)def.GetType().GetField("Key").GetValue(def) == "key.sketch")
+                found = (string)def.GetType().GetField("Fallback").GetValue(def) == "Ctrl+Alt+D";
+        Check(found, "Sketch: Ctrl+Alt+D opens it by default");
     }
 }
